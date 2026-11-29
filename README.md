@@ -199,10 +199,10 @@ inferred.
 
 **Read aloud makes no sound.** Install the optional local voice with
 `python3 tools/install_voice.py`, or pick a browser voice in
-**Settings → Read aloud**. A local server must be running before its provider
+**Settings → Audio → Read aloud settings**. A local server must be running before its provider
 can be tested.
 
-**AI does nothing.** It starts disabled. Open **Settings → AI Assistant**,
+**AI does nothing.** It starts disabled. Open **Settings → AI provider settings**,
 enable it and choose a provider. No model ships with the app.
 
 **Sync or restore fails.** Check that the target is reachable and the
@@ -216,7 +216,7 @@ at all, restore a database backup with
 `python3 tools/restore_backup.py /path/to/gbible.db` while the app is closed —
 it makes a safety copy and asks for typed confirmation first.
 
-**Something else went wrong.** Open **Settings → Logs**. G-Bible records only
+**Something else went wrong.** Use the **Logs** button in the top bar. G-Bible records only
 its own errors, with a red error count in the top bar. You can inspect them and
 choose whether to file a report. Include your OS, the app version and the steps
 that caused the problem. See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and

@@ -42,7 +42,7 @@ disk — never on a server. Back up the app from **Settings → Synchronization*
 section.
 
 **If something breaks**, a small red pill appears in the top-right corner
-("N errors found"). Open **Settings → Logs** to see everything G-Bible ran
+("N errors found"). Use the **Logs** button in the top bar to see everything G-Bible ran
 into — each entry tagged with its source.
 
 For an entry you want to report: press **Report this error**. The first time,
@@ -96,10 +96,11 @@ The top bar is your whole map:
 | **Search** | Search your whole library — Strong's, morphology, phrases, words |
 | **Guides** | Passage guide, topic guide, chronological facts, harmony and more |
 | **Assistant** | Optional AI: connect a local server or add a cloud key. Nothing is sent until you enable it and choose a provider |
-| **Study tools** | Concordance, word study, maps, images, import/export tools |
-| **My study** | Notes & highlights, favourites, canvas, collections, prayer lists |
+| **Maps** | Bible places and the Timeline guide |
+| **Study tools** | Concordance, reference scanner, sense search, visual filters and study aids |
+| **My study** | Notes, favourites, canvas, collections, word lists and memorization |
 | **Library** | **My library** (your books) and **Resource store** (the catalogue) |
-| **Settings** | Appearance, synchronisation, Logs, Read-aloud, about |
+| **Settings** | Sync, providers, appearance & language, audio, accessibility, about. Logs is a button in the top bar |
 
 The cards on Home are yours to arrange. Hold briefly on a card, then drag it to
 another spot or column; the arrangement is remembered on this device. The small

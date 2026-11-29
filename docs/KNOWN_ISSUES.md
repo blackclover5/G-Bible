@@ -96,7 +96,7 @@ summary rather than silently overwritten.
 
 **Nothing happens when I ask the assistant anything.**
 
-The Assistant is off until you enable it in Settings → AI Assistant and choose
+The Assistant is off until you enable it in Settings → AI provider settings and choose
 a provider. Point it at a local server (Ollama/LM Studio/llama.cpp) or supply a
 cloud key. G-Bible ships no provider, downloads no model, and sends nothing
 anywhere until you switch one on yourself.
@@ -126,7 +126,7 @@ install it with:
 python3 tools/install_voice.py
 ```
 
-Then Settings → Read aloud settings → pick a voice.
+Then Settings → Audio → Read aloud settings → pick a voice.
 
 **Comparison shows some translations as "unknown" / compares wrongly.**
 

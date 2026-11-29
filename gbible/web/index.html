@@ -22,6 +22,7 @@
     <nav class="tabs" id="nav" aria-label="Main navigation">
       <button data-view="today" class="on" aria-label="Home" data-i18n="Home">Home</button>
       <button data-view="workspace" aria-label="Study workspace" data-i18n="Workspace">Workspace</button>
+      <button data-view="maps" aria-label="Biblical maps" data-i18n="Biblical maps">Maps</button>
       <button data-view="search" aria-label="Search your library" data-i18n="Search">Search</button>
       <button data-view="guides" aria-label="Study guides" data-i18n="Guides">Guides</button>
       <button data-view="ai" class="ai-only">Assistant<span class="exp-pill" title="Still settling — needs your own provider key">Experimental</span></button>
@@ -33,30 +34,18 @@
         <div class="menu-pop menu-wide" id="menu-tools">
           <div class="menu-group-label">Explore Scripture</div>
           <button data-view="concordance" data-i18n="Concordance">Concordance</button>
-          <button data-view="maps" data-i18n="Biblical maps">Biblical maps</button>
           <button data-view="ntuseot">New Testament use of the Old Testament</button>
-          <button data-view="wordlists" data-i18n="Word lists">Word lists</button>
-          <button data-view="memorization" data-i18n="Verse memorization">Verse memorization</button>
+          <button class="btn tiny" id="g-refscan" data-palette="Study tools" data-i18n="Reference Scanner">Reference Scanner</button>
+          <button class="btn tiny" id="g-sensesearch" data-palette="Study tools" data-i18n="Sense Search">Sense Search</button>
+          <button id="tc-popular-quotes" data-palette="Study tools" data-i18n="Popular quotes">Popular quotes</button>
 
           <div class="menu-divider"></div>
-          <div class="menu-group-label">Text tools</div>
-          <button id="tc-copy-bible-verses" data-i18n="Copy Bible verses">Copy Bible verses</button>
-          <button id="tc-text-comparison" data-i18n="Text comparison">Text comparison</button>
-          <button id="vf-visual-filters" data-i18n="Visual filters">Visual filters</button>
-          <button id="tc-info-tool" data-i18n="Information tool">Information tool</button>
-          <button id="tc-audio-sources" data-i18n="Audio sources…">Audio sources…</button>
-          <button id="tc-books-search" data-i18n="Books search">Books search</button>
-          <button id="tc-search-synopsis" data-i18n="Search synopsis">Search synopsis</button>
-          <button id="tc-insights" data-i18n="Insights">Insights</button>
-          <div class="menu-divider"></div>
-          <div class="menu-group-label">Research & ministry</div>
-          <button id="tc-bibliography" data-i18n="Bibliography">Bibliography</button>
-          <button id="tc-sermon-import" title="Import a sermon into your sermon library (the same store the Sermon Manager uses)" data-i18n="Sermon import">Sermon import</button>
-          <button id="tc-sermon-documents" title="Browse sermons in your sermon library" data-i18n="Sermon documents">Sermon documents</button>
-          <button id="tc-visual-copy" data-i18n="Visual copy">Visual copy</button>
-          <button id="tc-confessional-docs" data-i18n="Confessional documents">Confessional documents</button>
-          <button id="tc-catholic-readings" data-i18n="Catholic daily readings">Catholic daily readings</button>
-          <button id="tc-popular-quotes" data-i18n="Popular quotes">Popular quotes</button>
+          <div class="menu-group-label">Study aids</div>
+          <button id="vf-visual-filters" data-palette="Study tools" data-i18n="Visual filters">Visual filters</button>
+          <button id="tc-info-tool" data-palette="Study tools" data-i18n="Information tool">Information tool</button>
+          <button id="tc-insights" data-palette="Study tools" data-i18n="Insights">Insights</button>
+          <button id="tc-community-tags" data-palette="Study tools" data-i18n="Community Tags">Community Tags</button>
+          <button id="tc-draw-on-screen" data-palette="Study tools" data-i18n="Draw on Screen">Draw on Screen</button>
         </div>
       </div>
 
@@ -71,13 +60,13 @@
           <button data-view="canvas" data-i18n="Canvas">Canvas</button>
           <button data-view="organise" data-i18n="Organise &amp; collections">Organise &amp; collections</button>
           <button data-view="clippings" data-i18n="Clippings">Clippings</button>
+          <button data-view="wordlists" data-i18n="Word lists">Word lists</button>
+          <button data-view="memorization" data-i18n="Verse memorization">Verse memorization</button>
           <div class="menu-divider"></div>
           <div class="menu-group-label">Growth &amp; preparation</div>
           <button data-view="workflows" data-i18n="Study workflows">Study workflows</button>
           <button data-view="sermon-manager" data-i18n="Sermon manager">Sermon manager</button>
           <button data-view="plans" data-i18n="Reading plans">Reading plans</button>
-          <button data-view="devotions" data-i18n="Devotional creator">Devotional creator</button>
-          <button data-view="prayer" data-i18n="Prayer lists">Prayer lists</button>
         </div>
       </div>
 
@@ -88,6 +77,7 @@
         <div class="menu-pop" id="menu-library">
           <button data-view="library" data-i18n="My library">My library</button>
           <button data-view="store" data-i18n="Resource store">Resource store</button>
+          <button data-view="media" data-i18n="Media search">Media search</button>
         </div>
       </div>
 
@@ -96,17 +86,30 @@
           Settings
         </button>
         <div class="menu-pop" id="menu-settings">
-          <button data-view="apis" data-i18n="API settings">API settings</button>
-          <button data-view="aisettings">AI Assistant<span class="exp-pill" title="Optional — enable it in Settings">Experimental</span></button>
+          <div class="menu-group-label">Data &amp; sync</div>
           <button data-view="sync">Synchronization<span class="exp-pill" title="Still settling — sync only folders you trust">Experimental</span></button>
-          <button data-view="logs" data-i18n="Logs">Logs</button>
+
           <div class="menu-divider"></div>
-          <button id="menu-passage-guide" data-i18n="Passage guide">Passage guide</button>
+          <div class="menu-group-label">Providers</div>
+          <button data-view="apis" data-i18n="API settings">API settings</button>
+          <button data-view="aisettings">AI provider settings<span class="exp-pill" title="Optional — enable it in Settings">Experimental</span></button>
+
+          <div class="menu-divider"></div>
+          <div class="menu-group-label">Appearance &amp; language</div>
           <button id="menu-preferences" data-i18n="Preferences">Preferences</button>
-          <button id="menu-a11y">Accessibility check</button>
           <button id="menu-appearance" data-i18n="Appearance">Appearance</button>
-          <button id="menu-ra-settings" data-i18n="Read aloud settings">Read aloud settings</button>
+
           <div class="menu-divider"></div>
+          <div class="menu-group-label">Audio</div>
+          <button id="tc-audio-sources" data-palette="Audio" data-i18n="Audio sources…">Audio sources…</button>
+          <button id="menu-ra-settings" data-i18n="Read aloud settings">Read aloud settings</button>
+
+          <div class="menu-divider"></div>
+          <div class="menu-group-label">Accessibility</div>
+          <button id="menu-a11y">Accessibility check</button>
+
+          <div class="menu-divider"></div>
+          <div class="menu-group-label">About</div>
           <button id="menu-about" title="About G-Bible" data-i18n="About G-Bible">About G-Bible</button>
         </div>
       </div>
@@ -115,6 +118,7 @@
     <div class="spacer"></div>
     <div id="install-spinner" class="install-spinner" hidden aria-label="Installing"></div>
     <button id="top-export" class="btn tiny" title="Export or print what you are looking at" data-i18n="Export…">Export…</button>
+    <button id="top-logs" class="btn tiny" title="Open the diagnostic log" data-i18n="Logs">Logs</button>
     <button id="status-errors" class="status-errors" hidden data-i18n="Error(s) found">Error(s) found</button>
     <div class="row tiny muted" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
@@ -177,6 +181,7 @@
         <button class="btn tiny" id="ws-wordstudypane" title="Open Word Study in a pane" data-i18n="Word Study pane">Word Study pane</button>
         <button class="btn tiny" id="ws-printpane" title="Print the focused pane" data-i18n="Print pane">Print pane</button>
         <button class="btn tiny" id="ws-reopen" title="Reopen the last resource you closed" data-i18n="Reopen last">Reopen last</button>
+        <button class="btn tiny" id="tc-text-comparison" title="Open this reference in several translations" data-palette="Workspace" data-i18n="Text comparison">Text comparison</button>
 
         <span class="spacer"></span>
       </div>
@@ -218,6 +223,8 @@
         <button id="s-go" class="btn primary" data-i18n="Search">Search</button>
         <button id="s-browse" title="Build a search without remembering the syntax" data-i18n="Browse">Browse</button>
         <button id="s-save" title="Keep this search" data-i18n="Save">Save</button>
+        <button id="tc-books-search" title="Search books in the library" data-palette="Search" data-i18n="Books search">Books search</button>
+        <button id="tc-search-synopsis" title="Summarise a word across resources" data-palette="Search" data-i18n="Search synopsis">Search synopsis</button>
         <button id="s-smart" class="ai-only" title="Type a question in plain English; the model turns it into a query for your library" data-i18n="Ask AI">Ask AI</button>
       </div>
       <div class="search-body">
@@ -293,6 +300,9 @@
       <div class="view-head">
         <h2>Maps <span class="view-sub">Every named Bible place on one map — hover a pin, click it, or filter by testament.</span></h2>
       </div>
+      <div class="store-head"><div style="display:flex;gap:6px;align-items:center">
+        <button class="btn tiny" id="maps-timeline" title="Open the Timeline guide" data-palette="Maps">Timeline</button>
+      </div></div>
       <div class="maps-wrap">
         <aside class="maps-side">
           <div class="maps-find">
@@ -387,6 +397,7 @@
               title="Decide which commentary leads" data-i18n="Prioritise">Prioritise</button>
             <button class="btn" id="l-cat"
               title="Print or export everything you have installed" data-i18n="Catalogue">Catalogue</button>
+            <button class="btn" id="l-charts" data-palette="Library" data-i18n="Charts">Charts</button>
           </div>
         </div>
         <div class="store-body">
@@ -509,10 +520,12 @@
             </select>
             <button class="btn" id="g-browser" type="button" data-i18n="Bible Browser">Bible Browser</button>
             <button class="btn" id="g-obrowser" type="button" data-i18n="Outline Browser">Outline Browser</button>
-            <button class="btn" id="g-refscan" type="button" data-i18n="Reference Scanner">Reference Scanner</button>
             <button class="btn" id="g-namesgod" type="button" data-i18n="Names for God">Names for God</button>
-            <button class="btn" id="g-sensesearch" type="button" data-i18n="Sense Search">Sense Search</button>
-            <button class="btn" id="g-syntax" type="button" title="Opens clause search in the Search view" data-i18n="Clause search →">Clause search →</button>
+            <button class="btn" id="menu-passage-guide" type="button" data-palette="Guides" data-i18n="Passage guide">Passage guide</button>
+            <button class="btn" id="tc-confessional-docs" type="button" data-palette="Guides" data-i18n="Confessional documents">Confessional documents</button>
+            <button class="btn" id="tc-catholic-readings" type="button" data-palette="Guides" data-i18n="Catholic daily readings">Catholic daily readings</button>
+            <button class="btn" id="g-qa" type="button" data-palette="Guides" data-i18n="Questions &amp; Answers">Questions &amp; Answers</button>
+            <button class="btn" id="g-sense-lexicon" type="button" data-palette="Guides" data-i18n="Sense Lexicon">Sense Lexicon</button>
             <button class="btn" id="g-oexport" style="display:none"
                     title="Open this outline in Word, Pages, LibreOffice or PowerPoint" data-i18n="Export">Export</button>
             <select id="g-trad" aria-label="Choose a canon">
@@ -540,16 +553,13 @@
               <option value="lists">Passage lists</option>
               <option value="notebooks">Notebooks</option>
               <option value="quotations">Quotations</option>
-              <option value="canvases">Canvases</option>
-
-              <option value="charts">Charts</option>
               <option value="templates">Search templates</option>
-              <option value="sermon-starter">Sermon Starter</option>
-              <option value="qa">Questions &amp; Answers</option>
-              <option value="sense-lexicon">Sense Lexicon</option>
-              <option value="community-tags">Community Tags</option>
-
-              <option value="draw-on-screen">Draw on Screen</option>
+              <option value="charts" hidden>Charts</option>
+              <option value="sermon-starter" hidden>Sermon Starter</option>
+              <option value="qa" hidden>Questions &amp; Answers</option>
+              <option value="sense-lexicon" hidden>Sense Lexicon</option>
+              <option value="community-tags" hidden>Community Tags</option>
+              <option value="draw-on-screen" hidden>Draw on Screen</option>
             </select>
             <select id="o-chart" style="display:none" aria-label="Chart type">
               <option value="type">Resources by kind</option>
@@ -582,6 +592,9 @@
               <option value="sermons">Sermons</option>
               <option value="sermon-editor">Sermon Editor</option>
             </select>
+            <button class="btn" id="tc-sermon-import" data-palette="Sermon Manager" data-i18n="Sermon import">Sermon import</button>
+            <button class="btn" id="tc-sermon-documents" data-palette="Sermon Manager" data-i18n="Sermon documents">Sermon documents</button>
+            <button class="btn" id="sm-sermon-starter" data-palette="Sermon Manager" data-i18n="Sermon Starter">Sermon Starter</button>
           </div>
         </div>
         <div id="sm-body" class="guides-body"></div>
@@ -774,6 +787,7 @@
             <button class="btn" id="pl-import" data-i18n="Import">Import</button>
             <button class="btn" id="pl-lectionary"
               title="The built-in weekly selection" data-i18n="Lectionary">Lectionary</button>
+            <button class="btn" id="pl-devotions" data-palette="Reading plans" data-i18n="Devotional creator">Devotional creator</button>
           </div>
         </div>
         <div class="store-body">
@@ -887,6 +901,7 @@
             <button class="btn" id="n-new" data-i18n="New">New</button>
             <button class="btn" id="n-export" data-i18n="Export">Export</button>
             <button class="btn danger" id="n-clear" data-i18n="Clear all">Clear all</button>
+            <button class="btn" id="n-prayer" data-palette="Notes" data-i18n="Prayer lists">Prayer lists</button>
           </div>
         </div>
         <div class="notes-wrap">
@@ -953,58 +968,63 @@
   <div id="popup"></div>
   <div class="refsugg" id="refsugg" style="display:none"></div>
 
-  <script src="core.js?v=85"></script>
-  <script src="i18n.js?v=40"></script>
-  <script src="app-core.js?v=66"></script>
-  <script src="print.js?v=41"></script>
-  <script src="datepicker.js?v=41"></script>
-  <script src="reader.js?v=53"></script>
-  <script src="cite.js?v=42"></script>
-  <script src="study-pre.js?v=40"></script>
-  <script src="study.js?v=65"></script>
-  <script src="panes.js?v=48"></script>
-  <script src="speech.js?v=42"></script>
-  <script src="appearance.js?v=43"></script>
-  <script src="popup.js?v=44"></script>
-  <script src="workspace.js?v=61"></script>
-  <script src="library.js?v=57"></script>
-  <script src="tools-misc.js?v=44"></script>
-  <script src="tools-sermon.js?v=48"></script>
-  <script src="tools-plans.js?v=44"></script>
-  <script src="tools-devotion.js?v=44"></script>
-  <script src="devotional-context.js?v=40"></script>
-  <script src="tools-prayer.js?v=43"></script>
-  <script src="tools-clippings.js?v=42"></script>
-  <script src="tools-diagram.js?v=43"></script>
-  <script src="tools-bind.js?v=65"></script>
-  <script src="tools-preach.js?v=43"></script>
-  <script src="tools-selcard.js?v=45"></script>
-  <script src="tools-flashcards.js?v=42"></script>
-  <script src="tools-wordlists.js?v=44"></script>
-  <script src="tools-outlines.js?v=45"></script>
-  <script src="tools-flows.js?v=44"></script>
-  <script src="tools-translate.js?v=41"></script>
-  <script src="tools-catalogue.js?v=44"></script>
-  <script src="tools-sync.js?v=47"></script>
-  <script src="tools-logs.js?v=42"></script>
-  <script src="import-wizard.js?v=43"></script>
-  <script src="favorites.js?v=40"></script>
-  <script src="canvas.js?v=44"></script>
-  <script src="webresearch.js?v=44"></script>
-  <script src="ai.js?v=54"></script>
-  <script src="tour.js?v=40"></script>
-  <script src="notifications.js?v=41"></script>
-  <script src="original.js?v=40"></script>
-  <script src="streaming-audio.js?v=40"></script>
-  <script src="collab.js?v=40"></script>
-  <script src="local-audio.js?v=38"></script>
-  <script src="audio-sources.js?v=4"></script>
-  <script src="community-packs.js?v=38"></script>
-  <script src="personal-import.js?v=38"></script>
-  <script src="preferences.js?v=38"></script>
-  <script src="a11y.js?v=38"></script>
-  <script src="keys.js?v=15"></script>
-  <script src="tools-boot.js?v=40"></script>
+  <div id="export-actions" hidden>
+    <button id="tc-copy-bible-verses" data-i18n="Copy Bible verses">Copy Bible verses</button>
+    <button id="tc-visual-copy" data-i18n="Visual copy">Visual copy</button>
+  </div>
+
+  <script src="core.js?v=86"></script>
+  <script src="i18n.js?v=41"></script>
+  <script src="app-core.js?v=67"></script>
+  <script src="print.js?v=42"></script>
+  <script src="datepicker.js?v=42"></script>
+  <script src="reader.js?v=54"></script>
+  <script src="cite.js?v=43"></script>
+  <script src="study-pre.js?v=41"></script>
+  <script src="study.js?v=66"></script>
+  <script src="panes.js?v=49"></script>
+  <script src="speech.js?v=43"></script>
+  <script src="appearance.js?v=44"></script>
+  <script src="popup.js?v=45"></script>
+  <script src="workspace.js?v=62"></script>
+  <script src="library.js?v=58"></script>
+  <script src="tools-misc.js?v=45"></script>
+  <script src="tools-sermon.js?v=49"></script>
+  <script src="tools-plans.js?v=45"></script>
+  <script src="tools-devotion.js?v=45"></script>
+  <script src="devotional-context.js?v=41"></script>
+  <script src="tools-prayer.js?v=44"></script>
+  <script src="tools-clippings.js?v=43"></script>
+  <script src="tools-diagram.js?v=44"></script>
+  <script src="tools-bind.js?v=67"></script>
+  <script src="tools-preach.js?v=44"></script>
+  <script src="tools-selcard.js?v=46"></script>
+  <script src="tools-flashcards.js?v=43"></script>
+  <script src="tools-wordlists.js?v=45"></script>
+  <script src="tools-outlines.js?v=46"></script>
+  <script src="tools-flows.js?v=45"></script>
+  <script src="tools-translate.js?v=42"></script>
+  <script src="tools-catalogue.js?v=45"></script>
+  <script src="tools-sync.js?v=48"></script>
+  <script src="tools-logs.js?v=43"></script>
+  <script src="import-wizard.js?v=44"></script>
+  <script src="favorites.js?v=41"></script>
+  <script src="canvas.js?v=45"></script>
+  <script src="webresearch.js?v=45"></script>
+  <script src="ai.js?v=55"></script>
+  <script src="tour.js?v=41"></script>
+  <script src="notifications.js?v=42"></script>
+  <script src="original.js?v=41"></script>
+  <script src="streaming-audio.js?v=41"></script>
+  <script src="collab.js?v=41"></script>
+  <script src="local-audio.js?v=39"></script>
+  <script src="audio-sources.js?v=5"></script>
+  <script src="community-packs.js?v=39"></script>
+  <script src="personal-import.js?v=39"></script>
+  <script src="preferences.js?v=39"></script>
+  <script src="a11y.js?v=39"></script>
+  <script src="keys.js?v=16"></script>
+  <script src="tools-boot.js?v=41"></script>
 </main>
 </div>
 

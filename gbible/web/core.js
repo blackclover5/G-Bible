@@ -465,6 +465,8 @@ const Export = {
       + '<div class="ct-exports" style="margin-top:8px">'
       + (ref ? '<button class="ct-fmt" data-export="passage">All Panes</button>' : '')
       + '<button class="ct-fmt" data-export="notes">Notes</button>'
+      + '<button class="ct-fmt" data-export="copy-verses">Copy Bible verses</button>'
+      + '<button class="ct-fmt" data-export="visual-copy">Visual copy</button>'
       + paneButtons
       + '</div>',
       [{ label: 'Close', cls: 'btn' }]);
@@ -477,6 +479,11 @@ const Export = {
       }
       if (kind === 'pane') {
         await this.printPane(b.dataset.paneId);
+        return;
+      }
+      if (kind === 'copy-verses' || kind === 'visual-copy') {
+        const hidden = $('#tc-' + (kind === 'copy-verses' ? 'copy-bible-verses' : 'visual-copy'));
+        if (hidden && typeof hidden.onclick === 'function') await hidden.onclick();
         return;
       }
       await this.open(kind);
@@ -3041,12 +3048,10 @@ const Organise = {
     $('#o-side').innerHTML = '';
     const main = $('#o-main');
     main.innerHTML = '<div class="st-loading">Loading…</div>';
-    if (tab === 'favourites') return this.favourites(main);
     if (tab === 'collections') return this.collectionsView(main);
     if (tab === 'lists') return this.listsView(main);
     if (tab === 'notebooks') return this.notebooksView(main);
     if (tab === 'quotations') return Quotations.load(main);
-    if (tab === 'canvases') return this.canvasesView(main);
     if (tab === 'charts') return this.chartsView(main);
     if (tab === 'templates') return this.templatesView(main);
     if (tab === 'sermon-starter') return this.sermonStarterView(main);
@@ -3058,20 +3063,6 @@ const Organise = {
     if (tab === 'draw-on-screen') return this.drawOnScreenView(main);
     if (tab === 'print-export') return this.printExportView(main);
     return this.templatesView(main);
-  },
-
-  async favourites(main) {
-    const r = await api('favorites');
-    const rows = r.favorites || [];
-    main.innerHTML = '<div class="dash-card"><div class="dash-h">'
-      + rows.length + ' favourite' + (rows.length === 1 ? '' : 's') + '</div>'
-      + (rows.length
-        ? rows.map(m => '<div class="dash-row"><a href="#" data-open="'
-            + esc(m.id) + '"><b>' + esc(m.name) + '</b></a> '
-            + '<span class="muted tiny">' + esc(m.type || '') + ' · '
-            + esc(m.lang || '') + '</span></div>').join('')
-        : '<div class="empty">Nothing starred yet. Open the Library or Modules '
-          + 'and use the ☆ on a row.</div>') + '</div>';
   },
 
   async collectionsView(main) {
@@ -3257,55 +3248,6 @@ const Organise = {
       e.preventDefault();
       App.show('notes');
       Notes.edit(a.dataset.nbnote);
-    });
-  },
-
-  async canvasesView(main) {
-    /* The board model is now the one canvas implementation.  This tab lists
-     * boards and hands editing to the Canvas view, so there is a single
-     * renderer and a single save path for both entry points. */
-    const r = await api('canvas/boards').catch(() => ({ boards: [], default: '' }));
-    const boards = r.boards || [];
-    let h = '<div class="dash-card"><div class="dash-h">Canvases '
-      + '<span class="muted">· ' + boards.length + '</span></div>'
-      + '<div class="tiny muted" style="margin-bottom:8px">Arrange your own '
-      + 'notes and verses on a board. Open one to edit it in the Canvas view.'
-      + '</div>'
-      + '<div class="org-new"><input id="o-vname" placeholder="New canvas name"'
-      + ' style="flex:1"><button class="btn primary" id="o-vadd">Create</button></div>';
-    boards.forEach(b => {
-      h += '<div class="org-card"><div class="org-h"><b>' + esc(b.name) + '</b>'
-        + '<span class="org-a"><a href="#" data-vopen="' + esc(b.id) + '">open</a>'
-        + '<a href="#" data-vrename="' + esc(b.id) + '">rename</a>'
-        + '<a href="#" data-vdel="' + esc(b.id) + '" class="danger">delete</a>'
-        + '</span></div></div>';
-    });
-    main.innerHTML = h + '</div>';
-    const refresh = () => this.canvasesView(main);
-    $('#o-vadd').onclick = async () => {
-      const name = $('#o-vname').value.trim() || 'Untitled canvas';
-      const s = await post('canvas/board', { action: 'create', name });
-      if (s && s.ok) refresh();
-      else toast('Could not create a canvas.', 'warn');
-    };
-    main.querySelectorAll('a[data-vopen]').forEach(a => a.onclick = (e) => {
-      e.preventDefault();
-      Canvas.board = a.dataset.vopen;
-      App.show('canvas');
-    });
-    main.querySelectorAll('a[data-vrename]').forEach(a => a.onclick = async (e) => {
-      e.preventDefault();
-      const b = boards.find(x => x.id === a.dataset.vrename);
-      const name = prompt('Rename canvas:', b ? b.name : 'Canvas');
-      if (!name) return;
-      await post('canvas/board', { action: 'rename', board: a.dataset.vrename, name });
-      refresh();
-    });
-    main.querySelectorAll('a[data-vdel]').forEach(a => a.onclick = async (e) => {
-      e.preventDefault();
-      if (!confirm('Delete this canvas and its cards?')) return;
-      await post('canvas/board', { action: 'remove', board: a.dataset.vdel });
-      refresh();
     });
   },
 

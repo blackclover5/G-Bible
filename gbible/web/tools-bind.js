@@ -8,13 +8,19 @@ const CommandPalette = {
       const label = (b.textContent || '').trim();
       if (label) out.push({ label, group: 'Go to', run: () => App.show(b.dataset.view) });
     });
-    $$('#nav .menu-pop button').forEach(b => {
+    const fromButton = (b, group) => {
       const label = (b.textContent || '').trim();
       if (!label || b.dataset.view) return;   // views are already in "Go to"
+      out.push({ label, group, run: () => b.click() });
+    };
+    $$('#nav .menu-pop button').forEach(b => {
       const host = b.closest('.menu-pop');
       const trigger = host && host.parentElement && host.parentElement.querySelector('.menu-btn');
-      const group = (trigger && trigger.textContent || 'Tools').trim();
-      out.push({ label, group, run: () => b.click() });
+      fromButton(b, (trigger && trigger.textContent || 'Tools').trim());
+    });
+    // Controls moved out of dropdowns into their own views stay searchable.
+    $$('[data-palette]').forEach(b => {
+      if (!b.closest('.menu-pop')) fromButton(b, b.dataset.palette || 'Tools');
     });
     out.push({
       label: 'Go to reference…',
@@ -408,12 +414,6 @@ App.bind = function () {
       h += '<div class="st-sec"><div class="st-h">Notes</div>' + r.notes.map(n => '<div class="st-body">' + esc(n) + '</div>').join('');
     }
     modal('Info Tool', h, [{ label: 'Close', cls: 'btn' }]);
-  };
-
-  $('#tc-bibliography').onclick = () => {
-    // Cite.bibliography() is the richer path: style choice, flagged gaps and
-    // every export format. The old menu modal was a lossy duplicate of it.
-    Cite.bibliography();
   };
 
   $('#tc-books-search').onclick = async () => {
@@ -916,17 +916,40 @@ App.bind = function () {
   const grs = $('#g-refscan'); if (grs) grs.onclick = () => Study.openReferenceScanner();
   const gng = $('#g-namesgod'); if (gng) gng.onclick = () => Study.openNamesForGod();
   const gss = $('#g-sensesearch'); if (gss) gss.onclick = () => Study.openSenseSearch();
-  const gsx = $('#g-syntax'); if (gsx) gsx.onclick = () => {
-    App.show('search');
-    setTimeout(() => {
-      const p = $('#clause-panel'); if (!p) return;
-      const d = p.tagName === 'DETAILS' ? p : p.querySelector('details');
-      if (d) d.open = true;
-      p.scrollIntoView({ behavior: 'smooth' });
-      const a = $('#cl-a'); if (a) a.focus();
-    }, 100);
-  };
   $('#f-transfers').onclick = () => Store.transfers();
+
+  /* Entry points moved out of the dropdowns. They reuse the same renderers:
+   * some tools still live as Organise tabs, reached by selecting their
+   * (hidden) option before the view loads. */
+  const gotoOrganiseTab = (tab) => {
+    // Set the hidden option first: App.show('organise') is what loads it.
+    const sel = $('#o-tab');
+    if (sel) sel.value = tab;
+    App.show('organise');
+  };
+  const mapsTl = $('#maps-timeline');
+  if (mapsTl) mapsTl.onclick = () => {
+    const g = $('#g-tab'); if (g) g.value = 'timeline';
+    App.show('guides');
+  };
+  const topLogs = $('#top-logs');
+  if (topLogs) topLogs.onclick = () => App.show('logs');
+  const nPrayer = $('#n-prayer');
+  if (nPrayer) nPrayer.onclick = () => App.show('prayer');
+  const plDev = $('#pl-devotions');
+  if (plDev) plDev.onclick = () => App.show('devotions');
+  const smStart = $('#sm-sermon-starter');
+  if (smStart) smStart.onclick = () => gotoOrganiseTab('sermon-starter');
+  const lCharts = $('#l-charts');
+  if (lCharts) lCharts.onclick = () => gotoOrganiseTab('charts');
+  const gQa = $('#g-qa');
+  if (gQa) gQa.onclick = () => gotoOrganiseTab('qa');
+  const gSense = $('#g-sense-lexicon');
+  if (gSense) gSense.onclick = () => gotoOrganiseTab('sense-lexicon');
+  const tcTags = $('#tc-community-tags');
+  if (tcTags) tcTags.onclick = () => gotoOrganiseTab('community-tags');
+  const tcDraw = $('#tc-draw-on-screen');
+  if (tcDraw) tcDraw.onclick = () => gotoOrganiseTab('draw-on-screen');
 
   /* How citable this library actually is.  Kept in the Library rather than
    * buried, because it is the fact that governs everything else here: a
@@ -950,9 +973,7 @@ App.bind = function () {
       + '<div class="ct-do">Pick a resource, then <b>Citation for this '
       + 'resource</b> from its menu, to fill in what you know. It is stored '
       + 'once and used by every later citation.</div></div>',
-      [{ label: 'Close', cls: 'btn' },
-       { label: 'Build a bibliography', cls: 'btn primary',
-         fn: () => Cite.bibliography() }]);
+      [{ label: 'Close', cls: 'btn' }]);
   };
 
   const preach = el('button', 'btn tiny', 'Preach');

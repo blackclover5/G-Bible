@@ -117,7 +117,7 @@ the reader is never guessing.
 
 **The reviewer uses a configured provider.** With `review_backend=auto`, a
 configured provider can audit the answering provider's draft. That is a switch
-under Settings → AI; no request is sent to a provider the reader has not set up.
+under Settings → AI provider settings; no request is sent to a provider the reader has not set up.
 
 **The reader's own material travels with it, and that is worth being explicit
 about.** When *Use my own material* is on, the notes, highlights and clips
@@ -145,7 +145,7 @@ database carried to somebody else does not carry the reader's key with it. A key
 is never rendered back into the page — the UI only ever shows whether one is set.
 
 What the assistant *records* also never leaves the machine: the usage record is a
-table in the local database (`ai_usage`), read by **Settings → AI**, and cleared
+table in the local database (`ai_usage`), read by **Settings → AI provider settings**, and cleared
 by **Forget**. No telemetry, no call home, no vendor dashboard.
 
 ---
@@ -279,7 +279,7 @@ The question is not "is it first" but "is it in the pool at all": an answer
 cannot be grounded in a passage the search never found.
 
 **It costs one extra call per question** — a short one, whose answer is a
-single line of query. It is a switch in **Settings → AI** (*Let the model
+single line of query. It is a switch in **Settings → AI provider settings** (*Let the model
 choose the search words*), and it works with **every** provider, including
 every provider. The expansion is cached by question, so a question asked twice is searched for once.
 
@@ -442,7 +442,7 @@ With the library turned off, the own material has the **whole** budget — "what
 did I think about this?" deserves an answer built only out of what the reader
 thought, and a cap on it would be a cap on the only corpus there is.
 
-**Settings → AI** shows how much of the reader's own material there is to
+**Settings → AI provider settings** shows how much of the reader's own material there is to
 cite, because a switch that says "include my own material" and then quietly
 includes nothing is a lie told by omission.
 
@@ -801,7 +801,7 @@ the reader reviews what arrives before it becomes theirs.
 
 ## Usage: what the calls have been
 
-**Settings → AI** ends with a **Usage — last 30 days** card. It is there because
+**Settings → AI provider settings** ends with a **Usage — last 30 days** card. It is there because
 the alternative is finding out from the provider's billing page, where the reader
 has to work out which of the calls on it were theirs.
 

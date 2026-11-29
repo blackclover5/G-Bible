@@ -36,6 +36,6 @@ Check that the target is available and the credentials are correct. Use the same
 
 ## Collect information for a report
 
-Open **Settings → Logs**. You can inspect errors there and choose to submit a report. Include your OS, app version, the steps that caused the issue, and a screenshot if useful. Remove private information before sharing logs publicly.
+Open the **Logs** button in the top bar. You can inspect errors there and choose to submit a report. Include your OS, app version, the steps that caused the issue, and a screenshot if useful. Remove private information before sharing logs publicly.
 
 More known limitations are documented in [docs/KNOWN_ISSUES.md](../docs/KNOWN_ISSUES.md).

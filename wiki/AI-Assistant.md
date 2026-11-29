@@ -1,10 +1,10 @@
 # AI Assistant
 
-The Assistant is optional and does not exist in a fresh install. Open **Settings → AI Assistant** to enable it, then choose a provider. G-Bible downloads no model: a local server (Ollama, LM Studio, llama.cpp) or a cloud key supplies the answers. Once enabled it can retrieve passages from installed resources, show citations, and support actions such as Explain, Summarise, Translate, Smart Search, topic questions, and sermon research. Treat its output as research assistance and verify claims against cited sources. The same page can disable the Assistant again.
+The Assistant is optional and does not exist in a fresh install. Open **Settings → AI provider settings** to enable it, then choose a provider. G-Bible downloads no model: a local server (Ollama, LM Studio, llama.cpp) or a cloud key supplies the answers. Once enabled it can retrieve passages from installed resources, show citations, and support actions such as Explain, Summarise, Translate, Smart Search, topic questions, and sermon research. Treat its output as research assistance and verify claims against cited sources. The same page can disable the Assistant again.
 
 ## Configure a provider
 
-Enable it in **Settings → AI Assistant**, choose a provider, enter your own key if required, select a model, and use **Test** to check connectivity and discover available models. Local providers such as Ollama, LM Studio, and llama.cpp can keep requests on your computer. Cloud providers require network access and may charge or enforce usage limits.
+Enable it in **Settings → AI provider settings**, choose a provider, enter your own key if required, select a model, and use **Test** to check connectivity and discover available models. Local providers such as Ollama, LM Studio, and llama.cpp can keep requests on your computer. Cloud providers require network access and may charge or enforce usage limits.
 
 Provider support and capabilities vary by release. The settings page is the current source for provider availability, connection status, and usage information.
 

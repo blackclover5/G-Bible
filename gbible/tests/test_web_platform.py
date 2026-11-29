@@ -71,5 +71,68 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertNotIn('@endpoint("audio/stream/add")', routes)
 
 
+class MenuOrganisationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (WEB / "index.html").read_text(encoding="utf-8")
+        cls.binds = (WEB / "tools-bind.js").read_text(encoding="utf-8")
+
+    def _menu(self, mid):
+        block = self.html.split('id="' + mid + '"', 1)[1]
+        # Stop at the next menu panel or the end of the nav bar.
+        stops = [block.find('<div class="nav-menu">'), block.find("</nav>")]
+        stops = [x for x in stops if x > 0]
+        return block[:min(stops)] if stops else block
+
+    def test_maps_is_a_top_level_view_and_timeline_is_reachable(self):
+        nav = self.html.split('<nav class="tabs" id="nav"', 1)[1].split("</nav>", 1)[0]
+        self.assertIn('data-view="maps"', nav)
+        self.assertIn('id="maps-timeline"', self.html)
+        tools = self._menu("menu-tools")
+        self.assertNotIn('data-view="maps"', tools)
+
+    def test_study_tools_holds_study_operations_only(self):
+        tools = self._menu("menu-tools")
+        for gone in ("tc-bibliography", "tc-sermon-import", "tc-sermon-documents",
+                     "tc-books-search", "tc-search-synopsis", "tc-audio-sources",
+                     "tc-confessional-docs", "tc-catholic-readings",
+                     "tc-text-comparison", "tc-copy-bible-verses",
+                     "tc-visual-copy", "data-view=\"wordlists\"",
+                     "data-view=\"memorization\""):
+            self.assertNotIn(gone, tools)
+        for kept in ("data-view=\"concordance\"", "vf-visual-filters",
+                     "g-sensesearch", "g-refscan"):
+            self.assertIn(kept, tools)
+
+    def test_moved_tools_are_reachable_from_their_new_homes(self):
+        homes = {
+            "tc-text-comparison": "v-workspace",
+            "tc-books-search": "v-search",
+            "tc-confessional-docs": "v-guides",
+            "menu-passage-guide": "v-guides",
+            "tc-sermon-import": "v-sermon-manager",
+            "n-prayer": "v-notes",
+            "pl-devotions": "v-plans",
+            "l-charts": "v-library",
+            "tc-copy-bible-verses": "export-actions",
+            "tc-visual-copy": "export-actions",
+        }
+        for control, home in homes.items():
+            section = self.html.split('id="' + home + '"', 1)[1][:12000]
+            self.assertIn(control, section, f"{control} is not in {home}")
+
+    def test_settings_has_no_study_action(self):
+        settings = self._menu("menu-settings")
+        for gone in ("menu-passage-guide", "data-view=\"logs\""):
+            self.assertNotIn(gone, settings)
+        self.assertIn("tc-audio-sources", settings)
+        self.assertIn("Audio", settings)
+        self.assertIn("AI provider settings", settings)
+
+    def test_command_palette_includes_relocated_controls(self):
+        self.assertIn("$$('[data-palette]')", self.binds)
+        self.assertGreaterEqual(self.html.count("data-palette="), 10)
+
+
 if __name__ == "__main__":
     unittest.main()

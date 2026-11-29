@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — menu reorganisation
+
+- Promoted **Maps** to a top-level tab, with a **Timeline** button inside it. This is now a navigation view, not a text tool.
+- Slimmed **Study tools** to study operations (Concordance, NT use of OT, Reference Scanner, Sense Search, Popular quotes, Visual filters, Information tool, Insights, Community Tags, Draw on Screen). Bibliography, sermon import/documents, books search, synopsis, confessional documents, Catholic readings, audio, text comparison and copy/visual copy now live where they belong.
+- Copy Bible verses and Visual copy moved into the global **Export…** dialog; Text comparison into the Workspace bar; Books search and Search synopsis into Search; Confessional documents, Catholic readings, Passage guide, Q&A and Sense Lexicon into Guides; sermon tools into Sermon Manager; Prayer lists into Notes; Devotional creator into Reading plans; Charts into Library. Audio sources now sits beside Read aloud settings under **Settings → Audio**.
+- Moved Word lists and Verse memorization into **My study**, added a **Media search** entry to Library, and removed the duplicate Bibliography, Canvas/favourites paths and the "Clause search →" shortcut.
+- Settings now has labelled groups (Data & sync, Providers, Appearance & language, Audio, Accessibility, About); Logs moved to a top-bar button. The AI settings entry is named **AI provider settings** to distinguish it from the Assistant tab.
+- Relocated controls stay searchable in Ctrl/⌘+K via `data-palette`. Added menu-architecture tests and browser verification; translations updated in all four languages.
+
 ## Unreleased — appearance labels
 
 - Associated every Appearance control with its visible label, fixing the four `unnamed` errors the in-app Accessibility check reported (`app-body-color`, `app-body-size`, `app-head-color`, `app-head-size`). The selects are labelled too.
