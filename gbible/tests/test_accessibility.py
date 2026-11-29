@@ -26,6 +26,15 @@ class MarkupTests(unittest.TestCase):
         dupes = {i for i in ids if ids.count(i) > 1}
         self.assertEqual(dupes, set(), f"duplicate ids: {sorted(dupes)}")
 
+    def test_no_duplicate_modal_announcement_or_dead_live_region(self):
+        self.assertNotIn('id="modal-title" aria-live', self.html)
+        self.assertNotIn('id="ws-status"', self.html)
+
+    def test_tabs_declare_a_tabpanel(self):
+        js = (WEB / "app-core.js").read_text(encoding="utf-8")
+        self.assertIn("'aria-controls', 'pane-'", js)
+        self.assertIn("setAttribute('role', 'tabpanel')", js)
+
     def test_named_form_controls(self):
         labelled = set(re.findall(r'<label[^>]*\bfor="([^"]+)"', self.html))
         nameless = []
@@ -41,8 +50,8 @@ class MarkupTests(unittest.TestCase):
         self.assertEqual(nameless, [], f"controls without a name: {nameless}")
 
     def test_live_regions_on_status_nodes(self):
-        for node in ("status", "ws-status", "search-hint", "mp-count",
-                     "md-count", "ai-note", "modal-title"):
+        for node in ("status", "search-hint", "mp-count",
+                     "md-count", "ai-note"):
             match = re.search(r'<[^>]*\bid="' + node + r'"[^>]*>', self.html)
             self.assertIsNotNone(match, node)
             self.assertIn("aria-live", match.group(0), node)
@@ -91,7 +100,9 @@ class ScriptTests(unittest.TestCase):
         reader = (WEB / "reader.js").read_text(encoding="utf-8")
         # One keyboard target per verse: the number is pointer-only, and
         # Ctrl/Cmd+Enter on the verse opens the reference popup.
-        self.assertIn('tabindex="-1" aria-hidden="true"', reader)
+        # A span with no tabindex is not even programmatically focusable.
+        self.assertIn("'<span class=\"vnum\" data-k=\"'", reader)
+        self.assertIn('aria-hidden="true"', reader)
         self.assertIn("e.key === 'Enter' && (e.ctrlKey || e.metaKey)", reader)
         self.assertIn("sp.tabIndex = 0", reader)
         core = (WEB / "app-core.js").read_text(encoding="utf-8")
@@ -102,6 +113,14 @@ class ScriptTests(unittest.TestCase):
         workspace = (WEB / "workspace.js").read_text(encoding="utf-8")
         self.assertIn("n.setAttribute('role', 'button')", workspace)
         self.assertIn("n.onkeydown", workspace)
+
+
+class AppearanceContractTests(unittest.TestCase):
+    def test_colour_pickers_guard_contrast(self):
+        js = (WEB / "appearance.js").read_text(encoding="utf-8")
+        for needle in ("_contrast(", "showContrast()", "app-contrast",
+                       "aria-live=\"polite\"", "4.5:1", "confirm("):
+            self.assertIn(needle, js)
 
 
 class ThemeContrastTests(unittest.TestCase):

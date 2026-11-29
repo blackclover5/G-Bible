@@ -4,7 +4,9 @@ G-Bible bundles no recordings and makes no claim to any publisher's audio.
 A reader points it at a JSON manifest they trust, and the URLs in that manifest
 become playable through the same reader and verse-following UI as local audio.
 An optional `transcript` string per entry is shown beside the player, so a
-recording can be read as well as heard.
+recording can be read as well as heard. For time-synced captions, add a
+`transcript_cues` array of `{"time": seconds, "text": "line"}` objects; the
+active line is highlighted as the recording plays.
 
 Manifest shape (either form is accepted)::
 
@@ -19,6 +21,7 @@ to the register call.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 import urllib.parse
@@ -81,6 +84,39 @@ def fetch_manifest(url: str) -> dict:
     return {"ok": True, "data": data}
 
 
+MAX_TRANSCRIPT = 20_000
+MAX_TRANSCRIPT_CUES = 1_000
+
+
+def clean_transcript_cues(raw) -> list[dict] | None:
+    """Validate timestamped caption lines; return None for absent/bad input."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (ValueError, TypeError):
+            return None
+    if not isinstance(raw, list):
+        return None
+    out = []
+    for row in raw:
+        if not isinstance(row, dict):
+            continue
+        try:
+            when = float(row.get("time", row.get("t", 0)))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(when) or when < 0 or when > 86_400:
+            continue
+        text = str(row.get("text") or row.get("line") or "")[:2_000]
+        if not text.strip():
+            continue
+        out.append({"time": round(when, 3), "text": text})
+    out.sort(key=lambda r: r["time"])
+    return out[:MAX_TRANSCRIPT_CUES]
+
+
 def _entries(data: dict) -> list[dict]:
     raw = data.get("entries")
     if isinstance(raw, list):
@@ -99,7 +135,9 @@ def _entries(data: dict) -> list[dict]:
         if not ref or not public_https(url):
             continue
         out.append({"ref": ref, "url": url, "name": str(r.get("name") or ref),
-                    "transcript": str(r.get("transcript") or "")})
+                    "transcript": str(r.get("transcript") or "")[:MAX_TRANSCRIPT],
+                    "transcript_cues": clean_transcript_cues(
+                        r.get("transcript_cues")) or []})
     return out
 
 
@@ -146,7 +184,8 @@ def _register(entries: list[dict], title: str, lic: str, author: str,
             "chapter,verse,text,extra) VALUES(?,?,?,?,?,?,?,?,?)",
             (mid, e["ref"], i, e["ref"], book, chapter, verse, "",
              json.dumps({"file": e["url"], "bytes": 0, "name": e["name"],
-                         "transcript": e.get("transcript", "")})))
+                         "transcript": e.get("transcript", ""),
+                         "transcript_cues": e.get("transcript_cues", [])})))
     conn.commit()
     return {"ok": True, "id": mid, "name": title, "entries": len(entries),
             "license": stored_lic, "manifest": source,

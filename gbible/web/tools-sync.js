@@ -67,6 +67,56 @@ const Sync = {
     return b;
   },
 
+  changesButton() {
+    const b = el('button', 'btn', 'What will change?');
+    b.title = 'Preview field-level changes before a restore';
+    b.onclick = () => this.showChanges();
+    return b;
+  },
+
+  async showChanges() {
+    const del = $('#bk-apply-deletes');
+    const applyDeletes = !!(del && del.checked);
+    let out = await post('sync/preview', { apply_deletes: applyDeletes ? 1 : 0 });
+    if (out && out.ok === false && /passphrase|encrypted/i.test(out.error || '')) {
+      const pw = prompt('This backup is encrypted. Enter the passphrase to preview it:');
+      if (!pw) return;
+      out = await post('sync/preview', {
+        passphrase: pw, apply_deletes: applyDeletes ? 1 : 0 });
+    }
+    if (!out || out.ok === false) {
+      toast((out && out.error) || 'Could not preview changes.', 'err');
+      return;
+    }
+    const c = out.counts || {};
+    const h = ['<div class="st-body">Comparing this machine with the backup from '
+      + esc(out.device || 'the other device') + '. Nothing here changes anything.'
+      + '<div class="tiny muted" style="margin-top:6px">'
+      + esc(c.added || 0) + ' added · ' + esc(c.updated || 0) + ' updated · '
+      + esc(c.conflict || 0) + ' conflicts (your copy kept) · '
+      + esc(c.delete || 0) + ' deletes · ' + esc(c.unchanged || 0) + ' unchanged'
+      + (out.truncated ? ' · showing the first ' + esc(out.changes.length) : '')
+      + '</div></div>'];
+    if (!out.changes || !out.changes.length) {
+      h.push('<div class="st-body">Nothing would change.</div>');
+    }
+    (out.changes || []).forEach(ch => {
+      h.push('<div class="st-sec open"><div class="st-h">'
+        + esc(ch.kind_label || ch.kind) + ' — ' + esc(ch.label || ch.id)
+        + ' <span class="tiny">(' + esc(ch.action) + ')</span></div><div class="st-body">');
+      (ch.fields || []).forEach(f => {
+        h.push('<div><code>' + esc(f.field) + '</code>: '
+          + esc(f.local) + ' → ' + esc(f.incoming)
+          + (f.status === 'conflict'
+             ? ' <span style="color:var(--error)">conflict — yours kept</span>' : '')
+          + '</div>');
+      });
+      if (!ch.fields || !ch.fields.length) h.push('<div>Record removed.</div>');
+      h.push('</div></div>');
+    });
+    modal('What will change?', h.join(''), [{ label: 'Close', cls: 'btn primary' }]);
+  },
+
   async showScope() {
     let r;
     try { r = await api('sync/scope'); }
@@ -164,6 +214,7 @@ const Sync = {
     };
     bar.appendChild(off);
     bar.appendChild(this.scopeButton());
+    bar.appendChild(this.changesButton());
     card.appendChild(bar);
     return card;
   },
@@ -229,6 +280,13 @@ const Sync = {
       wrap.appendChild(btn);
     });
     card.appendChild(wrap);
+    if (r.configured) {
+      const peek = el('button', 'btn', 'What will change?');
+      peek.title = 'Preview field-level changes before restoring';
+      peek.style.marginTop = '.5rem';
+      peek.onclick = () => this.showChanges();
+      card.appendChild(peek);
+    }
     const aiExp = el('button', 'btn', 'Export with AI data…');
     aiExp.title = 'Create an encrypted backup including AI conversations, usage and API keys';
     aiExp.style.marginTop = '.5rem';

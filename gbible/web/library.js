@@ -1147,8 +1147,8 @@ const Library = {
         + 'somewhere this is no longer looking. The text is in the database and '
         + 'reads normally; what is affected is re-indexing those modules and '
         + 'adding audio from them.</div>' : '')
-      + '<table class="kv"><thead><tr><th>Module</th><th>Installed</th>'
-      + '<th>Units</th><th>Files</th></tr></thead><tbody>'
+      + '<table class="kv"><thead><tr><th scope="col">Module</th><th scope="col">Installed</th>'
+      + '<th scope="col">Units</th><th scope="col">Files</th></tr></thead><tbody>'
       + rows.slice().sort((a, b) => (b.installed - a.installed)
         || ({ missing: 0, moved: 1, present: 2, 'n/a': 3 })[a.files]
         - ({ missing: 0, moved: 1, present: 2, 'n/a': 3 })[b.files]

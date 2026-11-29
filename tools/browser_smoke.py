@@ -194,6 +194,25 @@ def main() -> int:
                 page.keyboard.press("Escape")
                 menu.wait_for(state="hidden")
 
+                # The Appearance colour pickers warn before saving unreadable
+                # colours, on both themes and custom choices.
+                page.locator('#nav button[data-view="today"]').focus()
+                page.evaluate("Appearance.show()")
+                page.wait_for_timeout(120)
+                assert page.evaluate(
+                    "document.querySelector('#modal-bg').contains(document.activeElement)")
+                hint = page.locator("#app-contrast")
+                hint.wait_for(state="visible")
+                assert "meet WCAG AA" in hint.inner_text(), hint.inner_text()
+                page.locator("#app-body-color").fill("#0b0d12")
+                page.locator("#app-body-color").dispatch_event("input")
+                assert "below 4.5:1" in hint.inner_text(), hint.inner_text()
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(120)
+                assert page.evaluate(
+                    "(document.activeElement.dataset.view || '') === 'today'"), \
+                    "focus did not return to the control that opened the modal"
+
                 assert not errors, "browser uncaught errors: " + "; ".join(errors)
                 browser.close()
         finally:

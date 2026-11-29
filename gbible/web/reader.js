@@ -281,8 +281,8 @@ const Reader = {
         // The verse itself is the keyboard target. The number is a pointer-only
         // shortcut; two overlapping targets fail WCAG target-size and confuse
         // screen readers with duplicate buttons for the same verse.
-        sp.innerHTML = '<a href="#" class="vnum" data-k="' + esc(it.key) + '" '
-          + 'tabindex="-1" aria-hidden="true">'
+        sp.innerHTML = '<span class="vnum" data-k="' + esc(it.key) + '" '
+          + 'aria-hidden="true">'
           + esc(it.label.split(' ').pop()) + '</a>' + it.html;
         const vnum = sp.querySelector('.vnum');
         vnum.onclick = (e) => {
@@ -663,15 +663,94 @@ const Reader = {
         + (ex.bytes ? '<span class="kb">' + Math.round(ex.bytes / 1024) + ' KB</span>' : ''));
       row.appendChild(a);
       row.appendChild(meta);
-      if (ex.transcript) {
+      if (ex.transcript || (ex.transcript_cues && ex.transcript_cues.length)) {
         // A native details/summary is keyboard-operable and needs no script.
-        // The transcript is untrusted manifest text: escape it, never inject
-        // it as HTML, and let CSS preserve its line breaks.
+        // Transcripts are untrusted manifest or user text: escape it and let
+        // CSS preserve line breaks. Never inject it as HTML.
         const details = el('details', 'transcript');
         const summary = el('summary', '', 'Transcript');
-        const text = el('div', 'transcript-text', esc(ex.transcript));
         details.appendChild(summary);
-        details.appendChild(text);
+        if (ex.transcript) {
+          details.appendChild(el('div', 'transcript-text', esc(ex.transcript)));
+        }
+        const timed = Array.isArray(ex.transcript_cues) ? ex.transcript_cues : [];
+        if (timed.length) {
+          const list = el('div', 'transcript-cues');
+          const lines = [], times = [];
+          timed.forEach(c => {
+            const ln = el('div', 'transcript-line', esc(c.text));
+            list.appendChild(ln);
+            lines.push(ln);
+            times.push(Number(c.time) || 0);
+          });
+          details.appendChild(list);
+          // Per-row closure: the global verse-cue painter must not be reused.
+          let active = -1;
+          a.addEventListener('timeupdate', () => {
+            const now = a.currentTime;
+            let lo = 0, hi = times.length - 1, at = -1;
+            while (lo <= hi) {
+              const mid2 = (lo + hi) >> 1;
+              if (times[mid2] <= now + 0.25) { at = mid2; lo = mid2 + 1; }
+              else hi = mid2 - 1;
+            }
+            if (at === active) return;
+            if (active >= 0) lines[active].classList.remove('on');
+            active = at;
+            if (at >= 0) {
+              lines[at].classList.add('on');
+              lines[at].scrollIntoView({ block: 'nearest' });
+            }
+          });
+          a.addEventListener('ended', () => {
+            if (active >= 0) lines[active].classList.remove('on');
+            active = -1;
+          });
+        }
+        const edit = el('button', 'btn tiny transcript-edit', 'Edit transcript');
+        edit.type = 'button';
+        edit.onclick = (ev) => {
+          ev.preventDefault();
+          const parseCues = (s) => String(s || '').split('\n').map(line => {
+            const hit = line.match(/^\s*(?:(\d+):)?([0-5]?\d(?:\.\d+)?)\s+(.*)$/);
+            if (!hit) return null;
+            const when = (Number(hit[1] || 0) * 60) + Number(hit[2]);
+            const lineText = hit[3].trim();
+            return lineText ? { time: when, text: lineText } : null;
+          }).filter(Boolean);
+          const cueText = timed.map(c => {
+            const sec = Number(c.time) || 0;
+            const mm = Math.floor(sec / 60);
+            const ss = (sec - mm * 60).toFixed(sec % 1 ? 1 : 0).padStart(sec % 1 ? 4 : 2, '0');
+            return mm + ':' + ss + ' ' + c.text;
+          }).join('\n');
+          modal('Transcript — ' + esc(it.label),
+            '<div class="st-body">'
+            + '<label class="st-lbl">Transcript text</label>'
+            + '<textarea id="tr-text" rows="9" style="width:100%">'
+            + esc(ex.transcript || '') + '</textarea>'
+            + '<label class="st-lbl">Timed lines (optional)</label>'
+            + '<textarea id="tr-cues" rows="5" style="width:100%">'
+            + esc(cueText) + '</textarea>'
+            + '<div class="tiny muted">One line per cue: <code>0:12 the words spoken</code>. '
+            + 'Leave blank for a plain transcript.</div></div>',
+            [{ label: 'Cancel', cls: 'btn' },
+             { label: 'Save', cls: 'primary', close: false, fn: async () => {
+               const got = await post('audio/transcript/set', {
+                 id: m.id, key: it.key,
+                 transcript: document.querySelector('#tr-text').value,
+                 transcript_cues: parseCues(document.querySelector('#tr-cues').value),
+               });
+               if (!got || got.ok === false) {
+                 toast((got && got.error) || 'Could not save the transcript.', 'err');
+                 return;
+               }
+               closeModal();
+               toast('Transcript saved.');
+               await Reader.repaint();
+             } }]);
+        };
+        details.appendChild(edit);
         row.appendChild(details);
       }
       if (ex.book) {

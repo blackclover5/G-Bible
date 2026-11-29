@@ -25,7 +25,13 @@ const I18n = {
         this.lang = r.lang || 'en';
         this.available = r.available || {};
       }
-    } catch (e) { this.table = {}; }
+    } catch (e) {
+      // An English UI declared as German or Portuguese is pronounced wrongly
+      // by a screen reader. Fall back to English in both the table and lang.
+      this.table = {};
+      this.lang = 'en';
+      this.available = { en: 'English' };
+    }
   },
 
   text(key) {
@@ -42,6 +48,13 @@ const I18n = {
       const key = el.getAttribute('data-i18n');
       const value = this.text(key);
       if (value && el.textContent.trim() !== value) el.textContent = value;
+      // Visible text is not the only user-facing string. Translate accessible
+      // names, tooltips and placeholders when they match a known English key.
+      ['aria-label', 'title', 'placeholder'].forEach(attr => {
+        const raw = el.getAttribute(attr);
+        if (raw && this.table[raw] && el.getAttribute(attr) !== this.table[raw])
+          el.setAttribute(attr, this.table[raw]);
+      });
     });
     document.documentElement.lang = this.lang;
   },

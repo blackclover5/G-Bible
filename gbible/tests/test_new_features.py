@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 
 class ScratchHome(unittest.TestCase):
@@ -61,7 +62,6 @@ class I18nTests(unittest.TestCase):
 class RemoteAudioTests(ScratchHome):
     def test_entries_accept_both_shapes_and_reject_non_https(self):
         from gbible import audio_remote
-        from unittest import mock
         # URL validation is tested separately; here only the shape matters.
         with mock.patch.object(audio_remote, "public_https",
                                side_effect=lambda u: str(u).startswith("https://")):
@@ -79,7 +79,6 @@ class RemoteAudioTests(ScratchHome):
 
     def test_register_has_no_stale_names(self):
         from gbible import audio_remote
-        from unittest import mock
         with mock.patch.object(audio_remote, "public_https", return_value=True):
             r = audio_remote._register(
                 [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
@@ -98,7 +97,47 @@ class RemoteAudioTests(ScratchHome):
         content = audio.read(r["id"])
         self.assertEqual(content.items[0].extra["transcript"], "A caption line.")
 
-    def test_transcript_is_rendered_as_escaped_text(self):
+    def test_timed_cues_are_validated_and_stored(self):
+        from gbible import audio_remote, audio
+        raw = [{"time": "4.25", "text": "second line"},
+               {"time": -1, "text": "rejected"},
+               {"time": 0, "text": "first line"},
+               {"time": 1, "text": ""}]
+        cues = audio_remote.clean_transcript_cues(raw)
+        self.assertEqual([c["time"] for c in cues], [0.0, 4.25])
+        with mock.patch.object(audio_remote, "public_https", return_value=True):
+            r = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
+                  "name": "Clip", "transcript": "plain text",
+                  "transcript_cues": cues}],
+                "Timed audio", "Personal copy", "", "https://example.org/m.json")
+        self.assertTrue(r["ok"], r)
+        content = audio.read(r["id"])
+        self.assertEqual([c["time"] for c in content.items[0].extra["transcript_cues"]],
+                         [0.0, 4.25])
+
+    def test_user_can_edit_a_transcript_through_the_route(self):
+        from gbible import audio_remote, audio, db
+        from gbible.server.routes.study import _audio_transcript_set
+        with mock.patch.object(audio_remote, "public_https", return_value=True):
+            r = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
+                  "name": "Clip"}], "Editable audio", "Personal copy", "",
+                "https://example.org/m.json")
+        got = _audio_transcript_set(None, {
+            "id": r["id"], "key": "John 3:16", "transcript": "my own words",
+            "transcript_cues": [{"time": 2, "text": "at two seconds"}]})
+        self.assertTrue(got["ok"], got)
+        ex = db.connect().execute(
+            "SELECT extra FROM unit WHERE module_id=? AND key=?",
+            (r["id"], "John 3:16")).fetchone()
+        import json
+        stored = json.loads(ex["extra"])
+        self.assertEqual(stored["transcript"], "my own words")
+        self.assertTrue(stored["file"].startswith("https://"))
+        self.assertEqual(audio.read(r["id"]).items[0].extra["transcript"],
+                         "my own words")
+
         from pathlib import Path
         reader = (Path(__file__).resolve().parents[1] / "web" / "reader.js")
         src = reader.read_text(encoding="utf-8")

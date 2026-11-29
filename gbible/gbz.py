@@ -527,6 +527,141 @@ def _remember(conn, kind: str, rid: str, rec: dict, payload: dict) -> None:
 _MISSING = object()
 
 
+def _preview_value(value) -> str:
+    if isinstance(value, (dict, list)):
+        text = json.dumps(value, ensure_ascii=False, default=str)
+    else:
+        text = str(value)
+    return text[:160]
+
+
+def _preview_fields(local, incoming, base, prefix="", out=None, depth=0):
+    """Readable field-level changes using the same rules as merge_payload."""
+    if out is None:
+        out = []
+    if not isinstance(local, dict) or not isinstance(incoming, dict) or depth > 5:
+        if local != incoming:
+            out.append({"field": prefix or "value", "local": _preview_value(local),
+                        "incoming": _preview_value(incoming),
+                        "status": "incoming"})
+        return out
+    base = base if isinstance(base, dict) else {}
+    for key in sorted(set(local) | set(incoming)):
+        path = prefix + "." + str(key) if prefix else str(key)
+        m, th, b = local.get(key, _MISSING), incoming.get(key, _MISSING), base.get(key, _MISSING)
+        if m == th:
+            continue
+        if m == b:
+            status = "incoming"
+        elif th == b or m is _MISSING:
+            status = "yours"
+        elif isinstance(b, dict) and isinstance(m, dict) and isinstance(th, dict):
+            _preview_fields(m, th, b, path, out, depth + 1)
+            continue
+        elif m is _MISSING:
+            status = "incoming"
+        elif th is _MISSING:
+            status = "yours"
+        else:
+            status = "conflict"
+        out.append({"field": path, "local": _preview_value(m),
+                    "incoming": _preview_value(th), "status": status})
+        if len(out) >= 12:
+            return out
+    return out
+
+
+def preview_gbz(data: bytes, passphrase: str = "", apply_deletes: bool = False) -> dict:
+    """Describe what restoring ``data`` would change, without writing anything.
+
+    The merge rules, hash checks and delete eligibility are the same ones
+    ``restore_gbz`` uses, so the list is a faithful preview rather than a guess.
+    Records are keyed by ``(kind, id)`` to avoid cross-kind id collisions.
+    """
+    zf = _open_checked(data, passphrase)
+    manifest = _load_json(zf.read("restore/manifest.json"), "restore/manifest.json")
+    live: dict[tuple[str, str], dict] = {}
+    for kind, fn in _sync._COLLECTORS.items():
+        try:
+            for payload in fn() or []:
+                rid = str(payload.get("id") or "")
+                if rid:
+                    live[(kind, rid)] = payload
+        except Exception:
+            continue
+
+    changes: list[dict] = []
+    counts = {k: 0 for k in ("added", "updated", "unchanged", "conflict", "delete")}
+    truncated = 0
+    for name in sorted(zf.namelist()):
+        if not name.startswith("v1/") or name.endswith("/"):
+            continue
+        bits = name[len("v1/"):].split("/")
+        if len(bits) != 2 or not bits[1].endswith(".json"):
+            continue
+        kind = next((k for k, v in _sync.KINDS.items()
+                     if v == urllib.parse.unquote(bits[0])), None)
+        if kind is None:
+            continue
+        rid = urllib.parse.unquote(bits[1][:-len(".json")])
+        rec = _load_json(zf.read(name), name)
+        if rec.get("deleted"):
+            continue
+        payload = rec.get("payload") or {}
+        want = rec.get("hash")
+        if want and _sync.payload_hash(payload) != want:
+            continue
+        if kind == "setting" and (payload.get("key") or payload.get("id")) == "installed_modules":
+            continue
+        local = live.get((kind, rid))
+        label = str(payload.get("ref_label") or payload.get("title")
+                    or payload.get("name") or rid)[:120]
+        if local is None:
+            action = "added"
+            fields = [{"field": "record", "local": "(none)",
+                       "incoming": _preview_value(payload), "status": "incoming"}]
+        elif _sync.payload_hash(local) == want:
+            counts["unchanged"] += 1
+            continue
+        else:
+            ancestor, ancestor_hash = _ancestor(kind, rid, rec)
+            _merged, conflicted = merge_payload(
+                ancestor, local, payload, ancestor_hash)
+            action = "conflict" if conflicted else "updated"
+            fields = _preview_fields(local, payload, ancestor)
+        counts[action] += 1
+        if len(changes) < 100:
+            changes.append({"kind": kind, "kind_label": _sync.KIND_LABELS.get(kind, kind),
+                            "id": rid, "label": label, "action": action,
+                            "fields": fields})
+        else:
+            truncated += 1
+
+    if apply_deletes:
+        conn = db.connect()
+        for row in manifest.get("tombstones") or []:
+            kind, rid = str(row.get("kind") or ""), str(row.get("id") or "")
+            when = float(row.get("deleted_at") or 0.0)
+            meta = conn.execute(
+                "SELECT updated_at FROM sync_meta WHERE id=? AND kind=?",
+                (rid, kind)).fetchone()
+            if meta is None or float(meta["updated_at"] or 0.0) >= when:
+                continue
+            counts["delete"] += 1
+            if len(changes) < 100:
+                changes.append({"kind": kind,
+                                "kind_label": _sync.KIND_LABELS.get(kind, kind),
+                                "id": rid, "label": rid, "action": "delete",
+                                "fields": []})
+            else:
+                truncated += 1
+
+    return {"ok": True, "changes": changes, "counts": counts,
+            "total": sum(counts.values()), "truncated": truncated,
+            "device": manifest.get("device") or "",
+            "created": manifest.get("created") or ""}
+
+
 def _ancestor(kind: str, rid: str, rec: dict):
     """The last common payload, and the hash we knew it by."""
     row = db.connect().execute(

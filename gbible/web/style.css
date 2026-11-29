@@ -2606,3 +2606,12 @@ a.vnum { display: inline; }
 .audio-row .transcript summary { cursor: pointer; color: var(--link); }
 .audio-row .transcript-text { white-space: pre-wrap; margin-top: 6px;
   max-height: 14rem; overflow: auto; }
+
+/* Appearance colour-picker contrast warning. */
+.contrast-warning { color: var(--error); font-weight: 600; }
+
+/* Time-synced transcript lines and the local editing control. */
+.audio-row .transcript-cues { margin-top: 6px; max-height: 14rem; overflow: auto; }
+.audio-row .transcript-line { padding: 2px 5px; border-radius: 4px; }
+.audio-row .transcript-line.on { background: var(--mark); color: #241c00; }
+.audio-row .transcript-edit { margin-top: 6px; }

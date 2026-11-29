@@ -90,7 +90,20 @@ this short list with NVDA (Windows) or VoiceOver (macOS):
 
 Report anything silent, mislabelled or duplicated with the view and control in
 an issue. Recordings from external manifests only have captions when the
-manifest supplies a `transcript` string; G-Bible never invents one.
+manifest supplies a `transcript` string; G-Bible never invents one. Any
+recording can also be given a transcript locally with **Edit transcript** in
+the player, including optional timed lines (`0:12 the words spoken`) that
+highlight in step with playback.
+
+## Screen-reader details fixed
+
+The dialog title is no longer also a live region (it was announced twice), and
+the never-written workspace status node is gone. Workspace tabs now point at
+real `tabpanel` elements, decorative SVGs are hidden, table headers carry
+`scope`, and the verse number is a non-focusable span so a verse is a single
+announcement. When the translation service is unavailable, the interface falls
+back to English *and* declares `lang="en"` rather than claiming a language it
+is not using. The accessibility audit checks all of these mechanically.
 
 
 ## Keyboard-first navigation

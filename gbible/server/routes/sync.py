@@ -184,6 +184,31 @@ def _sync_restore(parts, q):
     return _ok(**out)
 
 
+@endpoint("sync/preview")
+def _sync_preview(parts, q):
+    """Read-only 'what changed?' list for the archive on the target."""
+    from gbible import gbz, synctargets
+    try:
+        cfg = sync.config()
+        if not cfg.get("kind"):
+            return _ok(ok=False, error="That sync target is not configured yet.")
+        target = synctargets.from_config(cfg)
+        data = target.read(gbz.GBZ_NAME)
+        if data is None:
+            return _ok(ok=False,
+                       error="No backup on the target yet — press Sync now first.")
+        pw = q.get("passphrase") or (sync.encryption_passphrase(cfg) if cfg.get("encrypt") else "")
+        if gbz.is_encrypted(data) and not pw:
+            return _ok(ok=False,
+                       error="This backup is encrypted. Enter the passphrase "
+                             "to preview it.")
+        apply_deletes = str(q.get("apply_deletes", "")).lower() in ("1", "true", "yes")
+        return _ok(**gbz.preview_gbz(data, passphrase=pw,
+                                     apply_deletes=apply_deletes))
+    except Exception as e:
+        return _ok(ok=False, error=str(e))
+
+
 @endpoint("collab/status")
 def _collab_status(parts, q):
     from ... import collab as _collab

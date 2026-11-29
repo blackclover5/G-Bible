@@ -101,6 +101,31 @@ def main() -> int:
                         problems.append(line)
                         for n in unnamed[:5]:
                             problems.append("           " + n["role"]["value"])
+                    structural = page.evaluate("""() => {
+                      const bad = [];
+                      document.querySelectorAll('[role="tab"][aria-controls]').forEach(tab => {
+                        if (!document.getElementById(tab.getAttribute('aria-controls')))
+                          bad.push('tab points to a missing tabpanel');
+                      });
+                      document.querySelectorAll('[role="tabpanel"]').forEach(panel => {
+                        const lab = panel.getAttribute('aria-labelledby');
+                        if (!lab || !document.getElementById(lab))
+                          bad.push('tabpanel without a labelling tab');
+                      });
+                      document.querySelectorAll('[aria-hidden="true"]').forEach(node => {
+                        const focusable = node.tabIndex >= 0
+                          || /^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(node.tagName)
+                             && !node.hasAttribute('tabindex');
+                        if (focusable) bad.push('aria-hidden focusable control');
+                      });
+                      if (document.querySelectorAll('th:not([scope])').length)
+                        bad.push('table header without scope');
+                      return [...new Set(bad)];
+                    }""")
+                    for issue in structural:
+                        line = f"{view:10} screen reader: {issue}"
+                        print(line + "  <-- VIOLATION")
+                        problems.append(line)
                     if not found:
                         print(f"{view:10} axe clean")
                         continue

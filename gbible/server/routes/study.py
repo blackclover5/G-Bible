@@ -208,6 +208,49 @@ def _audio_serve(parts, q):
             "mime": mimetypes.guess_type(path)[0] or "audio/mpeg"}
 
 
+@endpoint("audio/transcript/set")
+def _audio_transcript_set(parts, q):
+    """Attach or edit a user's transcript for one recording.
+
+    Only the transcript fields are written; the stored file/URL is never
+    accepted from the request. The module must be installed, the unit must
+    exist and look like a recording, and all values are bound parameters.
+    """
+    from ... import audio_remote
+    mid = str(q.get("id") or "").strip()
+    key = str(q.get("key") or "").strip()
+    if not mid or not key:
+        return _ok(ok=False, error="No recording was selected.")
+    m = library.get_installed(mid)
+    if m is None or (getattr(m, "type", "") != "Audio"
+                     and getattr(m, "reader", "") != "audio"):
+        return _ok(ok=False, error="Not an installed audio resource.")
+    transcript = q.get("transcript", "")
+    if not isinstance(transcript, str) or len(transcript) > audio_remote.MAX_TRANSCRIPT:
+        return _ok(ok=False, error=f"Transcript must be text under {audio_remote.MAX_TRANSCRIPT:,} characters.")
+    cues = audio_remote.clean_transcript_cues(q.get("transcript_cues"))
+    if cues is None:
+        return _ok(ok=False, error="Could not read the caption timings.")
+    conn = db.connect()
+    row = conn.execute("SELECT extra FROM unit WHERE module_id=? AND key=?",
+                       (mid, key)).fetchone()
+    if row is None:
+        return _ok(ok=False, error="No such recording.")
+    try:
+        ex = json.loads(row["extra"] or "{}")
+    except (json.JSONDecodeError, TypeError):
+        ex = {}
+    if not isinstance(ex, dict) or not ex.get("file"):
+        return _ok(ok=False, error="That unit is not a recording.")
+    ex["transcript"] = transcript
+    ex["transcript_cues"] = cues
+    conn.execute("UPDATE unit SET extra=? WHERE module_id=? AND key=?",
+                 (json.dumps(ex, ensure_ascii=False), mid, key))
+    conn.commit()
+    db.bump_generation()
+    return _ok(id=mid, key=key, transcript=transcript, transcript_cues=cues)
+
+
 # ----------------------------------------------------------------------- tts
 @endpoint("tts/status")
 def _tts_status(parts, q):

@@ -26,6 +26,19 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertIn("setInterval(() => this.poll(), 10000)", js)
         self.assertIn("visibilitychange", js)
 
+    def test_translations_fall_back_to_english_on_failure(self):
+        js = (WEB / "i18n.js").read_text(encoding="utf-8")
+        self.assertIn("this.lang = 'en';", js)
+        self.assertIn("'aria-label', 'title', 'placeholder'", js)
+
+    def test_sync_preview_is_wired_end_to_end(self):
+        routes = (Path(__file__).resolve().parents[1] / "server" / "routes"
+                  / "sync.py").read_text(encoding="utf-8")
+        js = (WEB / "tools-sync.js").read_text(encoding="utf-8")
+        self.assertIn('@endpoint("sync/preview")', routes)
+        self.assertIn("sync/preview", js)
+        self.assertIn("showChanges()", js)
+
     def test_audio_catalogue_is_wired(self):
         routes = (Path(__file__).resolve().parents[1] / "server" / "routes"
                   / "study.py").read_text(encoding="utf-8")

@@ -146,8 +146,10 @@ const AccessibilityAudit = {
     });
 
     // 8. Live regions for the nodes that carry async status.
-    ['status', 'ws-status', 'search-hint', 'ai-note', 'modal-title',
-     'mp-count', 'md-count'].forEach(id => {
+    // The dialog title is already announced by the dialog's accessible name;
+    // making it live as well caused a duplicate announcement. #ws-status was
+    // never written to, so it is no longer a fake live region.
+    ['status', 'search-hint', 'ai-note', 'mp-count', 'md-count'].forEach(id => {
       const n = document.getElementById(id);
       if (n && !n.hasAttribute('aria-live') && !/^(status|alert)$/.test(n.getAttribute('role') || ''))
         add('live-region', '#' + id + ' has no live region', 'warn');

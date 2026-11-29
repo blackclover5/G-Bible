@@ -47,6 +47,42 @@ const Appearance = {
     root.style.setProperty('--body-font', this.family(o.bodyFont));
     root.style.setProperty('--heading-font', this.family(o.headingFont));
   },
+  /* Background tokens mirrored from style.css. The colour pickers need to
+   * judge the chosen text colour before the theme is committed. */
+  bgColors: {
+    dark: '#0b0d12', light: '#f6f7fb', sepia: '#f4efe4', contrast: '#000000',
+  },
+  _luminance(hex) {
+    const c = String(hex || '').replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(c)) return null;
+    const parts = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255)
+      .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
+  },
+  _contrast(a, b) {
+    const la = this._luminance(a), lb = this._luminance(b);
+    if (la === null || lb === null) return null;
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  },
+  contrast() {
+    const theme = $('#app-theme') ? $('#app-theme').value : 'dark';
+    const bg = this.bgColors[theme] || this.bgColors.dark;
+    const body = this._contrast($('#app-body-color').value, bg);
+    const header = this._contrast($('#app-head-color').value, bg);
+    return { body, header, ok: body >= 4.5 && header >= 4.5 };
+  },
+  showContrast() {
+    const box = $('#app-contrast');
+    if (!box) return;
+    const r = this.contrast();
+    const fmt = n => n === null ? '?' : n.toFixed(1) + ':1';
+    const ok = r.ok;
+    box.className = 'tiny ' + (ok ? 'muted' : 'contrast-warning');
+    box.textContent = 'Body text ' + fmt(r.body) + ' · headers ' + fmt(r.header)
+      + (ok ? ' — both meet WCAG AA (4.5:1).'
+            : ' — below 4.5:1. Choose darker text on light themes, or lighter text on dark themes.');
+    return r;
+  },
   family(name) {
     if (name === 'serif') return 'Georgia, "Times New Roman", serif';
     if (name === 'mono') return 'ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace';
@@ -77,6 +113,7 @@ const Appearance = {
       + '<label class="st-lbl">Header font</label><select id="app-head-font">' + fontOpts.map(o => '<option value="'+o[0]+'"' + (o[0]===current.headingFont?' selected':'') + '>'+o[1]+'</option>').join('') + '</select>'
       + '<label class="st-lbl">Header size</label><input id="app-head-size" type="number" min="14" max="40" step="1" value="'+esc(String(current.headerSize||18))+'">'
       + '<label class="st-lbl">Header color</label><input id="app-head-color" type="color" value="'+esc(String(current.headerColor||(this.themeColors[current.theme]||this.themeColors.dark).headerColor))+'">'
+      + '<div id="app-contrast" class="tiny muted" role="status" aria-live="polite" style="margin-top:8px"></div>'
       + '<div class="tiny muted" style="margin-top:8px">These affect the page layout and panes globally.</div>'
       + '<div style="margin-top:12px;border-top:1px solid var(--line-2);padding-top:10px">'
       + (typeof I18n !== 'undefined' ? I18n.control() : '')
@@ -92,6 +129,8 @@ const Appearance = {
           headerSize: Math.min(40, Math.max(14, Number($('#app-head-size').value || 18))),
           headerColor: $('#app-head-color').value,
         };
+        const c = this.showContrast();
+        if (c && !c.ok && !confirm('Body or header text falls below 4.5:1 contrast. Save these colours anyway?')) return;
         this.apply(o);
         this.init();
         closeModal();
@@ -115,6 +154,10 @@ const Appearance = {
         document.querySelector('#app-body-color').value = c.bodyColor;
         document.querySelector('#app-head-color').value = c.headerColor;
       }
+      this.showContrast();
     };
+    $('#app-body-color').oninput = () => this.showContrast();
+    $('#app-head-color').oninput = () => this.showContrast();
+    this.showContrast();
   },
 };

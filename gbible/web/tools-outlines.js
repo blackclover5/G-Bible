@@ -176,8 +176,8 @@ const Outlines = {
         : ' · no number is shared between Gospels')
       + '</div>';
     if (health.books) {
-      h += '<table class="kv eu-books"><tr><th>Gospel</th><th>Sections here'
-        + '</th><th>Usually</th><th>Missing</th></tr>'
+      h += '<table class="kv eu-books"><tr><th scope="col">Gospel</th><th scope="col">Sections here'
+        + '</th><th scope="col">Usually</th><th scope="col">Missing</th></tr>'
         + health.books.map(b => '<tr><td>' + esc(b.name) + '</td><td>'
           + b.have + '</td><td>' + b.expected + '</td><td>'
           + (b.missing || '—') + '</td></tr>').join('')
@@ -210,7 +210,7 @@ const Outlines = {
           + 'nothing here to compare it with. See the note above.</p>';
       }
       h += '<table class="eu-grid"><tr>'
-        + r.columns.map(c => '<th>' + esc(c.name) + '</th>').join('')
+        + r.columns.map(c => '<th scope="col">' + esc(c.name) + '</th>').join('')
         + '</tr><tr>'
         + r.columns.map(c => '<td' + (c.present ? '' : ' class="eu-blank"')
           + '>' + (c.present
@@ -248,7 +248,7 @@ const Outlines = {
         + esc(c.roman) + ' — ' + esc(c.en) + ' <span class="tiny muted">('
         + c.rows.length + ' rows)</span></div>'
         + '<table class="eu-grid"><tr>'
-        + ['Matt', 'Mark', 'Luke', 'John'].map(b => '<th>' + esc(b)
+        + ['Matt', 'Mark', 'Luke', 'John'].map(b => '<th scope="col">' + esc(b)
           + '</th>').join('')
         + '</tr>'
         + c.rows.map(row => '<tr class="eu-row">'

@@ -53,6 +53,9 @@ jobs:
       - name: Check database migrations
         run: python3 tools/test_migrations.py
 
+      - name: Check translation coverage has not regressed
+        run: python3 tools/i18n_audit.py
+
       - name: Install browser test dependencies
         run: python3 -m playwright install --with-deps chromium
 

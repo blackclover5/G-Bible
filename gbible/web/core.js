@@ -3338,7 +3338,7 @@ const Organise = {
       + ' bars · total ' + (c.total || 0).toLocaleString()
       + (c.bars > rows.length ? ' · showing the first ' + rows.length : '')
       + '</div>'
-      + '<svg class="chart" viewBox="0 0 ' + w + ' ' + (rows.length * rowH + 6)
+      + '<svg class="chart" aria-hidden="true" viewBox="0 0 ' + w + ' ' + (rows.length * rowH + 6)
       + '" preserveAspectRatio="xMinYMin meet" width="100%" height="'
       + (rows.length * rowH + 6) + '">' + bars + '</svg>'
       + '</div>';
@@ -4078,7 +4078,7 @@ const Guides = {
        if (!rows || !rows.length) return '';
        let t = '<div class="dash-card"><div class="dash-h">' + esc(title) + '</div>'
          + '<table class="tbl"><thead><tr>'
-         + fields.map(f => '<th>' + esc(f.label) + '</th>').join('')
+         + fields.map(f => '<th scope="col">' + esc(f.label) + '</th>').join('')
          + '</tr></thead><tbody>';
        rows.forEach(row => {
          t += '<tr>' + fields.map(f => {
@@ -4478,8 +4478,8 @@ const Guides = {
     let h = '<div class="dash-card"><div class="dash-h">'
       + r.gospels.map((g, i) => ['Mark', 'Matthew', 'Luke', 'John'][i]).join(' · ')
       + '</div><div class="tiny muted" style="margin-bottom:8px">' + esc(r.note)
-      + '</div><table class="harm"><thead><tr><th>Event</th>'
-      + r.gospels.map(g => '<th>' + esc(g) + '</th>').join('')
+      + '</div><table class="harm"><thead><tr><th scope="col">Event</th>'
+      + r.gospels.map(g => '<th scope="col">' + esc(g) + '</th>').join('')
       + '</tr></thead><tbody>';
     r.rows.forEach(row => {
       h += '<tr><td class="harm-e">' + esc(row.event) + '</td>'
@@ -4554,8 +4554,8 @@ const Guides = {
       if (q) rows = rows.filter(b => (b.name || '').toLowerCase().includes(q)
         || (b.author || '').toLowerCase().includes(q));
       const tbl = '<table class="tbl"><thead><tr>'
-        + '<th>Book</th><th>Group</th><th>Genre</th><th>Author (traditional)</th>'
-        + '<th>Ch</th><th>Vv</th><th>Words</th><th></th></tr></thead><tbody>'
+        + '<th scope="col">Book</th><th scope="col">Group</th><th scope="col">Genre</th><th scope="col">Author (traditional)</th>'
+        + '<th scope="col">Ch</th><th scope="col">Vv</th><th scope="col">Words</th><th scope="col"></th></tr></thead><tbody>'
         + rows.map(b => '<tr>'
           + '<td><a href="#" data-ref="' + esc(b.name) + ' 1">' + esc(b.name) + '</a></td>'
           + '<td>' + esc(b.group || '') + '</td>'

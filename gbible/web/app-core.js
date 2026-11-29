@@ -577,6 +577,8 @@ const App = {
             : (p.view === 'ai' ? 'G-Bible AI' : '(closed)')));
       const tab = el('div', 'tile-tab' + (idx === activeIdx ? ' on' : ''));
       tab.setAttribute('role', 'tab');
+      tab.id = 'tab-' + p.id;
+      tab.setAttribute('aria-controls', 'pane-' + p.id);
       tab.setAttribute('aria-selected', idx === activeIdx ? 'true' : 'false');
       tab.setAttribute('aria-keyshortcuts', 'Enter Space Shift+F10');
       tab.tabIndex = idx === activeIdx ? 0 : -1;
@@ -685,6 +687,9 @@ const App = {
     const active = list[0];
     const pane = el('div', 'pane');
     pane.dataset.pane = active ? active.id : '';
+    pane.id = active ? 'pane-' + active.id : 'pane-empty-' + tileId;
+    pane.setAttribute('role', 'tabpanel');
+    if (active) pane.setAttribute('aria-labelledby', 'tab-' + active.id);
     tile.appendChild(pane);
     if (active) this.fillPane(pane, active);
     else pane.appendChild(el('div', 'empty', 'Open a resource with +'));

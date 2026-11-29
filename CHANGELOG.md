@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — clarity and captioning
+
+- Appearance now shows a live contrast ratio for chosen body and header colours and asks before saving a combination below 4.5:1.
+- Sync and restore have a **What will change?** preview: field-level before/after values from the target archive, with the same hash checks and merge rules as a real restore, and no writes.
+- Streaming audio supports optional timestamped transcript cues that highlight as the recording plays, plus an **Edit transcript** button to attach or correct a transcript locally (CSRF-guarded, bounded, stored beside the recording).
+- Fixed screen-reader issues: duplicate modal-title announcement, a dead live region, tabs without tabpanels, unlabelled decorative SVGs, table headers without `scope`, a focusable aria-hidden verse number, and a wrong `lang` when translations fail. Accessible names, titles and placeholders are translated too.
+- Added `tools/i18n_audit.py` (coverage baseline, runs in CI) and expanded the automated accessibility audit to check tab/tabpanel wiring, aria-hidden focusable controls and table scopes. Browser smoke now verifies modal focus return.
+- Verified: full unit suite, JS checks, migrations, browser smoke, axe pass, and i18n baseline all green.
+
 ## Unreleased — accessibility deep pass
 
 - Fixed the real contrast defect behind the light/sepia themes: muted text, hints, links, danger buttons and notices now use theme-aware tokens, and every text token clears **4.5:1** on all five surfaces in all four themes. Appearance no longer paints dark-palette colours onto light themes when no custom colour was saved.
