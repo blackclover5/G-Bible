@@ -31,6 +31,14 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertIn("this.lang = 'en';", js)
         self.assertIn("'aria-label', 'title', 'placeholder'", js)
 
+    def test_error_text_never_shows_object_event(self):
+        core = (WEB / "core.js").read_text(encoding="utf-8")
+        self.assertIn("function messageText(", core)
+        self.assertIn("'Browser event: ' + value.type", core)
+        self.assertIn("esc(messageText(msg))", core)
+        remote = (Path(__file__).resolve().parents[1] / "audio_remote.py")
+        self.assertNotIn("not _https(", remote.read_text(encoding="utf-8"))
+
     def test_sync_preview_is_wired_end_to_end(self):
         routes = (Path(__file__).resolve().parents[1] / "server" / "routes"
                   / "sync.py").read_text(encoding="utf-8")

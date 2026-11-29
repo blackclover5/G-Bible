@@ -41,7 +41,7 @@ const StreamingAudio = {
     $('#sa-preview').onclick = async () => {
       const p = await api('audio/stream/preview', { manifest: url() });
       if (!p || p.ok === false) {
-        note.textContent = (p && p.error) || 'Could not read that manifest.';
+        note.textContent = messageText((p && p.error) || 'Could not read that manifest.');
         fields.style.display = 'none';
         return;
       }
@@ -56,7 +56,7 @@ const StreamingAudio = {
       const a = await api('audio/stream/register', {
         manifest: url(), name: $('#sa-name').value.trim(),
         license: $('#sa-license').value.trim(), author: $('#sa-author').value.trim() });
-      if (!a || a.ok === false) { note.textContent = (a && a.error) || 'Could not add.'; return; }
+      if (!a || a.ok === false) { note.textContent = messageText((a && a.error) || 'Could not add.'); return; }
       toast(a.name + ' added: ' + a.entries + ' tracks.');
       closeModal();
       await App.loadWorkspace();
@@ -68,7 +68,7 @@ const StreamingAudio = {
       catalogue.innerHTML = '<div class="st-loading tiny">Searching Commons…</div>';
       const c = await api('audio/catalogue', { q: term, limit: 20 });
       if (!c || c.ok === false || !c.items || !c.items.length) {
-        catalogue.textContent = (c && c.error) || 'No freely licensed recordings found.';
+        catalogue.textContent = messageText((c && c.error) || 'No freely licensed recordings found.');
         return;
       }
       catalogue.innerHTML = '';
@@ -83,7 +83,7 @@ const StreamingAudio = {
           const a = await api('audio/stream/add', {
             url: item.url, ref: item.ref, name: item.title,
             license: item.license, author: item.author });
-          if (!a || a.ok === false) { toast((a && a.error) || 'Could not add.', 'err'); return; }
+          if (!a || a.ok === false) { toast(messageText((a && a.error) || 'Could not add.'), 'err'); return; }
           toast(a.name + ' added. Keep its licence in view when you cite it.');
           StreamingAudio.open();
         };
@@ -98,7 +98,7 @@ const StreamingAudio = {
       if (!confirm('Remove this streaming audio module? No files are deleted.')) return;
       const a = await api('audio/stream/remove', { id: b.dataset.remove });
       if (a && a.ok !== false) { toast('Removed.'); StreamingAudio.open(); }
-      else toast((a && a.error) || 'Could not remove.', 'err');
+      else toast(messageText((a && a.error) || 'Could not remove.'), 'err');
     });
   },
 };

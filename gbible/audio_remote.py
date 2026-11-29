@@ -252,7 +252,7 @@ def catalogue(q: str, *, limit: int = 20) -> dict:
         info = (page.get("imageinfo") or [{}])[0]
         meta = info.get("extmetadata", {})
         url = str(info.get("url") or "")
-        if not _https(url):
+        if not public_https(url):
             continue
         license_ = str(meta.get("LicenseShortName", {}).get("value") or "").strip()
         if not license_:

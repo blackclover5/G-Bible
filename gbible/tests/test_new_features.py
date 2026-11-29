@@ -145,6 +145,23 @@ class RemoteAudioTests(ScratchHome):
         self.assertIn("esc(ex.transcript)", src)
         self.assertNotIn("<br>' + ex.transcript", src)
 
+    def test_catalogue_filters_urls_without_stale_helper(self):
+        import io
+        import json
+        from gbible import audio_remote
+        payload = {"query": {"pages": {"1": {
+            "title": "File:Luke 1.ogg",
+            "imageinfo": [{"url": "https://upload.wikimedia.org/luke.ogg",
+                           "extmetadata": {
+                               "LicenseShortName": {"value": "CC BY-SA"},
+                               "Artist": {"value": "Someone"}}}]}}}}
+        with mock.patch("urllib.request.urlopen",
+                        return_value=io.BytesIO(json.dumps(payload).encode())), \
+             mock.patch.object(audio_remote, "public_https", return_value=True):
+            got = audio_remote.catalogue("Luke")
+        self.assertTrue(got["ok"], got)
+        self.assertEqual(len(got["items"]), 1)
+
     def test_manifest_must_be_https(self):
         from gbible import audio_remote
         got = audio_remote.fetch_manifest("file:///etc/passwd")

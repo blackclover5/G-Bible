@@ -160,6 +160,19 @@ function sel_add(select, value) {
   select.appendChild(o);
 }
 
+/* Errors reach the UI from fetch failures, thrown values and DOM events. Turn
+ * any of them into readable text instead of showing "[object Event]". */
+function messageText(value) {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') {
+    if (typeof value.message === 'string') return value.message;
+    if (typeof value.error === 'string') return value.error;
+    if (typeof value.type === 'string') return 'Browser event: ' + value.type;
+    try { return JSON.stringify(value); } catch (_) { /* fall through */ }
+  }
+  return String(value || 'Something went wrong.');
+}
+
 async function api(path, params) {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params || {})) {
@@ -181,7 +194,7 @@ async function api(path, params) {
     if (!r.ok) return { ok: false, error: 'HTTP ' + r.status };
     return await r.json();
   } catch (e) {
-    return { ok: false, error: (e && e.message) || String(e) };
+    return { ok: false, error: messageText(e) };
   }
 }
 async function post(path, body) {
@@ -197,7 +210,7 @@ async function post(path, body) {
     if (!r.ok) return { ok: false, error: 'HTTP ' + r.status };
     return await r.json();
   } catch (e) {
-    return { ok: false, error: (e && e.message) || String(e) };
+    return { ok: false, error: messageText(e) };
   }
 }
 const debounce = (fn, ms) => {
@@ -913,7 +926,7 @@ function chapterOf(ref) {
 }
 
 function toast(msg, kind) {
-  const t = el('div', 'warn', esc(msg));
+  const t = el('div', 'warn', esc(messageText(msg)));
   // Errors interrupt; ordinary confirmations wait their turn.  Without a live
   // region every toast was invisible to a screen reader.
   t.setAttribute('role', kind === 'err' ? 'alert' : 'status');

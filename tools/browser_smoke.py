@@ -213,6 +213,12 @@ def main() -> int:
                     "(document.activeElement.dataset.view || '') === 'today'"), \
                     "focus did not return to the control that opened the modal"
 
+                # Events and other thrown values must never appear as
+                # "[object Event]" in a toast.
+                page.evaluate("toast(new Event('oops'))")
+                toast_text = page.locator('.warn', has_text="Browser event: oops")
+                toast_text.wait_for(state="visible")
+
                 assert not errors, "browser uncaught errors: " + "; ".join(errors)
                 browser.close()
         finally:

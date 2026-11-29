@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — streaming audio search fix
+
+- Fixed a `NameError: _https` when searching Wikimedia Commons for freely licensed recordings: the URL helper had been renamed during SSRF hardening but one call site still used the old name. Catalogue search works again.
+- Error text is now normalised before display, so fetch failures or DOM events can no longer surface as `[object Event]` in a toast or note.
+- Added a catalogue regression test and a browser check that an Event renders as readable text.
+
 ## Unreleased — verse text fix
 
 - Fixed a regression that made every word in Bible panes look like a link: changing the verse-number anchor to a span left a stray `</a>`, so the span wrapped the whole verse and inherited its accent colour and pointer cursor. The verse number is now properly closed and only it is highlighted; verse text is normal foreground colour again. Added a regression test.
