@@ -25,8 +25,8 @@
   --fg: #e8eaf2;        /* primary text */
   --fg-1: #c9cdd8;      /* secondary text */
   --fg-2: #a3abb5;      /* tertiary / muted text */
-  --fg-3: #8a93a8;      /* hint / placeholder text */
-  --dim: #717a91;       /* decorative / metadata */
+  --fg-3: #8f97ab;      /* hint / placeholder text */
+  --dim: #9097a9;       /* decorative / metadata */
 
   /* Brand — indigo, never gold */
   --accent: #5b7cff;    /* primary brand */
@@ -71,16 +71,16 @@ html[data-theme="light"] {
   --line-2: #c7cbdd;
   --fg: #1c2436;
   --fg-1: #4a556d;
-  --fg-2: #7a839b;
-  --fg-3: #a3abb5;
-  --dim: #94a0b8;
+  --fg-2: #586171;
+  --fg-3: #5b6476;
+  --dim: #5b6476;
   --accent: #4358d6;
   --on-accent: #ffffff;
-  --accent-2: #6b7be0;
-  --link: #2b67d0;
-  --success: #2f9e44;
-  --warning: #d98e04;
-  --error: #c0392b;
+  --accent-2: #4a5cc4;
+  --link: #2861c4;
+  --success: #1b6b2c;
+  --warning: #8a5a00;
+  --error: #b83729;
   --mark: #ffeb99;
 }
 
@@ -95,16 +95,16 @@ html[data-theme="sepia"] {
   --line-2: #c9bda2;
   --fg: #4a3e30;
   --fg-1: #6b5d4b;
-  --fg-2: #8c7d66;
-  --fg-3: #b0a188;
-  --dim: #9a8c72;
+  --fg-2: #675a48;
+  --fg-3: #665a48;
+  --dim: #675b48;
   --accent: #8a5a00;
   --on-accent: #ffffff;
-  --accent-2: #b7860b;
+  --accent-2: #725306;
   --link: #315ea8;
-  --success: #4c7a57;
-  --warning: #b7860b;
-  --error: #9b4d4d;
+  --success: #406649;
+  --warning: #725306;
+  --error: #924848;
   --mark: #fff0aa;
 }
 
@@ -120,8 +120,8 @@ html[data-theme="contrast"] {
   --fg: #ffffff;
   --fg-1: #eeeeee;
   --fg-2: #c0c0c0;
-  --fg-3: #909090;
-  --dim: #707070;
+  --fg-3: #939393;
+  --dim: #929292;
   --accent: #ffd400;
   --on-accent: #000000;
   --accent-2: #ffd400;
@@ -720,7 +720,7 @@ eu-details, .eu-details { margin: 8px 0; }
   background: var(--bg-1);
 }
 .view-head h2 {
-  margin: 0; font-size: 18px; font-weight: 600; color: var(--fg);
+  margin: 0; font-size: var(--heading-size, 18px); font-weight: 600; color: var(--fg);
   letter-spacing: .2px;
 }
 .view-head .view-sub {
@@ -758,7 +758,7 @@ eu-details, .eu-details { margin: 8px 0; }
 }
 .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
 
-.btn.danger { border-color: #5a323a; color: #f4a8b4; }
+.btn.danger { border-color: var(--error); color: var(--error); }
 .btn.danger:hover { background: rgba(248, 113, 113, 0.12); border-color: var(--error); color: var(--error); }
 
 .btn.tiny {
@@ -1321,7 +1321,7 @@ table.kv td:first-child { color: var(--fg-3); width: 150px; white-space: nowrap;
 
 .notice {
   background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35);
-  color: #bfdbfe; padding: 8px 12px; border-radius: var(--r-sm);
+  color: var(--fg); padding: 8px 12px; border-radius: var(--r-sm);
   font-size: 12.5px; margin: 8px 0;
 }
 .legal {
@@ -2597,5 +2597,12 @@ a.vnum { display: inline; }
   outline: 2px solid var(--accent) !important;
   outline-offset: 2px;
 }
-/* After Ctrl is released, nothing stays highlighted until the next key. */
-body.kb-quiet :focus { outline: none !important; }
+/* After Ctrl is released, only the pre-navigation focus stop is quiet. Every
+ * other control keeps its visible focus ring, and the next key restores it. */
+.kb-quiet-origin:focus-visible { outline: none !important; }
+
+/* Optional transcript beside a streaming recording. */
+.audio-row .transcript { width: 100%; font-size: 12.5px; color: var(--fg-2); }
+.audio-row .transcript summary { cursor: pointer; color: var(--link); }
+.audio-row .transcript-text { white-space: pre-wrap; margin-top: 6px;
+  max-height: 14rem; overflow: auto; }

@@ -39,8 +39,11 @@ class KeyboardTests(unittest.TestCase):
 
     def test_highlight_clears_on_ctrl_release(self):
         self.assertIn("_clearHighlight()", self.src)
-        self.assertIn("kb-quiet", self.src)
-        self.assertIn("body.kb-quiet :focus { outline: none !important; }", self.css)
+        self.assertIn("quietClass: 'kb-quiet-origin'", self.src)
+        self.assertIn("_quietOrigin(this.origin)", self.src)
+        self.assertIn(".kb-quiet-origin:focus-visible { outline: none !important; }",
+                      self.css)
+        self.assertNotIn("body.kb-quiet :focus", self.css)
         keyup = self.src.index("onKeyUp(e)")
         release = self.src.index("e.key !== 'Control'", keyup)
         clear = self.src.index("_clearHighlight()", release)

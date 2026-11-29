@@ -130,9 +130,12 @@ def main() -> int:
                 released = page.evaluate("""() => ({
                     held: Keyboard.held,
                     highlights: document.querySelectorAll('.kb-nav-focus').length,
-                    quiet: document.body.classList.contains('kb-quiet'),
+                    quiet: document.querySelectorAll('.kb-quiet-origin').length,
                 })""")
-                assert released == {"held": False, "highlights": 0, "quiet": True}, released
+                assert released == {"held": False, "highlights": 0, "quiet": 1}, released
+                page.keyboard.press("Shift")  # any key restores normal focus rings
+                assert page.evaluate(
+                    "document.querySelectorAll('.kb-quiet-origin').length") == 0
 
                 # Selecting a text box must not make it typable until Ctrl+Enter.
                 page.locator('#nav button[data-view="search"]').click()

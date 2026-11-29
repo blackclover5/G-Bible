@@ -60,9 +60,37 @@ has no positive `tabindex` outliers and no unnamed focusable controls.
 
 To keep this true after future UI changes, run
 `.venv/bin/python tools/accessibility_audit.py`. It boots the app against a
-small fixture and runs axe-core over all eight main views, failing on any new
-violation. It runs in CI alongside `tools/browser_smoke.py`, which exercises the
-keyboard-first navigation described below.
+small fixture, runs axe-core over all eight main views, checks the Chromium
+accessibility tree for unnamed controls, and repeats the colour-contrast check
+in every theme. It runs in CI alongside `tools/browser_smoke.py`, which
+exercises the keyboard-first navigation described below.
+
+All four themes (dark, light, sepia and high contrast) keep every text token at
+4.5:1 or better against every surface. Appearance also allows body text from
+13 to 32 px and headings from 14 to 40 px; browser zoom remains available.
+
+### Manual screen-reader pass
+
+Automated checks cannot replace a real screen reader. On each platform, walk
+this short list with NVDA (Windows) or VoiceOver (macOS):
+
+1. From Home, Tab through the top navigation: every button announces a name
+   and the selected view announces its state.
+2. Open Workspace: pane tabs announce their titles and selected state;
+   Shift+F10 opens the pane menu and Escape dismisses it.
+3. In a Bible pane, Tab to a verse, then Enter to select it. Ctrl+Enter opens
+   the reference popup. Confirm announcements are not duplicated by the verse
+   number link (it is `aria-hidden`).
+4. Run a search: the result count is announced through the live region, and
+   each hit reads its reference and snippet.
+5. Open a modal: focus enters it, Tab stays inside, Escape closes it and focus
+   returns to the control that opened it.
+6. Open a recording with a transcript: the Transcript disclosure is reachable
+   by Tab and its text reads as ordinary paragraphs.
+
+Report anything silent, mislabelled or duplicated with the view and control in
+an issue. Recordings from external manifests only have captions when the
+manifest supplies a `transcript` string; G-Bible never invents one.
 
 
 ## Keyboard-first navigation

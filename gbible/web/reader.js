@@ -663,6 +663,17 @@ const Reader = {
         + (ex.bytes ? '<span class="kb">' + Math.round(ex.bytes / 1024) + ' KB</span>' : ''));
       row.appendChild(a);
       row.appendChild(meta);
+      if (ex.transcript) {
+        // A native details/summary is keyboard-operable and needs no script.
+        // The transcript is untrusted manifest text: escape it, never inject
+        // it as HTML, and let CSS preserve its line breaks.
+        const details = el('details', 'transcript');
+        const summary = el('summary', '', 'Transcript');
+        const text = el('div', 'transcript-text', esc(ex.transcript));
+        details.appendChild(summary);
+        details.appendChild(text);
+        row.appendChild(details);
+      }
       if (ex.book) {
         const go = el('a', 'go', 'open ' + esc(it.label));
         go.href = '#';

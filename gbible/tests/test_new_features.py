@@ -58,7 +58,7 @@ class I18nTests(unittest.TestCase):
         self.assertIn("fr", i18n.LANGUAGES)
 
 
-class RemoteAudioTests(unittest.TestCase):
+class RemoteAudioTests(ScratchHome):
     def test_entries_accept_both_shapes_and_reject_non_https(self):
         from gbible import audio_remote
         from unittest import mock
@@ -66,11 +66,16 @@ class RemoteAudioTests(unittest.TestCase):
         with mock.patch.object(audio_remote, "public_https",
                                side_effect=lambda u: str(u).startswith("https://")):
             data = {"name": "Audio", "license": "Public domain",
-                    "entries": [{"ref": "John 3:16", "url": "https://x/y.mp3"},
+                    "entries": [{"ref": "John 3:16", "url": "https://x/y.mp3",
+                                 "transcript": "For God so loved the world."},
                                 {"ref": "Bad", "url": "http://x/y.mp3"}]}
-            self.assertEqual(len(audio_remote._entries(data)), 1)
+            got = audio_remote._entries(data)
+            self.assertEqual(len(got), 1)
+            self.assertEqual(got[0]["transcript"], "For God so loved the world.")
             flat = {"John 3:16": "https://x/y.mp3"}
-            self.assertEqual(len(audio_remote._entries(flat)), 1)
+            got = audio_remote._entries(flat)
+            self.assertEqual(len(got), 1)
+            self.assertEqual(got[0]["transcript"], "")
 
     def test_register_has_no_stale_names(self):
         from gbible import audio_remote
@@ -78,10 +83,28 @@ class RemoteAudioTests(unittest.TestCase):
         with mock.patch.object(audio_remote, "public_https", return_value=True):
             r = audio_remote._register(
                 [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
-                  "name": "Clip"}], "Test audio", "Personal copy", "",
+                  "name": "Clip", "transcript": "A caption line."}],
+                "Test audio", "Personal copy", "",
                 "https://example.org/manifest.json")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["manifest"], "https://example.org/manifest.json")
+        import json
+        from gbible import db
+        row = db.connect().execute(
+            "SELECT extra FROM unit WHERE module_id=? AND key=?",
+            (r["id"], "John 3:16")).fetchone()
+        self.assertEqual(json.loads(row["extra"])["transcript"], "A caption line.")
+        from gbible import audio
+        content = audio.read(r["id"])
+        self.assertEqual(content.items[0].extra["transcript"], "A caption line.")
+
+    def test_transcript_is_rendered_as_escaped_text(self):
+        from pathlib import Path
+        reader = (Path(__file__).resolve().parents[1] / "web" / "reader.js")
+        src = reader.read_text(encoding="utf-8")
+        self.assertIn("el('details', 'transcript')", src)
+        self.assertIn("esc(ex.transcript)", src)
+        self.assertNotIn("<br>' + ex.transcript", src)
 
     def test_manifest_must_be_https(self):
         from gbible import audio_remote

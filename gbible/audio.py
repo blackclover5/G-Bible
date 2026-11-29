@@ -506,6 +506,7 @@ def read(module_id: str, cursor: dict | None = None) -> dict:
             "book": r["book"] or "", "chapter": r["chapter"] or 0,
             "verse": r["verse"] or 0,
             "name": os.path.basename(path),
+            "transcript": ex.get("transcript", ""),
         }
         items.append(it)
     c = Content(module_id, m.name, "audio", cursor=cursor or {}, items=items)

@@ -3,11 +3,14 @@
 G-Bible bundles no recordings and makes no claim to any publisher's audio.
 A reader points it at a JSON manifest they trust, and the URLs in that manifest
 become playable through the same reader and verse-following UI as local audio.
+An optional `transcript` string per entry is shown beside the player, so a
+recording can be read as well as heard.
 
 Manifest shape (either form is accepted)::
 
     {"name": "KJV audio", "license": "Public domain", "author": "...",
-     "entries": [{"ref": "John 3:16", "url": "https://.../john-3-16.mp3"}, ...]}
+     "entries": [{"ref": "John 3:16", "url": "https://.../john-3-16.mp3",
+                   "name": "KJV recording", "transcript": "For God so loved..."}, ...]}
 
 or a flat ``{"John 3:16": "https://...", ...}`` object with name/license passed
 to the register call.
@@ -95,7 +98,8 @@ def _entries(data: dict) -> list[dict]:
         url = str(r.get("url") or r.get("file") or "").strip()
         if not ref or not public_https(url):
             continue
-        out.append({"ref": ref, "url": url, "name": str(r.get("name") or ref)})
+        out.append({"ref": ref, "url": url, "name": str(r.get("name") or ref),
+                    "transcript": str(r.get("transcript") or "")})
     return out
 
 
@@ -141,7 +145,8 @@ def _register(entries: list[dict], title: str, lic: str, author: str,
             "INSERT OR REPLACE INTO unit(module_id,key,ord,ref_label,book,"
             "chapter,verse,text,extra) VALUES(?,?,?,?,?,?,?,?,?)",
             (mid, e["ref"], i, e["ref"], book, chapter, verse, "",
-             json.dumps({"file": e["url"], "bytes": 0, "name": e["name"]})))
+             json.dumps({"file": e["url"], "bytes": 0, "name": e["name"],
+                         "transcript": e.get("transcript", "")})))
     conn.commit()
     return {"ok": True, "id": mid, "name": title, "entries": len(entries),
             "license": stored_lic, "manifest": source,

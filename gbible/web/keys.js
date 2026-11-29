@@ -10,7 +10,9 @@
 const Keyboard = {
   held: false,
   selected: null,
+  origin: null,
   focusClass: 'kb-nav-focus',
+  quietClass: 'kb-quiet-origin',
 
   _editable(n) {
     return !!n && (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName)
@@ -20,6 +22,22 @@ const Keyboard = {
   _clearHighlight() {
     if (this.selected) this.selected.classList.remove(this.focusClass);
     $$('.' + this.focusClass).forEach(n => n.classList.remove(this.focusClass));
+  },
+
+  /* Only the one stale focus stop from before navigation is hidden. Suppressing
+   * every focus ring would leave keyboard users without a position indicator
+   * after the blue guide is released. */
+  _quietOrigin(n) {
+    $$('.' + this.quietClass).forEach(x => x.classList.remove(this.quietClass));
+    this.origin = n && n !== document.body ? n : null;
+    if (this.origin && this.origin.isConnected)
+      this.origin.classList.add(this.quietClass);
+  },
+
+  _restoreFocusRing() {
+    if (!this.origin) return;
+    $$('.' + this.quietClass).forEach(x => x.classList.remove(this.quietClass));
+    this.origin = null;
   },
 
   _select(n) {
@@ -35,7 +53,7 @@ const Keyboard = {
     if (!n) return;
     this._clearHighlight();
     this.selected = null;
-    document.body.classList.remove('kb-quiet');
+    this._restoreFocusRing();
     if (this._editable(n)) n.focus({ preventScroll: true });
     else if (n.classList && n.classList.contains('verse')
              && typeof n.onkeydown === 'function') {
@@ -111,12 +129,15 @@ const Keyboard = {
 
   onKeyDown(e) {
     if (e.defaultPrevented) return;
-    if (document.body.classList.contains('kb-quiet'))
-      document.body.classList.remove('kb-quiet');
+    // A real key press restores normal focus visibility, but the navigation
+    // keys themselves must not clear the origin before Ctrl is released.
+    if (e.key !== 'Control' && !(this.held && /^Arrow/.test(e.key)))
+      this._restoreFocusRing();
 
     if (e.key === 'Control') {
       if (!this.held) {
         // Ctrl while typing means "select this field, stop typing in it".
+        if (!this.selected) this.origin = document.activeElement;
         const active = document.activeElement;
         if (this._editable(active)) active.blur();
         if (!this.selected && active && active !== document.body)
@@ -147,11 +168,11 @@ const Keyboard = {
   onKeyUp(e) {
     if (e.key !== 'Control') return;
     this.held = false;
-    // The guide belongs to the held key only. The selection itself stays, so
-    // the next Ctrl+Arrow continues from where the reader left it.
+    // The blue guide belongs to the held key only. Hide just the focus stop
+    // that predates navigation; everything else keeps its normal ring.
     this._clearHighlight();
     this.selected = null;
-    document.body.classList.add('kb-quiet');
+    this._quietOrigin(this.origin);
   },
 
   init() {
@@ -161,8 +182,9 @@ const Keyboard = {
       this.held = false;
       this._clearHighlight();
       this.selected = null;
-      document.body.classList.add('kb-quiet');
+      this._quietOrigin(this.origin);
     });
+    document.addEventListener('pointerdown', () => this._restoreFocusRing());
   },
 };
 

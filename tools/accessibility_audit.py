@@ -5,7 +5,8 @@ Run this after any UI change, before committing:
     .venv/bin/python tools/accessibility_audit.py
 
 It boots the real app against a tiny local fixture, walks the main views and
-runs axe.  It exits non-zero on any violation. The browser Lighthouse pass should
+runs axe, checks the Chromium accessibility tree for unnamed controls, then
+checks colour contrast in every theme. It exits non-zero on any violation. The browser Lighthouse pass should
 stay at 1.00 for every view (Workspace reports 0.97 for an inline cross-reference
 link, which axe correctly treats as an inline-text exception).
 """
@@ -69,6 +70,13 @@ def main() -> int:
                 recommended.get_by_role("button", name="Skip", exact=True).click()
                 page.locator("#modal-bg").wait_for(state="hidden")
                 page.add_script_tag(path=str(AXE))
+                # The Chromium accessibility tree is what a screen reader sees.
+                # axe checks semantics; this checks that every interactive node
+                # actually has an accessible name.
+                cdp = page.context.new_cdp_session(page)
+                cdp.send("Accessibility.enable")
+                named_roles = {"button", "link", "combobox", "textbox",
+                               "checkbox", "radio", "tab", "menuitem", "heading"}
 
                 for view in VIEWS:
                     page.evaluate("v => App.show(v)", view)
@@ -82,8 +90,19 @@ def main() -> int:
                         help: v.help, nodes: v.nodes.map(n => ({
                           target: n.target, summary: n.failureSummary}))}));
                     }""")
+                    ax = cdp.send("Accessibility.getFullAXTree")["nodes"]
+                    unnamed = [n for n in ax if not n.get("ignored")
+                               and n.get("role", {}).get("value") in named_roles
+                               and not (n.get("name", {}).get("value") or "").strip()]
+                    if unnamed:
+                        line = (f"{view:10} screen reader: "
+                                f"{len(unnamed)} unnamed control(s)")
+                        print(line + "  <-- VIOLATION")
+                        problems.append(line)
+                        for n in unnamed[:5]:
+                            problems.append("           " + n["role"]["value"])
                     if not found:
-                        print(f"{view:10} clean")
+                        print(f"{view:10} axe clean")
                         continue
                     for v in found:
                         note = ALLOWED.get(v["id"])
@@ -95,6 +114,40 @@ def main() -> int:
                             problems.append(line)
                             for n in v["nodes"][:3]:
                                 problems.append(f"           {n['target']}")
+                # The full pass above runs in the default theme. Colours are
+                # theme-specific, so run the contrast rule in every theme too.
+                # Appearance.init() may leave dark-palette overrides inline;
+                # remove them so the theme tokens under test actually apply.
+                theme_problems = 0
+                for theme in ("light", "sepia", "contrast"):
+                    page.evaluate("""name => {
+                      document.documentElement.dataset.theme = name;
+                      document.documentElement.style.removeProperty('--fg');
+                      document.documentElement.style.removeProperty('--accent-2');
+                    }""", theme)
+                    # Buttons transition `color` over 150ms; axe must not
+                    # measure a half-finished palette change.
+                    page.wait_for_timeout(300)
+                    for view in VIEWS:
+                        page.evaluate("v => App.show(v)", view)
+                        page.locator(f"#v-{view}.on").wait_for(state="visible")
+                        found = page.evaluate("""async () => {
+                          const r = await axe.run(document, {runOnly: {
+                            type: 'rule', values: ['color-contrast']}});
+                          return r.violations.map(v => ({id: v.id, impact: v.impact,
+                            help: v.help, nodes: v.nodes.map(n => ({target: n.target,
+                              summary: n.failureSummary}))}));
+                        }""")
+                        for v in found:
+                            line = (f"{theme}/{view} {v['id']}: {v['help']} "
+                                    f"({len(v['nodes'])} node(s))")
+                            print(line + "  <-- VIOLATION")
+                            problems.append(line)
+                            theme_problems += 1
+                            for node in v["nodes"][:3]:
+                                problems.append(f"           {node['target']}")
+                                problems.append("             " + ' | '.join((node['summary'] or '').splitlines()))
+                print(f"contrast: {'clean' if not theme_problems else str(theme_problems) + ' violation(s)'} across all themes")
                 if errors:
                     problems.append("browser errors: " + "; ".join(errors))
                 browser.close()

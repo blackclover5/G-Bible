@@ -59,11 +59,11 @@ class StyleTests(unittest.TestCase):
         cls.css = (WEB / "style.css").read_text(encoding="utf-8")
 
     def test_focus_outline_is_not_suppressed(self):
-        # The only outline suppression is the temporary Ctrl-release quiet
-        # state; normal focus must keep a visible ring.
+        # The only outline suppression is the scoped pre-navigation focus
+        # stop; every other control must keep a visible ring.
         suppressed = [line for line in self.css.splitlines()
                       if "outline" in line and "none" in line
-                      and "kb-quiet" not in line]
+                      and "kb-quiet-origin" not in line]
         self.assertEqual(suppressed, [])
         self.assertIn(":focus-visible", self.css)
 
@@ -102,6 +102,48 @@ class ScriptTests(unittest.TestCase):
         workspace = (WEB / "workspace.js").read_text(encoding="utf-8")
         self.assertIn("n.setAttribute('role', 'button')", workspace)
         self.assertIn("n.onkeydown", workspace)
+
+
+class ThemeContrastTests(unittest.TestCase):
+    """Every theme token used as text must clear WCAG AA on every surface.
+
+    The browser axe pass runs in the default theme, so light/sepia contrast
+    regressions used to slip through. This cheap check covers all four themes.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        css = (WEB / "style.css").read_text(encoding="utf-8")
+        cls.themes = {}
+        for name in ("dark", "light", "sepia", "contrast"):
+            marker = ":root {" if name == "dark" else f'html[data-theme="{name}"] {{'
+            block = css.split(marker, 1)[1].split("\n}\n", 1)[0]
+            cls.themes[name] = dict(
+                re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})", block))
+
+    @staticmethod
+    def _luminance(hex_colour):
+        channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        channels = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+                    for c in channels]
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+    @classmethod
+    def _ratio(cls, a, b):
+        la, lb = cls._luminance(a), cls._luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+    def test_all_themes_meet_aa_on_all_surfaces(self):
+        text_tokens = ("fg", "fg-1", "fg-2", "fg-3", "dim", "link",
+                       "accent-2", "success", "warning", "error")
+        surfaces = ("bg", "bg-1", "bg-2", "bg-3", "bg-4")
+        for name, tokens in self.themes.items():
+            for token in text_tokens:
+                worst = min(self._ratio(tokens[token], tokens[s])
+                            for s in surfaces)
+                self.assertGreaterEqual(
+                    worst, 4.5,
+                    f"{name}: --{token} falls to {worst:.2f}:1")
 
 
 if __name__ == "__main__":

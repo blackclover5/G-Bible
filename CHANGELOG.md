@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — accessibility deep pass
+
+- Fixed the real contrast defect behind the light/sepia themes: muted text, hints, links, danger buttons and notices now use theme-aware tokens, and every text token clears **4.5:1** on all five surfaces in all four themes. Appearance no longer paints dark-palette colours onto light themes when no custom colour was saved.
+- Body text can now be set from 13 to 32 px (was 20) and headings from 14 to 40 px; the heading size control is now actually wired to view headings.
+- Added an optional `transcript` field to streaming-audio manifests. Transcripts are stored with the recording and shown in a keyboard-operable disclosure beside the player, escaped as text. External recordings only have captions when the manifest supplies them — G-Bible never invents one.
+- Refined the Ctrl-release focus behaviour: the blue guide still disappears, but only the single pre-navigation focus stop is quieted. Every other control keeps its focus ring, restored on the next keypress or click.
+- `tools/accessibility_audit.py` now checks the Chromium accessibility tree for unnamed controls and repeats the colour-contrast rule in every theme; added static per-theme contrast tests. A manual NVDA/VoiceOver checklist is in `wiki/Accessibility.md`.
+- Kept the Workspace inline cross-reference target as a documented WCAG 2.5.8 inline-text exception: a forced 24 px box breaks the reading line, and the same references remain reachable by Tab/Enter and the verse's Shift+F10 menu.
+- Verified: 387 unit tests, JS checks, migrations, browser smoke and the full axe/accessibility-tree pass all green.
+
 ## Unreleased — automated browser and accessibility guards
 
 - `tools/browser_smoke.py` now covers the keyboard-first flow with real key events: Ctrl+Arrow moves a visual selector without stealing typing focus, releasing Ctrl clears the guide, a selected text box stays untypable until Ctrl+Enter, and Ctrl+Alt opens the real context menu whose arrows/Enter work even with the modifiers held.
