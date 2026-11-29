@@ -119,6 +119,13 @@ class ScriptTests(unittest.TestCase):
 
 
 class AppearanceContractTests(unittest.TestCase):
+    def test_appearance_controls_are_labelled(self):
+        js = (WEB / "appearance.js").read_text(encoding="utf-8")
+        for control in ("app-theme", "app-body-font", "app-body-size",
+                        "app-body-color", "app-head-font", "app-head-size",
+                        "app-head-color"):
+            self.assertIn('for="' + control + '"', js)
+
     def test_colour_pickers_guard_contrast(self):
         js = (WEB / "appearance.js").read_text(encoding="utf-8")
         for needle in ("_contrast(", "showContrast()", "app-contrast",

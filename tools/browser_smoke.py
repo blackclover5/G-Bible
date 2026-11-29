@@ -217,6 +217,10 @@ def main() -> int:
                     "document.querySelector('#modal-bg').contains(document.activeElement)")
                 hint = page.locator("#app-contrast")
                 hint.wait_for(state="visible")
+                unnamed = page.evaluate("""() => AccessibilityAudit.collect(
+                    document.querySelector('#modal-bg'))
+                    .filter(p => p.kind === 'unnamed').map(p => p.target)""")
+                assert not unnamed, f"unnamed Appearance controls: {unnamed}"
                 assert "meet WCAG AA" in hint.inner_text(), hint.inner_text()
                 page.locator("#app-body-color").fill("#0b0d12")
                 page.locator("#app-body-color").dispatch_event("input")
@@ -232,6 +236,9 @@ def main() -> int:
                 page.evaluate("toast(new Event('oops'))")
                 toast_text = page.locator('.warn', has_text="Browser event: oops")
                 toast_text.wait_for(state="visible")
+
+                inapp = page.evaluate("async () => await AccessibilityAudit.runAll()")
+                assert not inapp, f"in-app accessibility problems: {inapp[:5]}"
 
                 assert not errors, "browser uncaught errors: " + "; ".join(errors)
                 browser.close()

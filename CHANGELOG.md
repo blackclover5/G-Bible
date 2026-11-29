@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — appearance labels
+
+- Associated every Appearance control with its visible label, fixing the four `unnamed` errors the in-app Accessibility check reported (`app-body-color`, `app-body-size`, `app-head-color`, `app-head-size`). The selects are labelled too.
+- Browser smoke now runs the in-app accessibility checker over all views and dialogs. The check reports zero problems.
+
 ## Unreleased — audio audit fixes
 
 - Registered audio modules now get unique ids. Two manifests with similar titles can no longer silently replace one another and wipe units, licences or user-edited transcripts.
