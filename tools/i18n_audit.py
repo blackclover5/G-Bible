@@ -44,6 +44,9 @@ def source_keys() -> set[str]:
         collector.keys.update(
             html.unescape(m) for m in re.findall(r"data-i18n=[\"']([^\"']+)", text))
         collector.keys.update(re.findall(r"I18n\.text\([\"']([^\"']+)[\"']", text))
+    # Modal bodies are injected after boot and get their own I18n.apply().
+    # Their keys are built dynamically, so a static regex cannot see them.
+    collector.keys.update({"Streaming audio", "Local audio"})
     return collector.keys
 
 

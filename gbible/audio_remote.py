@@ -25,9 +25,10 @@ import math
 import re
 import time
 import urllib.parse
+import uuid
 import urllib.request
 
-from . import canon, db, taxonomy, webresearch
+from . import canon, db, errorlog, taxonomy, webresearch
 
 MAX_MANIFEST = 4 * 1024 * 1024
 
@@ -57,8 +58,12 @@ def _fetch_public(url: str, max_bytes: int) -> bytes:
     if not webresearch._public_ips(host):
         raise ValueError("that address is not a public website")
     # No proxy and no redirects: neither may move the request to an internal host.
+    ips = webresearch._public_ips(host)
+    if not ips:
+        raise ValueError("that address is not a public website")
     opener = urllib.request.build_opener(
-        urllib.request.ProxyHandler({}), webresearch._NoRedirect())
+        urllib.request.ProxyHandler({}), webresearch._NoRedirect(),
+        webresearch._PinnedHTTPSHandler(ips[0]))
     req = urllib.request.Request(url, headers={"User-Agent": "G-Bible/1.0"})
     with opener.open(req, timeout=25) as resp:
         if (urllib.parse.urlsplit(resp.geturl()).hostname or "").lower().rstrip(".") != host:
@@ -72,7 +77,9 @@ def fetch_manifest(url: str) -> dict:
     try:
         raw = _fetch_public(url, MAX_MANIFEST)
     except Exception as e:                                # noqa: BLE001
-        return {"ok": False, "error": f"Could not read the manifest: {e}"}
+        errorlog.log_exception("audio/stream", e)
+        return {"ok": False, "error": "Could not read that manifest. Check the "
+                "address and try again."}
     if len(raw) > MAX_MANIFEST:
         return {"ok": False, "error": "The manifest is too large."}
     try:
@@ -97,7 +104,7 @@ def clean_transcript_cues(raw) -> list[dict] | None:
             raw = json.loads(raw)
         except (ValueError, TypeError):
             return None
-    if not isinstance(raw, list):
+    if not isinstance(raw, list) or len(raw) > MAX_TRANSCRIPT_CUES:
         return None
     out = []
     for row in raw:
@@ -127,14 +134,15 @@ def _entries(data: dict) -> list[dict]:
         rows = [{"ref": k, "url": v} for k, v in data.items()
                 if isinstance(v, str) and public_https(v)]
     out = []
-    for r in rows:
+    for r in rows[:5000]:
         if not isinstance(r, dict):
             continue
-        ref = str(r.get("ref") or r.get("reference") or "").strip()
-        url = str(r.get("url") or r.get("file") or "").strip()
+        ref = str(r.get("ref") or r.get("reference") or "").strip()[:500]
+        url = str(r.get("url") or r.get("file") or "").strip()[:2000]
         if not ref or not public_https(url):
             continue
-        out.append({"ref": ref, "url": url, "name": str(r.get("name") or ref),
+        out.append({"ref": ref, "url": url,
+                    "name": str(r.get("name") or ref)[:500],
                     "transcript": str(r.get("transcript") or "")[:MAX_TRANSCRIPT],
                     "transcript_cues": clean_transcript_cues(
                         r.get("transcript_cues")) or []})
@@ -160,8 +168,10 @@ def _register(entries: list[dict], title: str, lic: str, author: str,
                     "If this is your own recording, say “Personal copy”."}
     author = (author or "").strip()
 
-    mid = "remote-audio-" + re.sub(r"[^a-z0-9]+", "-",
-                                   title.lower()).strip("-")[:24]
+    # A title-derived id made two similarly named manifests silently replace
+    # each other, wiping the first one's units and user-edited transcripts.
+    # Registration is additive: give each one its own id.
+    mid = "remote-audio-" + uuid.uuid4().hex[:12]
     conn = db.connect()
     now = time.time()
     conn.execute(

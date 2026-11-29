@@ -464,6 +464,11 @@ def remove(module_id: str) -> dict:
     # the folder that had been left alone, which is a sentence about nothing.
     row = conn.execute("SELECT path, folder FROM module WHERE id=?",
                        (module_id,)).fetchone()
+    if row is None or row["folder"] != "local":
+        # audio/remove is a separate route from audio/stream/remove. Without
+        # this guard it could delete a remote audio module, or any installed
+        # resource, by id alone.
+        return {"ok": False, "error": "not a registered local audio resource"}
     panes = conn.execute("SELECT COUNT(*) FROM pane WHERE module_id=?",
                          (module_id,)).fetchone()[0]
     conn.execute("DELETE FROM unit WHERE module_id=?", (module_id,))

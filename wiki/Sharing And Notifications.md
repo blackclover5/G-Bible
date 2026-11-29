@@ -55,11 +55,7 @@ A streaming manifest looks like this:
 }
 ```
 
-You can also use **Find freely licensed recordings** in the same dialog: it
-searches Wikimedia Commons and lists only items whose declared licence is
-public domain, CC0 or CC BY*. Adding one keeps its licence and author with the
-resource, so cite them when you use it. The manifest URL and every audio URL
-must be HTTPS, and a licence is required.
+The manifest URL and every audio URL must be HTTPS, and a licence is required.
 The recordings then appear as an Audio resource and play with the same
 verse-following controls as locally registered audio. G-Bible bundles no
 recordings, hosts none, and copies none to disk.

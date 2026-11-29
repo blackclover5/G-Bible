@@ -191,11 +191,17 @@ class Handler(BaseHTTPRequestHandler):
                 if not audio_remote.public_https(path):
                     return self._send(400, b"the recording is not a public https source",
                                       "text/plain")
+                host = (urllib.parse.urlsplit(path).hostname or "").lower().rstrip(".")
+                ips = webresearch._public_ips(host)
+                if not ips:
+                    return self._send(400, b"the recording is not a public https source",
+                                      "text/plain")
+                # Connect to the address we validated, not a second DNS answer.
                 opener = _url.build_opener(
-                    _url.ProxyHandler({}), webresearch._NoRedirect())
+                    _url.ProxyHandler({}), webresearch._NoRedirect(),
+                    webresearch._PinnedHTTPSHandler(ips[0]))
                 req = _url.Request(path, headers={"User-Agent": "G-Bible/1.0"})
                 with opener.open(req, timeout=30) as resp:
-                    host = (urllib.parse.urlsplit(path).hostname or "").lower().rstrip(".")
                     got_host = (urllib.parse.urlsplit(resp.geturl()).hostname or "").lower().rstrip(".")
                     if got_host != host:
                         return self._send(400, b"the recording redirected elsewhere",

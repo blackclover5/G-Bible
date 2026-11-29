@@ -202,6 +202,10 @@ def main() -> int:
                 page.locator("#as-stream").click()
                 page.locator("#sa-manifest").wait_for(state="visible")
                 assert page.locator("#sa-catalogue-q").count() == 0
+                page.get_by_role("button", name="All audio sources").click()
+                page.locator("#as-local").wait_for(state="visible")
+                page.locator("#as-local").click()
+                page.locator("#la-folder").wait_for(state="visible")
                 page.evaluate("closeModal()")
 
                 # The Appearance colour pickers warn before saving unreadable

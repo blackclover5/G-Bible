@@ -36,6 +36,8 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertIn("function messageText(", core)
         self.assertIn("'Browser event: ' + value.type", core)
         self.assertIn("esc(messageText(msg))", core)
+
+    def test_no_stale_url_helper(self):
         remote = (Path(__file__).resolve().parents[1] / "audio_remote.py")
         self.assertNotIn("not _https(", remote.read_text(encoding="utf-8"))
 
@@ -54,6 +56,12 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertNotIn('id="tc-streaming-audio"', html)
         self.assertNotIn('id="tc-local-audio"', html)
         self.assertIn("AudioSources.open()", js)
+        self.assertIn("audio-sources.js", html)
+        chooser = (WEB / "audio-sources.js").read_text(encoding="utf-8")
+        self.assertIn("StreamingAudio.open()", chooser)
+        self.assertIn("LocalAudio.open()", chooser)
+        for name in ("streaming-audio.js", "local-audio.js"):
+            self.assertIn("All audio sources", (WEB / name).read_text(encoding="utf-8"))
         src = (WEB / "streaming-audio.js").read_text(encoding="utf-8")
         self.assertNotIn("Find freely licensed recordings", src)
         self.assertNotIn("audio/catalogue", src)

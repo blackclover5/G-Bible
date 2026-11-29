@@ -228,7 +228,8 @@ def _audio_transcript_set(parts, q):
     transcript = q.get("transcript", "")
     if not isinstance(transcript, str) or len(transcript) > audio_remote.MAX_TRANSCRIPT:
         return _ok(ok=False, error=f"Transcript must be text under {audio_remote.MAX_TRANSCRIPT:,} characters.")
-    cues = audio_remote.clean_transcript_cues(q.get("transcript_cues"))
+    raw_cues = q.get("transcript_cues")
+    cues = [] if raw_cues is None else audio_remote.clean_transcript_cues(raw_cues)
     if cues is None:
         return _ok(ok=False, error="Could not read the caption timings.")
     conn = db.connect()
@@ -1038,7 +1039,7 @@ def _audio_stream_remove(parts, q):
 
 @endpoint("audio/local/list")
 def _audio_local_list(parts, q):
-    """Locally registered audio folders (the streaming ones are separate)."""
+    """Locally registered audio folders."""
     rows = db.connect().execute(
         "SELECT id,name,license,author,path,entries FROM module "
         "WHERE folder='local' ORDER BY name").fetchall()

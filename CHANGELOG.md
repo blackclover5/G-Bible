@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — audio audit fixes
+
+- Registered audio modules now get unique ids. Two manifests with similar titles can no longer silently replace one another and wipe units, licences or user-edited transcripts.
+- `audio/remove` now refuses anything that is not a registered local audio resource, so it cannot be used to delete a remote audio module or an installed Bible by id.
+- Bounded manifest entries and cue lists before work, capped text fields, and manifest read errors no longer echo raw exception text. Remote audio fetches now connect to the validated IP address instead of resolving DNS a second time.
+- Cleaned up stale catalogue wording in docs/CHANGELOG, restored the unused CSS cache-buster, aligned the accessibility dialog name, and made the chooser cards translatable (with translations in all four languages).
+- Strengthened the audio tests; added regressions for id collisions, the removal guard, oversized cue lists and error disclosure.
+
 ## Unreleased — one audio doorway
 
 - Removed the **Find freely licensed recordings** section from Streaming Audio, along with the now-dead Commons catalogue endpoints and code.
@@ -9,9 +17,9 @@
 
 ## Unreleased — streaming audio search fix
 
-- Fixed a `NameError: _https` when searching Wikimedia Commons for freely licensed recordings: the URL helper had been renamed during SSRF hardening but one call site still used the old name. Catalogue search works again.
+- Fixed a `NameError: _https` when searching Wikimedia Commons for freely licensed recordings: the URL helper had been renamed during SSRF hardening but one call site still used the old name. Catalogue search worked again until the catalogue was removed in *one audio doorway* below.
 - Error text is now normalised before display, so fetch failures or DOM events can no longer surface as `[object Event]` in a toast or note.
-- Added a catalogue regression test and a browser check that an Event renders as readable text.
+- Added a catalogue regression test (removed with the catalogue below) and a browser check that an Event renders as readable text.
 
 ## Unreleased — verse text fix
 
@@ -134,9 +142,9 @@
 
 - **Translations extended.** Spanish and French now cover 137 interface strings — navigation, search controls, settings and the common dialogs — up from the original chrome-only table. Untranslated labels still fall back to English.
 - **Near-live collaboration.** Shared-folder polling is now every 10 seconds and also runs when the tab regains visibility; the UI says "within about ten seconds" rather than a minute.
-- **Freely licensed audio catalogue.** **Study tools → Streaming audio…** can search Wikimedia Commons for recordings and shows only items whose declared licence is public domain, CC0 or CC BY*. Adding one creates a streaming resource with its licence and author intact. G-Bible hosts and copies nothing.
+- **Freely licensed audio catalogue.** **Study tools → Streaming audio…** could search Wikimedia Commons for recordings and showed only items whose declared licence is public domain, CC0 or CC BY*. Adding one created a streaming resource with its licence and author intact. G-Bible hosts and copies nothing. (feature removed in "one audio doorway").
 - **Accessibility follow-through.** Keyboard shortcuts now include Enter/Space on verses, tabs, results and folds, Shift+F10 for context menus, and tab containment in dialogs; `aria-keyshortcuts` marks those controls. A real screen-reader walkthrough is still the one check that cannot be automated here.
-- Added platform tests; HTTP smoke test confirms the live Commons catalogue.
+- Added platform tests; the HTTP smoke test for the live Commons catalogue was removed with that feature.
 
 ## Unreleased — Windows and macOS installers
 

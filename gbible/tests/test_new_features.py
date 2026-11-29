@@ -59,6 +59,11 @@ class I18nTests(unittest.TestCase):
         self.assertIn("fr", i18n.LANGUAGES)
 
 
+def library_get(mid):
+    from gbible import db, library
+    return library.get_installed(mid)
+
+
 class RemoteAudioTests(ScratchHome):
     def test_entries_accept_both_shapes_and_reject_non_https(self):
         from gbible import audio_remote
@@ -137,6 +142,11 @@ class RemoteAudioTests(ScratchHome):
         self.assertTrue(stored["file"].startswith("https://"))
         self.assertEqual(audio.read(r["id"]).items[0].extra["transcript"],
                          "my own words")
+        # A plain transcript without cue data is a normal case, not an error.
+        plain = _audio_transcript_set(
+            None, {"id": r["id"], "key": "John 3:16", "transcript": "plain"})
+        self.assertTrue(plain["ok"], plain)
+        self.assertEqual(plain["transcript_cues"], [])
 
         from pathlib import Path
         reader = (Path(__file__).resolve().parents[1] / "web" / "reader.js")
@@ -162,6 +172,46 @@ class RemoteAudioTests(ScratchHome):
         self.assertEqual(db.connect().execute(
             "SELECT COUNT(*) FROM store_item WHERE module_id=?",
             (r["id"],)).fetchone()[0], 0)
+
+    def test_registration_does_not_overwrite_a_similar_title(self):
+        from gbible import audio_remote, db, audio
+        with mock.patch.object(audio_remote, "public_https", return_value=True):
+            first = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
+                  "name": "Clip", "transcript": "keep me"}],
+                "Same title", "Personal copy", "", "https://example.org/1.json")
+            second = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/b.mp3",
+                  "name": "Clip"}],
+                "Same title", "Personal copy", "", "https://example.org/2.json")
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual(audio.read(first["id"]).items[0].extra["transcript"],
+                         "keep me")
+        self.assertIsNotNone(library_get(first["id"]))
+
+    def test_local_remove_refuses_remote_or_other_modules(self):
+        from gbible import audio, audio_remote
+        with mock.patch.object(audio_remote, "public_https", return_value=True):
+            r = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
+                  "name": "Clip"}], "Guarded audio", "Personal copy", "",
+                "https://example.org/m.json")
+        got = audio.remove(r["id"])
+        self.assertFalse(got["ok"], got)
+
+    def test_cue_list_is_bounded_before_work(self):
+        from gbible import audio_remote
+        huge = [{"time": 1, "text": "x"}] * (audio_remote.MAX_TRANSCRIPT_CUES + 1)
+        self.assertIsNone(audio_remote.clean_transcript_cues(huge))
+
+    def test_manifest_errors_do_not_echo_exception_details(self):
+        from gbible import audio_remote
+        with mock.patch.object(audio_remote, "public_https", return_value=True), \
+             mock.patch("urllib.request.build_opener",
+                        side_effect=OSError("secret internal detail")):
+            got = audio_remote.fetch_manifest("https://example.org/m.json")
+        self.assertFalse(got["ok"])
+        self.assertNotIn("secret", got["error"])
 
     def test_manifest_must_be_https(self):
         from gbible import audio_remote

@@ -49,6 +49,8 @@ class InterfaceWiringTests(unittest.TestCase):
         ):
             self.assertIn(needle, html)
             self.assertIn(script, binds)
+        for script in ("audio-sources.js", "streaming-audio.js", "local-audio.js"):
+            self.assertIn(script, html)
         # Shared folder, study pack and personal import live in Sync now,
         # not as extra menu items.
         for gone in ("nav-collab", "tc-community-pack", "tc-import-personal"):
