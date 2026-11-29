@@ -194,6 +194,16 @@ def main() -> int:
                 page.keyboard.press("Escape")
                 menu.wait_for(state="hidden")
 
+                # Both audio sources sit behind one doorway, and neither
+                # dialog offers the removed Commons catalogue any more.
+                page.evaluate("AudioSources.open()")
+                page.locator("#as-stream").wait_for(state="visible")
+                assert page.locator("#as-local").is_visible()
+                page.locator("#as-stream").click()
+                page.locator("#sa-manifest").wait_for(state="visible")
+                assert page.locator("#sa-catalogue-q").count() == 0
+                page.evaluate("closeModal()")
+
                 # The Appearance colour pickers warn before saving unreadable
                 # colours, on both themes and custom choices.
                 page.locator('#nav button[data-view="today"]').focus()

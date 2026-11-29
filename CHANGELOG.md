@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — one audio doorway
+
+- Removed the **Find freely licensed recordings** section from Streaming Audio, along with the now-dead Commons catalogue endpoints and code.
+- Fixed removal of a streaming audio module: `remove()` deleted from `store_item` with a non-existent `id` column, producing `OperationalError: no such column: id`. It now matches on `module_id`.
+- Streaming Audio and Local Audio now share one **Audio sources…** menu entry with a chooser; each dialog has an **All audio sources** button to go back. Translations, in-app dialog list and docs updated.
+- Verified: full unit suite, JS checks, browser smoke (chooser and no catalogue), i18n baseline and axe pass all green.
+
 ## Unreleased — streaming audio search fix
 
 - Fixed a `NameError: _https` when searching Wikimedia Commons for freely licensed recordings: the URL helper had been renamed during SSRF hardening but one call site still used the old name. Catalogue search works again.

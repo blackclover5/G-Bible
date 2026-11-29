@@ -145,22 +145,23 @@ class RemoteAudioTests(ScratchHome):
         self.assertIn("esc(ex.transcript)", src)
         self.assertNotIn("<br>' + ex.transcript", src)
 
-    def test_catalogue_filters_urls_without_stale_helper(self):
-        import io
-        import json
-        from gbible import audio_remote
-        payload = {"query": {"pages": {"1": {
-            "title": "File:Luke 1.ogg",
-            "imageinfo": [{"url": "https://upload.wikimedia.org/luke.ogg",
-                           "extmetadata": {
-                               "LicenseShortName": {"value": "CC BY-SA"},
-                               "Artist": {"value": "Someone"}}}]}}}}
-        with mock.patch("urllib.request.urlopen",
-                        return_value=io.BytesIO(json.dumps(payload).encode())), \
-             mock.patch.object(audio_remote, "public_https", return_value=True):
-            got = audio_remote.catalogue("Luke")
+    def test_remove_clears_store_items_without_sql_error(self):
+        from gbible import audio_remote, db
+        with mock.patch.object(audio_remote, "public_https", return_value=True):
+            r = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
+                  "name": "Clip"}], "Removable audio", "Personal copy", "",
+                "https://example.org/m.json")
+        db.connect().execute(
+            "INSERT OR REPLACE INTO store_item(repo_id,item_id,title,type,module_id) "
+            "VALUES('local',?,?,?,?)",
+            (r["id"], "Clip", "Audio", r["id"]))
+        db.connect().commit()
+        got = audio_remote.remove(r["id"])
         self.assertTrue(got["ok"], got)
-        self.assertEqual(len(got["items"]), 1)
+        self.assertEqual(db.connect().execute(
+            "SELECT COUNT(*) FROM store_item WHERE module_id=?",
+            (r["id"],)).fetchone()[0], 0)
 
     def test_manifest_must_be_https(self):
         from gbible import audio_remote

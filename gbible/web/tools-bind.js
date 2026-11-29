@@ -377,10 +377,8 @@ App.bind = function () {
   if (pref) pref.onclick = () => Preferences.show();
   const a11y = document.querySelector('#menu-a11y');
   if (a11y) a11y.onclick = () => AccessibilityAudit.run();
-  const la = document.querySelector('#tc-local-audio');
-  if (la) la.onclick = () => LocalAudio.open();
-  const saButton = $('#tc-streaming-audio');
-  if (saButton) saButton.onclick = () => StreamingAudio.open();
+  const audio = document.querySelector('#tc-audio-sources');
+  if (audio) audio.onclick = () => AudioSources.open();
   $('#tc-info-tool').onclick = async () => {
     const ref = (prompt('Reference to look up:', Export.ref() || 'John 3:16') || '').trim();
     if (!ref) return;

@@ -32,9 +32,17 @@ Spanish and French. Labels that have not yet been translated stay in English
 rather than disappearing. Bibles, books and other resources always remain in
 their own language.
 
-## Streaming audio
+## Audio sources
 
-**Study tools → Streaming audio…** registers a JSON manifest you trust:
+Both kinds of recording now live behind one menu entry:
+**Study tools → Audio sources…**. Choose **Streaming audio** to register a JSON
+manifest you trust, or **Local audio** for files already on this computer. Each
+dialog has an **All audio sources** button to go back. The old Wikimedia Commons
+catalogue has been removed.
+
+### Streaming audio
+
+A streaming manifest looks like this:
 
 ```json
 {

@@ -45,7 +45,7 @@ class InterfaceWiringTests(unittest.TestCase):
         for needle, script in (
             ("menu-preferences", "Preferences.show"),
             ("menu-a11y", "AccessibilityAudit.run"),
-            ("tc-local-audio", "LocalAudio.open"),
+            ("tc-audio-sources", "AudioSources.open"),
         ):
             self.assertIn(needle, html)
             self.assertIn(script, binds)

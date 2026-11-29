@@ -4,7 +4,9 @@
 const StreamingAudio = {
   async open() {
     modal('Streaming audio', '<div class="st-loading">Loading…</div>',
-      [{ label: 'Close', cls: 'btn' }]);
+      [{ label: 'All audio sources', cls: 'btn', close: false,
+         fn: () => AudioSources.open() },
+       { label: 'Close', cls: 'btn' }]);
     const r = await api('audio/stream/list');
     const items = (r && r.items) || [];
     const body = '<div class="st-body">Add an audio Bible by pointing to a JSON '
@@ -19,15 +21,6 @@ const StreamingAudio = {
       + '<input id="sa-author" placeholder="Author / source (optional)">'
       + '<button class="btn primary" id="sa-add">Add to library</button></div>'
       + '<div id="sa-note" class="tiny muted"></div>'
-      + '<div style="margin-top:14px;border-top:1px solid var(--line-2);padding-top:10px">'
-      + '<b>Find freely licensed recordings</b>'
-      + '<div class="tiny muted">Searches Wikimedia Commons and shows only '
-      + 'items whose licence it declares. A whole-book recording has no verse '
-      + 'timings unless the source supplies them.</div>'
-      + '<div style="display:flex;gap:6px;margin:6px 0">'
-      + '<input type="search" id="sa-catalogue-q" placeholder="e.g. KJV Luke" style="flex:1">'
-      + '<button class="btn" id="sa-catalogue-go">Find</button></div>'
-      + '<div id="sa-catalogue-out"></div></div>'
       + (items.length ? '<div style="margin-top:12px"><b>Registered:</b>'
         + items.map(x => '<div class="src-row" data-id="' + esc(x.id) + '">'
           + esc(x.name) + ' <span class="muted">' + esc(x.license)
@@ -60,39 +53,6 @@ const StreamingAudio = {
       toast(a.name + ' added: ' + a.entries + ' tracks.');
       closeModal();
       await App.loadWorkspace();
-    };
-    const catalogue = $('#sa-catalogue-out');
-    const searchCatalogue = async () => {
-      const term = ($('#sa-catalogue-q').value || '').trim();
-      if (term.length < 2) { catalogue.textContent = 'Type at least two letters.'; return; }
-      catalogue.innerHTML = '<div class="st-loading tiny">Searching Commons…</div>';
-      const c = await api('audio/catalogue', { q: term, limit: 20 });
-      if (!c || c.ok === false || !c.items || !c.items.length) {
-        catalogue.textContent = messageText((c && c.error) || 'No freely licensed recordings found.');
-        return;
-      }
-      catalogue.innerHTML = '';
-      c.items.forEach(item => {
-        const row = el('div', 'src-row');
-        row.innerHTML = '<b>' + esc(item.title.slice(0, 90)) + '</b>'
-          + '<span class="muted">' + esc(item.license)
-          + (item.author ? ' · ' + esc(item.author.slice(0, 60)) : '')
-          + ' · ' + esc(item.ref) + '</span>'
-          + '<button class="btn tiny" data-add>Add</button>';
-        row.querySelector('[data-add]').onclick = async () => {
-          const a = await api('audio/stream/add', {
-            url: item.url, ref: item.ref, name: item.title,
-            license: item.license, author: item.author });
-          if (!a || a.ok === false) { toast(messageText((a && a.error) || 'Could not add.'), 'err'); return; }
-          toast(a.name + ' added. Keep its licence in view when you cite it.');
-          StreamingAudio.open();
-        };
-        catalogue.appendChild(row);
-      });
-    };
-    $('#sa-catalogue-go').onclick = searchCatalogue;
-    $('#sa-catalogue-q').onkeydown = (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); searchCatalogue(); }
     };
     $$('#modal-body button[data-remove]').forEach(b => b.onclick = async () => {
       if (!confirm('Remove this streaming audio module? No files are deleted.')) return;

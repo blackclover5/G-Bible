@@ -47,14 +47,21 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertIn("sync/preview", js)
         self.assertIn("showChanges()", js)
 
-    def test_audio_catalogue_is_wired(self):
+    def test_audio_sources_share_one_doorway(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
+        js = (WEB / "tools-bind.js").read_text(encoding="utf-8")
+        self.assertIn('id="tc-audio-sources"', html)
+        self.assertNotIn('id="tc-streaming-audio"', html)
+        self.assertNotIn('id="tc-local-audio"', html)
+        self.assertIn("AudioSources.open()", js)
+        src = (WEB / "streaming-audio.js").read_text(encoding="utf-8")
+        self.assertNotIn("Find freely licensed recordings", src)
+        self.assertNotIn("audio/catalogue", src)
         routes = (Path(__file__).resolve().parents[1] / "server" / "routes"
                   / "study.py").read_text(encoding="utf-8")
-        self.assertIn('@endpoint("audio/catalogue")', routes)
-        self.assertIn('@endpoint("audio/stream/add")', routes)
-        js = (WEB / "streaming-audio.js").read_text(encoding="utf-8")
-        self.assertIn("audio/catalogue", js)
-        self.assertIn("audio/stream/add", js)
+        self.assertNotIn('@endpoint("audio/catalogue")', routes)
+        self.assertNotIn('@endpoint("audio/stream/add")', routes)
+
 
 if __name__ == "__main__":
     unittest.main()

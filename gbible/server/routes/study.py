@@ -1053,23 +1053,3 @@ def _audio_stream_list(parts, q):
     return _ok(items=[dict(r) for r in rows])
 
 
-@endpoint("audio/catalogue")
-def _audio_catalogue(parts, q):
-    """Freely licensed audio Bible recordings from Wikimedia Commons."""
-    from ... import audio_remote as _ar
-    try:
-        limit = int(q.get("limit") or 20)
-    except (TypeError, ValueError):
-        limit = 20
-    return _ok(**_ar.catalogue(q.get("q", ""), limit=max(1, min(40, limit))))
-
-
-@endpoint("audio/stream/add")
-def _audio_stream_add(parts, q):
-    """Register one catalogue item as a streaming audio resource."""
-    from ... import audio_remote as _ar
-    entry = {"ref": q.get("ref", ""), "url": q.get("url", ""),
-             "name": q.get("name", "")}
-    return _ok(**_ar._register([entry], q.get("name", ""),
-                               q.get("license", ""), q.get("author", ""),
-                               "Wikimedia Commons"))

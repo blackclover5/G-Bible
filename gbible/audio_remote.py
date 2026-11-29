@@ -143,7 +143,7 @@ def _entries(data: dict) -> list[dict]:
 
 def _register(entries: list[dict], title: str, lic: str, author: str,
               source: str) -> dict:
-    """Shared writer for a manifest registration and a catalogue pick."""
+    """Shared writer for manifest registration."""
     if not entries:
         return {"ok": False, "error": "No playable entries were supplied."}
     if not all(public_https(e.get("url", "")) for e in entries):
@@ -201,7 +201,7 @@ def remove(module_id: str) -> dict:
     conn.execute("DELETE FROM unit WHERE module_id=?", (module_id,))
     conn.execute("DELETE FROM pane WHERE module_id=?", (module_id,))
     conn.execute("DELETE FROM module WHERE id=?", (module_id,))
-    conn.execute("DELETE FROM store_item WHERE id=?", (module_id,))
+    conn.execute("DELETE FROM store_item WHERE module_id=?", (module_id,))
     conn.commit()
     db.bump_generation()
     return {"ok": True, "removed": module_id}
@@ -220,58 +220,3 @@ def register(manifest_url: str, name: str = "", license_: str = "",
                 "A licence is required. State it in the manifest or in the form."}
     return _register(entries, name or data.get("name") or "Streaming audio",
                      lic, author or data.get("author") or "", manifest_url)
-
-
-_COMMONS = "https://commons.wikimedia.org/w/api.php"
-
-
-def catalogue(q: str, *, limit: int = 20) -> dict:
-    """Freely licensed audio from Wikimedia Commons.
-
-    This is a catalogue, not a bundled source: every item keeps the licence
-    Wikimedia declares, and nothing is copied into the app or the library.
-    """
-    query = (q or "").strip()
-    if len(query) < 2:
-        return {"ok": True, "items": []}
-    params = urllib.parse.urlencode({
-        "action": "query", "generator": "search",
-        "gsrsearch": "filetype:audio " + query,
-        "gsrnamespace": 6, "gsrlimit": max(1, min(40, limit)),
-        "prop": "imageinfo", "iiprop": "url|extmetadata", "format": "json",
-    })
-    try:
-        req = urllib.request.Request(_COMMONS + "?" + params,
-                                     headers={"User-Agent": "G-Bible/1.0 (local study app)"})
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read(MAX_MANIFEST).decode("utf-8", "replace"))
-    except Exception as e:                            # noqa: BLE001
-        return {"ok": False, "error": f"Could not read the audio catalogue: {e}"}
-    items = []
-    for page in (data.get("query", {}).get("pages", {}) or {}).values():
-        info = (page.get("imageinfo") or [{}])[0]
-        meta = info.get("extmetadata", {})
-        url = str(info.get("url") or "")
-        if not public_https(url):
-            continue
-        license_ = str(meta.get("LicenseShortName", {}).get("value") or "").strip()
-        if not license_:
-            continue
-        low = license_.lower()
-        if not any(x in low for x in ("public domain", "cc0", "pd-", "cc by")):
-            continue
-        title = str(page.get("title") or "").replace("File:", "")
-        author = re.sub(r"<[^>]+>", "", str(
-            meta.get("Artist", {}).get("value") or "")).strip()[:120]
-        # Guess a passage from the filename so the recording has a place in
-        # the reader.  A book-level ref is honest: a whole-book recording has
-        # no verse timings unless the file carries a cue sheet.
-        ref = ""
-        for word in re.findall(r"[A-Za-z1-3]+", title):
-            b = canon.lookup_book(word)
-            if b:
-                ref = b.name
-                break
-        items.append({"title": title, "url": url, "license": license_,
-                      "author": author, "ref": ref or query})
-    return {"ok": True, "items": items[:limit], "source": "Wikimedia Commons"}

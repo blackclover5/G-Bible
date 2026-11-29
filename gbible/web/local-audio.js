@@ -5,7 +5,9 @@
 const LocalAudio = {
   async open() {
     modal('Local audio', '<div class="st-loading">Loading…</div>',
-      [{ label: 'Close', cls: 'btn' }]);
+      [{ label: 'All audio sources', cls: 'btn', close: false,
+         fn: () => AudioSources.open() },
+       { label: 'Close', cls: 'btn' }]);
     const r = await api('audio/local/list');
     const items = (r && r.items) || [];
     $('#modal-body').innerHTML = '<div class="st-body">Point G-Bible at a folder '

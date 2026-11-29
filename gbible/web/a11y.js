@@ -254,8 +254,7 @@ const AccessibilityAudit = {
     // Dialogs most readers use. Panel-based ones are cheap to render directly.
     const dialogs = [
       ['Preferences', async () => { await Preferences.show(); }],
-      ['Local audio', async () => { await LocalAudio.open(); }],
-      ['Streaming audio', async () => { await StreamingAudio.open(); }],
+      ['Audio sources', async () => { await AudioSources.open(); }],
       ['Keyboard shortcuts', async () => { Shortcuts.show(); }],
     ];
     for (const [name, open] of dialogs) {
