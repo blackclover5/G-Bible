@@ -1,5 +1,161 @@
 # Changelog
 
+## Unreleased — automated browser and accessibility guards
+
+- `tools/browser_smoke.py` now covers the keyboard-first flow with real key events: Ctrl+Arrow moves a visual selector without stealing typing focus, releasing Ctrl clears the guide, a selected text box stays untypable until Ctrl+Enter, and Ctrl+Alt opens the real context menu whose arrows/Enter work even with the modifiers held.
+- Added `tools/accessibility_audit.py`: vendored axe-core runs over all eight main views and fails on any violation. Both scripts run in CI after every push/PR.
+- Fixed three serious violations the axe pass found: nested interactive close control inside workspace pane tabs (keyboard users still close via Shift+F10 → Close pane), and keyboard-inaccessible scroll regions in Search help and Guides. All views now pass axe cleanly.
+- Verified: smoke test and accessibility pass both green three times; unit suite and JS checks green.
+
+## Unreleased — audit and hardening
+
+- **Fixed a real bug:** streaming-audio registration raised `NameError` on undefined `data`/`manifest_url` after a refactor, so adding a remote recording never worked and leaked an internal error to the client. Registration now uses the supplied manifest URL consistently and is covered by a regression test.
+- **Hardened SSRF:** manifest preview/register and stored recording URLs now require a public-host, standard-port `https` URL; no proxies, no redirects, and private/loopback/link-local addresses are refused. The `/audio` stream route applies the same checks before fetching.
+- **Shared-folder sync now honours encryption** when it is enabled for normal sync (previously it always wrote plaintext into the shared folder).
+- **Bounded personal imports** to 4 MB with a clean error instead of a `RecursionError`/unbounded query-parameter path.
+- Dead code and stale docs removed: unused imports, a no-op return in the GBZ merge, duplicate commit, dead legacy `window.t` shim, stale "nothing is merged" wording, and docstrings that contradicted the current merge behaviour. Preferences now actually drive synced scrolling and daily reminders in-session.
+- Verified in browser: clean boot with no console errors, selector and Ctrl+Alt menu still work, Lighthouse unchanged (all views 1.00 except the documented inline-link `target-size` on Workspace). **385 tests pass.** No further issues found.
+
+## Unreleased — Ctrl+Alt is the right-click menu
+
+- Ctrl+Alt now dispatches the same `contextmenu` event a mouse right-click would, so the focused verse, pane tab or result gets its own real menu (word study, cross-references, notes, copy, and so on). Areas without a context handler fall back to a small general menu.
+- Verified in the browser: over a verse it opened 12 verse-specific actions; on Home it opened the five general actions. Arrows and Enter still navigate and select. 384 tests pass.
+
+## Unreleased — selector is not typing focus
+
+- Ctrl+Arrow now moves a **visual selector** rather than real keyboard focus. Landing on a text box highlights it but does not make it typable; ordinary keystrokes go nowhere until the control is activated.
+- Pressing Ctrl while typing blurs the field and selects it, so typing stops immediately. **Ctrl+Enter** activates the selection: a text box receives focus and becomes typable, a button is clicked, and a verse still opens its reference popup.
+- Browser-verified: Ctrl blurs/selects the field with one blue guide, typing while selected leaves the value unchanged, Ctrl+Enter restores focus and clears the guide, Ctrl+Arrow moves selection without focusing an input, and keyup clears the guide. 383 tests pass.
+
+## Unreleased — keyboard guide cleanup
+
+- Removed the letter/number shortcut badges entirely. Ctrl+Arrow navigation stays, with a blue guide border on the current stop **only while Ctrl is held**.
+- Releasing Ctrl now clears the border and suppresses the ordinary focus ring until the next key press, so nothing stays visually selected after the modifier is released. Tab/Enter focus behaviour is otherwise unchanged.
+- Browser-verified: one highlight during Ctrl+Arrow, zero after keyup, quiet state cleared on the next keypress; 382 tests pass.
+
+## Unreleased — keyboard-first navigation
+
+- Hold **Ctrl** to reveal shortcut badges: letters A–I on the top navigation, digits 1–6 on the current view's actions. Ctrl+letter/digit jumps to that control; releasing Ctrl hides everything.
+- **Ctrl+Alt** opens a context menu navigable with ↑/↓ and Enter; arrows and Enter work throughout the app.
+- **Ctrl+Arrow** moves focus to the nearest control or verse geometrically, so panes, tabs, verses and dialogs are reachable without a mouse.
+- Ctrl is never intercepted while typing in a field, and all existing shortcuts (Ctrl+K, Ctrl+F, Alt+←/→, Shift+F10) still work. Shortcuts list and `wiki/Accessibility.md` updated.
+- Browser-verified: badges A–I appear on hold, Ctrl+B opens Workspace, Ctrl+C opens Search, Ctrl+1 activates a view action, Ctrl+Alt opens a menu and ArrowDown moves through it, Ctrl+Arrow moves focus, and typing fields are unaffected. Six keyboard tests added; 382 tests pass.
+
+## Unreleased — browser accessibility walkthrough
+
+- Ran Lighthouse/axe on every main view. Home, Search, Guides, Library and Sync score 1.00; Workspace scores 0.97 with one inline cross-reference target-size finding (WCAG 2.5.8 inline exception).
+- Fixed what the audit found: prohibited ARIA on the brand div, an accessible-name/visible-text mismatch on the AI nav button, low-contrast `exp-pill`, unlabeled selects in Library and pane tools, links that relied on colour alone in empty states, a missing `meta description`, and `aria-expanded="undefined"` on Library facets.
+- Added `role="tablist"` around pane tabs and gave the "+" tab tab semantics; named the dynamic pane selects explicitly. Removed overlapping verse-number/verse buttons and kept Ctrl/Cmd+Enter on a verse for the reference popup.
+- Inspected the browser accessibility tree: landmarks, tab names, combobox names, `aria-pressed` and focus order are intact; no positive tabindex outliers, no unnamed focusable controls.
+
+## Unreleased — accessibility check completed
+
+- The check now covers every view and the main dialogs (**Check all views**), not just the page on screen, and groups findings by severity with a **Copy report** button.
+- Added checks for ARIA references and state, document structure (`lang`, one `<main>`, heading order), live regions, visible focus rules, text contrast against computed backgrounds, and effective touch-target size. Fixed the false positives found while validating it (wrapping labels, decorative rows, `h4` section labels, checkbox label size).
+- Fixed real contrast failures the check found: `#status`, `.view-sub`, `.st-lbl`, `.dc-day.on` and link-set A chips. Form fields in Sync now have explicit accessible names, and click-only rows get keyboard activation.
+- Browser-verified: the all-view check reports zero errors and zero warnings on the full library; copy works; 376 tests pass.
+
+## Unreleased — end-to-end verification
+
+- Tested the combined Sync screen against a temporary two-module library: note create/edit/history/restore, preferences save/load, JSON and CSV personal import (including an unresolved reference), study-pack export/import, shared-folder config and sync, sync target config and run, local-audio listing, verse picker data and i18n.
+- Browser-tested the same flows: all three Sync sections appear, buttons work, Preferences saves, and the Accessibility check returns zero issues after teaching it to recognise wrapping `<label>` elements.
+- Verified a real two-library merge through the shared folder: one install edited a note title, the other its body; the merge kept both (`merged: 1`, `conflict: 0`).
+- Fixed the study-pack import report, which was reading `counts`/`imported` instead of the endpoint's top-level counts, so the UI showed `{}` instead of what arrived.
+- All temporary folders/files and test servers removed; 376 tests pass.
+
+## Unreleased — one place for moving study data
+
+- Folded **Shared study folder**, **Study pack** and **Import personal data** into the **Sync** screen as three collapsible sections. The separate Settings and Study tools menu items are gone, so there is one place to look for anything that moves data.
+- The shared folder still uses the same sync engine; a pack remains a selective file handoff; personal import remains the one-way bridge from another Bible app. No capability was removed, only duplicate entry points.
+- Updated the wiki paths and the tests that asserted the old menu wiring.
+
+## Unreleased — UI boot and dialog audit
+
+- **Fixed a boot-breaking duplicate `I18n`.** An older translation stub in `core.js` collided with the new `i18n.js` (`Identifier 'I18n' has already been declared`). Boot aborted before the workspace rendered, so clicking Workspace showed no panes and nav/About buttons did nothing. Removed the old stub and kept `window.t()` compatibility in the new module.
+- **Fixed unclickable dialog buttons.** The focus trap marked the app shell inert, but the dialog was a child of `#main`, so its own buttons inherited `inert`. Moved the dialog outside `#app`; verified with a browser hit-test that About → Reset G-Bible and every other dialog footer is clickable.
+- **Long dialogs no longer hide their buttons.** The modal is a flex column with a scrollable body and a fixed footer, so the Morph builder's actions stay in view.
+- The "Study layout" message is now worded as a success toast, not an error-looking `Layout:` notice.
+- Audited all 25 views and six dialogs in a browser: no console errors, no failed asset requests. Added 4 boot regression tests; 376 tests pass.
+
+## Unreleased — index status accuracy
+
+- Built the full positional index over the reader's 39 installed modules (14,633,497 rows, 373,650 terms, 28,113,985 positions, 408,691 units); `--verify` reports it up to date.
+- Fixed a misleading startup line: `run.py` printed "modules awaiting a full build" from a persisted worker state left over from a previous session. It now checks `posindex.available()` first and only reports a backlog when the index really cannot answer.
+
+## Unreleased — remaining study features
+
+- **Passage history.** Alt+← / Alt+→ walk back and forward through passages; recent references are persisted locally and offered in the command palette, along with a "Go to reference…" command.
+- **Note version history.** Every changed note keeps a snapshot; **History** in the note editor lists versions and restores any of them without losing the current one. Schema 9 adds `note_revision` with a migration.
+- **One sync model.** Scheduled sync and the shared study folder now both call `sync.synchronize()`: read the peer archive, merge records against the last common state, then write the merged copy. Previously one path only wrote a snapshot and the other merged. Deletes remain opt-in.
+- **Personal study-data import.** **Study tools → Import personal data…** reads the documented `gbible-personal/1` JSON shape or CSV and creates notes and highlights, reporting rows whose references are not installed. **Study pack…** exports/imports groups of notes and their related data.
+- **Verse-level picker and synchronised scrolling.** The Bible picker now has a Verse column backed by `bible/verses`; an opt-in **Sync scroll** button follows the matching verse across linked panes.
+- **Local audio UI.** Folder scan/register/remove endpoints now have a dialog; previously they had no UI at all.
+- **Unified Preferences.** **Settings → Preferences** holds start view, default Bible, original-language font, verse numbers, sync scrolling and reminders in one set of setting rows; the choices are applied on boot and travel in backups.
+- **Five interface languages** (English, Spanish, French, German, Portuguese) and an on-device **Accessibility check** that reports unnamed controls, duplicate ids, missing image alt text and click-only elements. A real screen-reader pass is still required for final sign-off.
+- Added note-history, navigation, reading, sync, import and platform tests; 372 tests pass; all web JS passes `node --check`.
+
+## Unreleased — broader languages, audio catalogue
+
+- **Translations extended.** Spanish and French now cover 137 interface strings — navigation, search controls, settings and the common dialogs — up from the original chrome-only table. Untranslated labels still fall back to English.
+- **Near-live collaboration.** Shared-folder polling is now every 10 seconds and also runs when the tab regains visibility; the UI says "within about ten seconds" rather than a minute.
+- **Freely licensed audio catalogue.** **Study tools → Streaming audio…** can search Wikimedia Commons for recordings and shows only items whose declared licence is public domain, CC0 or CC BY*. Adding one creates a streaming resource with its licence and author intact. G-Bible hosts and copies nothing.
+- **Accessibility follow-through.** Keyboard shortcuts now include Enter/Space on verses, tabs, results and folds, Shift+F10 for context menus, and tab containment in dialogs; `aria-keyshortcuts` marks those controls. A real screen-reader walkthrough is still the one check that cannot be automated here.
+- Added platform tests; HTTP smoke test confirms the live Commons catalogue.
+
+## Unreleased — Windows and macOS installers
+
+- **Packaged desktop builds.** `packaging/desktop_main.py` points `GBIBLE_HOME` at `%LOCALAPPDATA%\G-Bible` (Windows) or `~/Library/Application Support/G-Bible` (macOS), keeps a startup log beside the database for windowed builds, and reuses the launcher's existing `--desktop` window mode (pywebview with a browser fallback).
+- **Build scripts and CI.** A PyInstaller spec bundles the web UI, static data, Store catalogues and tools; `build_windows.ps1` produces `G-Bible-Windows.zip`, `build_macos.sh` produces `G-Bible-macOS.dmg`, and `.github/workflows/build-desktop.yml` builds both on tagged releases. PyInstaller cannot cross-compile, so each installer is built on its own OS.
+- **In-place updates disabled in packaged builds.** A packaged app cannot rewrite its read-only tree; `appupdate.check()` now reports `packaged: true` and the About dialog opens the releases page instead of offering an install that could not work.
+- Added 5 packaging tests; 332 tests pass; workflow YAML and the spec parse; HTTP smoke test of `app/update/check` in packaged mode is clean.
+
+## Unreleased — Accessibility pass
+
+- **Focus is visible again.** Form-field rules removed the outline on focus and a higher-specificity rule beat the global `:focus-visible` ring; those rules now keep only the border change and let the ring show. Added `--on-accent` to all four themes so text on accent buttons stays readable in light, sepia and high-contrast, and switched `.muted` to `--fg-2`.
+- **Dialogs keep focus.** `modal()` remembers the invoking control, contains Tab inside the dialog, marks the rest of the app inert (the dialog itself is a child of `#app`), and `closeModal()` returns focus. Modal title is a live region for async replacements.
+- **Keyboard access to click-only controls.** Verse numbers and verses, pane tabs and their close buttons, search result rows, and fold headers now have roles, accessible names and Enter/Space handlers; Shift+F10 opens the verse/pane context menus. The command palette reports its active option with `aria-selected`/`aria-activedescendant`.
+- **Screen-reader announcements.** `toast()` now uses `role=status`/`alert`; status, plan counts, search hints, AI notes and modal titles are polite live regions. `#main` is a real `<main>` with a focusable skip target.
+- **Every control has a name.** 52 static form controls gained `aria-label` from their existing placeholder/title, and a DOM observer names generated icon-only buttons and fold headers wherever they appear.
+- Added 12 static accessibility regression tests; 327 tests pass; all web JS passes `node --check`; HTTP smoke test on a fresh library is clean.
+
+## Unreleased — Flatpak parity
+
+- **Native desktop notifications in the Flatpak.** WebKitGTK may not expose the web `Notification` API inside the embedded view, so `gbible-gtk.py` now registers a `gbibleNative` script message handler and raises real `Gio.Notification`s through `GApplication`. Clicking one raises the window and opens the relevant view. `notifications.js` uses the bridge when present and the browser API otherwise.
+- **Shared folders are reachable from the Flatpak.** Added `--filesystem=home` to `finish-args`; without it the sandbox could only see its private XDG data directory, so collaboration could not reach `~/Documents` or a mounted cloud folder. A narrower `--filesystem=<path>` is documented as the safer option when the location is known.
+- Added a comment in the manifest explaining both permissions; Flatpak YAML parses and the GTK shell compiles.
+
+## Unreleased — Seven additions requested by the reader
+
+- **Desktop reminders (opt-in).** New `reminders/due` gathers due verse cards, today's unread reading-plan day and today's prayer. `notifications.js` asks permission once, shows each item at most once a day, and never puts scripture or note text in the notification. Toggle in Appearance.
+- **Recent searches.** The last twelve queries are kept locally, shown as chips above results, and can be cleared. They are device-local and never synced.
+- **Original-word input.** The **Greek / Hebrew** button beside the search box turns a transliteration (`agape`, `logos`, `shlvm`) into the original spellings found in your own library, using the same transliterator as Pronounce. Direct Greek/Hebrew input and a devowelled Hebrew fallback are supported. New `original/suggest` endpoint; nothing is downloaded.
+- **Per-record sync merge.** `sync.run()` now records each archived payload as a common ancestor in `sync_meta`; `gbz.restore_gbz()` three-way merges local, ancestor and incoming payloads field by field. Nested dictionaries merge recursively; genuinely conflicting fields still keep the local copy and are reported. Verified end-to-end across two libraries: one edited a note title, the other its body, and both edits survived with `merged: 1`, `conflict: 0`.
+- **Localisation foundation.** English, Spanish and French UI tables with `data-i18n` markup on the navigation, a language selector in Appearance, and safe fallback to English for every untranslated label. Resource content is never translated.
+- **Streaming audio Bibles.** Register an HTTPS JSON manifest (references → audio URLs, with a licence) from Study tools → Streaming audio. Recordings play through the existing reader and verse-following UI; the server proxies only URLs stored on a registered remote-audio module. No recordings are bundled or copied.
+- **Shared-folder collaboration.** Settings → Shared study folder points two installs at the same folder; each polls it once a minute, merges per record with the three-way merge above, and writes its merged copy back. Contributions are attributed by device id; deletions are never applied silently. This is asynchronous collaboration, not live editing.
+- Added 10 regression tests; 315 tests pass; all web JS passes `node --check`.
+
+## Unreleased — Search crash and browser link fix
+
+- **Plain searches for names no longer crash.** A unit whose title matched the word (e.g. "THE SECOND BOOK OF MOSES") but whose body was empty produced a title-match position of `-1`; the ranking pass guarded `wi < len(toks)` but not `wi >= 0`, so `toks[-1]` raised `IndexError` on an empty token list. Title matches now attribute their position to the query word. Reproduced against the full 1.7 GB library: `Moses` 6,642 hits, `Joshua` 3,602, `faith` 5,057.
+- **Extra-source rows can no longer hand a `file://` or fake path to the browser.** Result links only open installed resources or http(s) image URLs. Bumped the cache-busting versions of the six changed web files so a running browser cannot mix old JS with the new search-bar markup.
+- Added a regression test for the empty-body/title-hit case; 305 tests pass.
+
+## Unreleased — One universal search pane
+
+- **Eight search modes collapsed into one query box.** The old pane kept eight separate queries, eight filter strips and eight near-identical result-normalising branches in `Search.go()`; Bible duplicated All, Books and Topics duplicated the scope and `topic:` operator, and Morph had a second front door in Study Tools. There is now one box with a scope strip and optional source chips (Topics, Places, Notes, Images) whose results are queried in parallel and merged as typed sections. `morph:`/`strongs:`/`ref:` are operators, `word@` works in the same box, and the Morph builder is a button rather than another tab.
+- **Sticky mode and module state no longer silently narrow a search.** Switching or clicking a word always resets to the one box; the only module filter left is the explicit "search everything" chip.
+- **Bare book names are words again.** `Joshua` used to parse as a reference with the word still attached, which put it in neither the FTS path nor the reference path — it returned nothing even in a Bible that mentioned Joshua. Only an actual chapter/verse is now a reference. `Josh 2:1` and `1 John 4:8` are tokenised as single references instead of `Josh` AND `2:1`. Added 3 regression tests.
+- Reduced the search bar from 2,700 to 2,000 characters of markup and removed the dead per-type query machinery; all JS files pass `node --check`, 304 tests pass.
+
+## Unreleased — Morphology schemas aligned to Logos vocabulary
+
+- **Morphology is decoded from published schemas, not guessed letter positions.** A new `morphs.py` is the single source of tag tables and of the canonical, Logos-style feature vocabulary. OSHB Hebrew now uses Open Scriptures' published code legend (`h` is hiphil, `t` hithpael, `m` poel; verb types p/q/i/w/h/j/v/r/s/a/c; `T` is a particle type), and MACULA Greek uses rules derived from the TSV's own 137,741 feature-annotated words (`T` is the article, `P` a personal pronoun, `2A` a second aorist, `A-NSF-S` a superlative). Logos Greek Morphology (`J`, `U`, `R`/`L` tenses, pronoun/conjunction subtypes) decodes correctly if a reader brings in such a resource; Strong's `TH`/`TG` codes are kept opaque instead of being misread as Hebrew articles.
+- **One scheme name everywhere.** `detect_scheme()`/`scheme_label()` are shared by search, the grammar view, visual filters, Interlinear and the Morph builder. Interlinear now returns decoded `morph_labels` from the backend; the JS prefix-stripping regex (which left MACULA codes raw and called Greek tags "OSHB") is gone.
+- **`scheme=` filtering works in both query paths.** `resolve_query()` and `query()` previously disagreed: one matched decoded features, the other only literal prefixes, so `scheme=OSHB` and `scheme=MACULA` silently returned nothing in one of them. Values are normalised once and matched once. Added `conjugation_type`, `pronoun_type`, `conjunction_type`, `particle_type` and `indeclinable_type` as filterable features, so e.g. `morph:"mood=participle"` finds Hebrew and Greek participles alike.
+- **Exact MACULA features ship as a 5 KB table** derived from the source TSV's own feature columns (majority vote, since the source tags a few codes inconsistently). Rules remain the fallback for unseen codes. Checked against all 1,066 codes in the source.
+- **Tests now use the codes the importers really store** — bare MACULA codes and H-prefixed OSHB codes, not synthetic prefixed fixtures — plus the published schema and Logos scheme. Added 19 regression tests; 302 tests pass.
+
 ## Unreleased — Guides tool buttons & Search auxiliary tools audit
 
 - **Outline export was empty but reported success.** `export_outline_doc()` looked for `headings`/`chapters` while the outline actually returns `sections` (and a chapter *count* for whole books), so the downloaded HTML had no outline at all. Fixed, headings escaped, and the export re-resolves the live reference box instead of a stale tab state.

@@ -380,3 +380,36 @@ def _reindex(parts, q):
 
 
 
+
+@endpoint("reminders/due")
+def _reminders_due(parts, q):
+    """Short things waiting for the reader, for desktop notifications."""
+    from ... import reminders as _reminders
+    return _ok(**_reminders.due())
+
+
+@endpoint("personal/import")
+def _personal_import(parts, q):
+    """Import notes/highlights exported from another Bible app."""
+    from ... import personalimport as _pi
+    data = q.get("data", "")
+    if len(data) > 4 * 1024 * 1024:
+        return {"ok": False, "error": "The interchange file is too large (4 MB cap)."}
+    return _ok(**_pi.import_data(data))
+
+
+@endpoint("preferences/get")
+def _preferences_get(parts, q):
+    """All defaults in one place, so the Preferences view has one source."""
+    from ... import preferences as _p
+    return _ok(**_p.get())
+
+
+@endpoint("preferences/set")
+def _preferences_set(parts, q):
+    from ... import preferences as _p
+    try:
+        values = json.loads(q.get("values", "{}"))
+    except (ValueError, TypeError):
+        values = {}
+    return _ok(**_p.set(values))

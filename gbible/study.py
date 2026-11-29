@@ -685,12 +685,17 @@ def morph_search(conn, code: str, *, scheme: str = "", limit: int = 400,
                  module_id: str = "", ref: str = "") -> dict:
     """Find every tagged word with this morphology code.
 
-    Three tagging schemes are installed and they are not interchangeable, so
-    they are reported separately rather than merged:
+    Several tagging schemes are installed and they are not interchangeable,
+    so they are reported separately rather than merged.  The canonical scheme
+    names come from `morphs.detect_scheme`, shared with search and the UI:
 
-      * OSHB   -- "HNp", "HTd/Ncmsa"  (Robinson codes, H-prefixed)
-      * Robinson -- "robinson:CONJ"
+      * OSHB (Open Scriptures Hebrew) -- "HNp", "HTd/Ncmsa"
+      * Robinson Greek -- "robinson:V-PPM-2S"
       * strongMorph -- "strongMorph:TH8799"
+      * MACULA Greek -- "V-AAI-3S", "N-NSM"
+
+    Resources tagged in Logos Greek Morphology decode through the same tables
+    if a reader installs one.
 
     A prefix search is the useful one: "HNcms" finds every noun, "HTd/" every
     article.  This is morphology search, and it needs no subscription because
@@ -704,7 +709,7 @@ def morph_search(conn, code: str, *, scheme: str = "", limit: int = 400,
     if not code:
         return {"ok": False, "error": "no morphology code"}
     ref = (ref or "").strip()
-    from . import morphq
+    from . import morphq, morphs
     # Resolve the request once through the same decoder the search engine uses.
     # A prefix search on the raw code found spellings, not grammatical forms:
     # `HNcms` missed the same noun written under another scheme, and a fragment
@@ -746,9 +751,9 @@ def morph_search(conn, code: str, *, scheme: str = "", limit: int = 400,
     hits: list[dict] = []
     for r in rows:
         v = r["value"]
-        scheme_name = ("Robinson" if v.startswith("robinson:")
-                       else "strongMorph" if v.startswith("strongMorph:")
-                       else "OSHB")
+        # One canonical detector, so Greek MACULA codes are no longer reported
+        # as Hebrew "OSHB" just because they lack a prefix.
+        scheme_name = morphs.scheme_label(morphs.detect_scheme(v))
         g = groups.setdefault(scheme_name, {"scheme": scheme_name, "count": 0,
                                             "codes": set()})
         g["count"] += 1
@@ -1047,6 +1052,7 @@ def reverse_interlinear(conn, module_id: str, book: str, chapter: int,
             "form": w.get("form", ""),
             "strongs": w.get("strongs", []),
             "morph": w.get("morph", []),
+            "morph_labels": w.get("morph_labels", []),
             "gloss": w.get("gloss", ""),
             "original": orig,
         })
@@ -1104,10 +1110,15 @@ def interlinear(conn, module_id: str, book: str, chapter: int,
             continue                       # whitespace span
         sn = [canon.normalise_strongs(x) for x in (sp[3] or "").split()]
         mn = [x for x in (sp[4] or "").split() if x]
+        # Canonical decoded labels come from the same tables search uses.  The
+        # client used to strip prefixes with a regex, which left MACULA codes
+        # raw and mislabelled Greek tags in the interlinear display.
+        from . import morphq
         words.append({
             "form": form,
             "strongs": [x for x in sn if x],
             "morph": mn,
+            "morph_labels": [morphq.morph_decode(c)["label"] or c for c in mn],
             "gloss": "; ".join(gloss.get(x, "") for x in sn if gloss.get(x)),
         })
     return {

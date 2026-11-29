@@ -71,7 +71,11 @@ const Appearance = {
       + '<label class="st-lbl">Header font</label><select id="app-head-font">' + fontOpts.map(o => '<option value="'+o[0]+'"' + (o[0]===current.headingFont?' selected':'') + '>'+o[1]+'</option>').join('') + '</select>'
       + '<label class="st-lbl">Header size</label><input id="app-head-size" type="number" min="14" max="26" step="1" value="'+esc(String(current.headerSize||18))+'">'
       + '<label class="st-lbl">Header color</label><input id="app-head-color" type="color" value="'+esc(String(current.headerColor||'#ffd166'))+'">'
-      + '<div class="tiny muted" style="margin-top:8px">These affect the page layout and panes globally.</div>',
+      + '<div class="tiny muted" style="margin-top:8px">These affect the page layout and panes globally.</div>'
+      + '<div style="margin-top:12px;border-top:1px solid var(--line-2);padding-top:10px">'
+      + (typeof I18n !== 'undefined' ? I18n.control() : '')
+      + (typeof Notifications !== 'undefined' ? Notifications.control() : '')
+      + '</div>',
       [{ label: 'Save', cls: 'primary', hidePrint: true, fn: () => {
         const o = {
           theme: $('#app-theme').value,
@@ -94,6 +98,11 @@ const Appearance = {
         toast('Appearance settings reset.', 'warn');
       } },
       { label: 'Cancel', cls: 'btn', fn: () => {} }]);
+    if (typeof I18n !== 'undefined') {
+      const lang = document.querySelector('#app-lang');
+      if (lang) lang.onchange = () => I18n.set(lang.value);
+    }
+    if (typeof Notifications !== 'undefined') Notifications.wire();
     $('#app-theme').onchange = () => {
       const c = themeColors[document.querySelector('#app-theme').value];
       if (c) {

@@ -19,6 +19,15 @@ app is MIT-licensed; your library and your study data stay on your disk.
 Download the Flatpack from the [releases page](https://github.com/blackclover5/G-Bible/releases),
 and open it. Everything after that happens in the app.
 
+### Installers for Windows and macOS
+
+Download `G-Bible-Windows.zip` or `G-Bible-macOS.dmg` from the
+[releases page](https://github.com/blackclover5/G-Bible/releases). Unzip the
+Windows archive and run `G-Bible.exe`; on macOS open the disk image and drag
+G-Bible into Applications. No Python installation is needed. Your library,
+notes and backups live in a per-user data folder and survive upgrades. See
+[packaging/README.md](packaging/README.md) to build an installer yourself.
+
 ### From source (Windows, macOS, Linux)
 
 You need **Python 3.10 or newer**. The app itself uses only the standard
@@ -233,6 +242,8 @@ for f in gbible/web/*.js; do node --check "$f" || exit 1; done
 .venv/bin/python tools/test_migrations.py
 .venv/bin/python tools/eval_coref.py
 python3 tools/selftest.py          # broad end-to-end sweep; takes ~25 minutes
+.venv/bin/python tools/browser_smoke.py        # real browser: search, passage, keyboard
+.venv/bin/python tools/accessibility_audit.py  # axe-core over every main view
 ```
 
 Test-only dependencies are listed in `requirements-test.txt`. The wiki page

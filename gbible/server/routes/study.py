@@ -963,3 +963,70 @@ def _popular_quotes(parts, q):
         module_ids=_id_list(q.get("module_ids"))))
 
 
+
+
+# ------------------------------------------------- streaming audio sources
+@endpoint("audio/stream/preview")
+def _audio_stream_preview(parts, q):
+    from ... import audio_remote as _ar
+    got = _ar.fetch_manifest(q.get("manifest", ""))
+    if not got.get("ok"):
+        return _ok(**got)
+    data = got["data"]
+    entries = _ar._entries(data)
+    return _ok(ok=True, name=data.get("name", ""),
+               license=data.get("license", data.get("rights", "")),
+               author=data.get("author", ""), entries=len(entries),
+               sample=[e["ref"] for e in entries[:8]])
+
+
+@endpoint("audio/stream/register")
+def _audio_stream_register(parts, q):
+    from ... import audio_remote as _ar
+    return _ok(**_ar.register(q.get("manifest", ""), q.get("name", ""),
+                              q.get("license", ""), q.get("author", "")))
+
+
+@endpoint("audio/stream/remove")
+def _audio_stream_remove(parts, q):
+    from ... import audio_remote as _ar
+    return _ok(**_ar.remove(q.get("id", "")))
+
+
+@endpoint("audio/local/list")
+def _audio_local_list(parts, q):
+    """Locally registered audio folders (the streaming ones are separate)."""
+    rows = db.connect().execute(
+        "SELECT id,name,license,author,path,entries FROM module "
+        "WHERE folder='local' ORDER BY name").fetchall()
+    return _ok(items=[dict(r) for r in rows])
+
+
+@endpoint("audio/stream/list")
+def _audio_stream_list(parts, q):
+    rows = db.connect().execute(
+        "SELECT id,name,license,author,path,entries FROM module "
+        "WHERE folder='remote' ORDER BY name").fetchall()
+    return _ok(items=[dict(r) for r in rows])
+
+
+@endpoint("audio/catalogue")
+def _audio_catalogue(parts, q):
+    """Freely licensed audio Bible recordings from Wikimedia Commons."""
+    from ... import audio_remote as _ar
+    try:
+        limit = int(q.get("limit") or 20)
+    except (TypeError, ValueError):
+        limit = 20
+    return _ok(**_ar.catalogue(q.get("q", ""), limit=max(1, min(40, limit))))
+
+
+@endpoint("audio/stream/add")
+def _audio_stream_add(parts, q):
+    """Register one catalogue item as a streaming audio resource."""
+    from ... import audio_remote as _ar
+    entry = {"ref": q.get("ref", ""), "url": q.get("url", ""),
+             "name": q.get("name", "")}
+    return _ok(**_ar._register([entry], q.get("name", ""),
+                               q.get("license", ""), q.get("author", ""),
+                               "Wikimedia Commons"))

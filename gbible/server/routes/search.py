@@ -144,3 +144,14 @@ def _bible_filtered(parts, q):
     return _ok(**_f.filtered_reading(q.get("id", ""), refs or []))
 
 
+
+
+@endpoint("original/suggest")
+def _original_suggest(parts, q):
+    """Transliteration -> original words from the reader's own library."""
+    from ... import original as _original
+    try:
+        limit = int(q.get("limit") or 12)
+    except (TypeError, ValueError):
+        limit = 12
+    return _ok(**_original.suggest(q.get("q", ""), limit=max(1, min(50, limit))))

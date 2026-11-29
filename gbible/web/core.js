@@ -272,9 +272,19 @@ const VisualCopy = {
  * Anything a dialog leaves lying around -- a highlight in the text behind it --
  * therefore survived Escape.  This hook is run on every path. */
 let _modalCleanup = null;
+let _modalTrigger = null;
+let _modalTrap = null;
+let _modalInert = [];
 
 function modal(title, bodyHtml, buttons, extra) {
   _modalCleanup = null;
+  // Remember what opened the dialog so closing it returns focus there.
+  if (document.activeElement && document.activeElement !== document.body
+      && !$('#modal-bg').contains(document.activeElement)) {
+    _modalTrigger = document.activeElement;
+  } else if (!_modalTrigger) {
+    _modalTrigger = null;
+  }
   const trail = extra && extra.trailing ? String(extra.trailing) : '';
   $('#modal-title').innerHTML = esc(title)
     + (trail ? '<span class="modal-trail">' + esc(trail) + '</span>' : '');
@@ -290,11 +300,41 @@ function modal(title, bodyHtml, buttons, extra) {
      canvas) via explicit buttons; modals no longer carry a blanket Print
      button. */
   $('#modal-bg').classList.add('on');
+  // The rest of the app is behind the dialog: keep it out of the tab order.
+  // The dialog itself is a child of #app, so inert its siblings, not #app.
+  const app = document.getElementById('app');
+  _modalInert = [];
+  if (app) [...app.children].forEach(ch => {
+    if (ch.id && ch.id !== 'modal-bg') { ch.inert = true; _modalInert.push(ch); }
+  });
   // Move focus into the dialog for keyboard/screen-reader users.
-  setTimeout(() => {
+  const focusFirst = () => {
     const first = $('#modal-body input, #modal-body button, #modal-body select, #modal-body textarea, #modal-foot button');
-    if (first) first.focus();
-  }, 30);
+    if (first && typeof first.focus === 'function') first.focus();
+  };
+  setTimeout(focusFirst, 30);
+  // Contain Tab inside the dialog.  Replaced modal bodies (loading -> result)
+  // call modal() again, so a single handler reading the live DOM is enough.
+  if (_modalTrap) document.removeEventListener('keydown', _modalTrap);
+  _modalTrap = (e) => {
+    if (e.key !== 'Tab' || !$('#modal-bg').classList.contains('on')) return;
+    const box = document.querySelector('#modal-bg .modal');
+    if (!box) return;
+    const nodes = [...box.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), '
+      + 'textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
+      .filter(n => n.offsetParent !== null || n === document.activeElement);
+    if (!nodes.length) { e.preventDefault(); focusFirst(); return; }
+    const first = nodes[0], last = nodes[nodes.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    } else if (!box.contains(document.activeElement)) {
+      e.preventDefault(); first.focus();
+    }
+  };
+  document.addEventListener('keydown', _modalTrap, true);
 }
 const closeModal = () => {
   // Stop any video playing inside the dialog so audio does not keep going
@@ -303,7 +343,18 @@ const closeModal = () => {
     try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* ignore */ }
   });
   $('#modal-bg').classList.remove('on');
+  _modalInert.forEach(ch => { ch.inert = false; });
+  _modalInert = [];
+  if (_modalTrap) {
+    document.removeEventListener('keydown', _modalTrap, true);
+    _modalTrap = null;
+  }
   if (_modalCleanup) { const f = _modalCleanup; _modalCleanup = null; try { f(); } catch (e) {} }
+  const back = _modalTrigger;
+  _modalTrigger = null;
+  if (back && typeof back.focus === 'function' && document.contains(back)) {
+    setTimeout(() => back.focus(), 0);
+  }
 };
 $('#modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') closeModal(); };
 
@@ -422,11 +473,76 @@ const Export = {
 
 /* Several study reports render .st-h headers, which the stylesheet makes
  * look clickable. Wire them uniformly so the affordance is not a dead end. */
+/* Fold headers are click-only divs throughout the app.  Wire them for
+ * keyboard and assistive tech once, wherever they appear, including content
+ * injected after a search or a guide renders. */
+/* Generated controls often set only `title` (a tooltip, not a name) or just
+ * a glyph.  Give them an accessible name from the text they already carry. */
+function a11yNames(root) {
+  (root || document).querySelectorAll(
+    'button, [role="button"], input, select, textarea, a[href]').forEach(n => {
+    if (n.hasAttribute('aria-label') || n.getAttribute('aria-labelledby')) return;
+    if (n.tagName !== 'SELECT' && (n.textContent || '').trim()) return;
+    const title = n.getAttribute('title');
+    if (title) { n.setAttribute('aria-label', title); return; }
+    const ph = n.getAttribute('placeholder');
+    if (ph) n.setAttribute('aria-label', ph);
+  });
+  // Click-only rows generated across the app: make them keyboard reachable.
+  (root || document).querySelectorAll('[onclick]').forEach(n => {
+    if (n.tagName === 'BUTTON' || n.tagName === 'A' || n.tabIndex >= 0
+        || n.dataset.a11yClick || /^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) return;
+    n.dataset.a11yClick = '1';
+    n.tabIndex = 0;
+    n.setAttribute('role', 'button');
+    n.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (typeof n.onclick === 'function') n.onclick(e);
+    });
+  });
+}
+
+function a11yWireFolds(root) {
+  (root || document).querySelectorAll('.st-h').forEach(h => {
+    if (h.dataset.a11yFold) return;
+    h.dataset.a11yFold = '1';
+    if (!h.hasAttribute('tabindex')) h.tabIndex = 0;
+    h.setAttribute('role', 'button');
+    h.setAttribute('aria-keyshortcuts', 'Enter Space');
+    const sync = () => h.setAttribute('aria-expanded',
+      h.parentElement && h.parentElement.classList.contains('open')
+        ? 'true' : 'false');
+    sync();
+    const original = h.onclick;
+    if (original) h.onclick = (e) => { const r = original(e); sync(); return r; };
+    h.onkeydown = (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (typeof h.onclick === 'function') h.onclick(e);
+      else if (h.parentElement) h.parentElement.classList.toggle('open');
+      sync();
+    };
+  });
+}
+
 function wireModalFolds() {
   $$('#modal-body .st-h').forEach(h => {
     h.title = 'Click to fold or unfold this section';
     h.onclick = () => h.parentElement.classList.toggle('open');
   });
+}
+
+if (typeof MutationObserver !== 'undefined') {
+  let foldTick = 0;
+  new MutationObserver(() => {
+    if (foldTick) return;
+    foldTick = requestAnimationFrame(() => {
+      foldTick = 0;
+      a11yWireFolds(document);
+      a11yNames(document);
+    });
+  }).observe(document.body, { childList: true, subtree: true });
 }
 
 const Shortcuts = {
@@ -435,11 +551,20 @@ const Shortcuts = {
       + '<table class="kv"><tbody>'
       + '<tr><td><kbd>Ctrl/⌘ K</kbd></td><td>Command palette — go to any view or tool</td></tr>'
       + '<tr><td><kbd>Ctrl/⌘ F</kbd></td><td>Open search</td></tr>'
+      + '<tr><td><kbd>Alt</kbd>+<kbd>←</kbd></td><td>Back to the previous passage</td></tr>'
+      + '<tr><td><kbd>Alt</kbd>+<kbd>→</kbd></td><td>Forward to the next passage</td></tr>'
+      + '<tr><td><kbd>Ctrl</kbd>+<kbd>←/→/↑/↓</kbd></td><td>Move focus to the nearest control or verse</td></tr>'
       + '<tr><td><kbd>Esc</kbd></td><td>Close modal / cancel</td></tr>'
       + '<tr><td><kbd>?</kbd></td><td>Show this list</td></tr>'
-      + '<tr><td><kbd>Enter</kbd></td><td>Submit forms / search</td></tr>'
+      + '<tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>Activate a verse, pane tab, search result or section header</td></tr>'
+      + '<tr><td><kbd>Shift</kbd>+<kbd>F10</kbd></td><td>Context menu for a verse or pane tab</td></tr>'
+      + '<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd></td><td>Context menu — arrows and Enter to choose</td></tr>'
+      + '<tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Activate the selected control — focus a text box or click a button</td></tr>'
+      + '<tr><td><kbd>Tab</kbd></td><td>Contained inside an open dialog; focus returns on close</td></tr>'
+      + '<tr><td>Alt+K</td><td>Skip to main content</td></tr>'
       + '</tbody></table>'
-      + '<div class="tiny muted" style="margin-top:8px">Tip: many inputs support Enter to submit.</div>'
+      + '<div class="tiny muted" style="margin-top:8px">Passage history: Alt+Left / Alt+Right. '
+      + 'Focus rings are visible in every theme, and changes are announced to screen readers.</div>'
       + '</div>';
     modal('Keyboard shortcuts', body, [{ label: 'Close', cls: 'btn primary' }]);
   },
@@ -456,6 +581,14 @@ const About = {
     if (!r || r.ok === false) {
       closeModal();
       toast((r && r.error) || 'Could not check for updates.', 'err');
+      return;
+    }
+    if (r.packaged) {
+      $('#modal-body').innerHTML = '<div class="st-body">'
+        + esc(r.note || 'Use the installer from the releases page.')
+        + '</div><div style="margin-top:8px"><a href="https://github.com/'
+        + 'blackclover5/G-Bible/releases" target="_blank" rel="noopener">'
+        + 'Open the releases page</a></div>';
       return;
     }
     if (!r.available) {
@@ -781,6 +914,11 @@ function chapterOf(ref) {
 
 function toast(msg, kind) {
   const t = el('div', 'warn', esc(msg));
+  // Errors interrupt; ordinary confirmations wait their turn.  Without a live
+  // region every toast was invisible to a screen reader.
+  t.setAttribute('role', kind === 'err' ? 'alert' : 'status');
+  t.setAttribute('aria-live', kind === 'err' ? 'assertive' : 'polite');
+  t.setAttribute('aria-atomic', 'true');
   t.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);'
     + 'z-index:200;box-shadow:0 8px 30px #000b;max-width:70vw;'
     + (kind === 'err' ? 'background:#4a1e22;border-color:#6a2b30;color:#f0a0a5' : '');
@@ -986,24 +1124,6 @@ const Memorization = {
     // tools-bind.js, so they work while this list is still loading.
   },
 };
-
-const I18n = {
-  locale: 'en', dict: {},
-  en: {
-    'app.title': 'G-Bible', 'btn.close': 'Close', 'btn.search': 'Search',
-    'nav.workspace': 'Workspace', 'nav.search': 'Search', 'nav.notes': 'Notes',
-    'nav.store': 'Store', 'nav.dashboard': 'Dashboard', 'toast.loading': 'Loading…',
-  },
-  t(key, fallback) { return (this.dict && this.dict[key]) || this.en[key] || fallback || key; },
-  async load(code) {
-    this.locale = code || 'en';
-    if (code && code !== 'en') {
-      try { const r = await fetch('locales/' + code + '.json'); if (r.ok) this.dict = await r.json(); }
-      catch (e) { this.dict = {}; }
-    } else { this.dict = {}; }
-  }
-};
-window.t = (k, f) => I18n.t(k, f);
 
 /* ================================================================= Notes */
 /* Notes, journal, sermon prep and prayer lists: one object, four intents.  The
@@ -2215,7 +2335,6 @@ const Dashboard = {
         if (!q) { toast('No passages to search.', 'warn'); return; }
         $('#sq').value = q;
         Search.type = 'all';
-        $$('.stype-btn').forEach(b => b.classList.toggle('active', b.dataset.type === 'all'));
         App.show('search');
         Search.go();
       } },
@@ -2251,7 +2370,7 @@ const Dashboard = {
     const doneN = (p.progress && p.progress[known] || []).length;
     card.innerHTML = '<div class="dash-h">Reading plan'
       + ' <span class="muted tiny">day ' + d.day + ' of ' + d.total + '</span></div>'
-      + '<select id="rp-plan" class="st-lbl" style="margin:4px 0">'
+      + '<select id="rp-plan" class="st-lbl" aria-label="Reading plan" style="margin:4px 0">'
       + p.plans.map(x => '<option value="' + esc(x.id) + '"'
         + (x.id === known ? ' selected' : '') + '>' + esc(x.title) + ' — '
         + esc(x.sub) + '</option>').join('') + '</select>'
@@ -3192,7 +3311,7 @@ const Organise = {
       return;
     }
     /* Bars as inline SVG: no chart library, no network, and the whole thing
-     * scales from a phone to a wide window. */
+     * scales from a narrow window to a wide one. */
     const rows = (c.series || []).slice(0, 40);
     const max = c.max || 1;
     /* Labels are truncated and the bar is capped short of the right edge, so a

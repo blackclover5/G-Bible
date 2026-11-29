@@ -67,6 +67,11 @@ jobs:
       - name: Check the real browser flow
         run: python3 tools/browser_smoke.py
 
+      - name: Check accessibility across all views
+        # axe-core is vendored, so this needs no npm install. It fails on any
+        # new serious violation after a UI change.
+        run: python3 tools/accessibility_audit.py
+
   rust-core:
     runs-on: ubuntu-latest
     timeout-minutes: 20

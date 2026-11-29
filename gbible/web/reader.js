@@ -1,10 +1,143 @@
+/* Pure: which unit key is at the reading edge of a scroll box?
+ * `verses` is [{key, top}] in document order, `edge` a pixel offset from the
+ * top of the box.  No DOM here, so the choice can be tested without a browser.
+ */
+function verseAtEdge(verses, edge) {
+  if (!verses || !verses.length) return '';
+  let key = '';
+  for (const v of verses) {
+    if (!v || !v.key) continue;
+    if (!key) key = v.key;
+    if ((v.top || 0) <= edge) key = v.key;
+    else break;
+  }
+  return key;
+}
+
+/* Synchronised scrolling between linked Bible panes.
+ *
+ * Design: opt-in, because following every scroll is not what someone who put
+ * two independent translations side by side asked for.  One capturing listener
+ * watches every .pane-body (panes are rebuilt often, so listeners bound to an
+ * individual body would be lost on the next repaint).  A scroll yields the
+ * `data-k` unit key of the verse at the top edge; every other Bible pane in
+ * the same non-empty link set is moved so that key sits at that same edge.
+ * A short throttle bounds the work, and `applying` suppresses the scroll
+ * events our own writes cause, so two linked panes cannot drive each other in
+ * a loop.  Switching the toggle off removes the listener and changes nothing
+ * else in the reader.
+ */
+const ScrollSync = {
+  on: false,
+  listening: false,
+  applying: false,
+  last: 0,
+  timer: 0,
+  listener: null,
+  gap: 8,
+  interval: 90,
+
+  set(on) {
+    this.on = !!on;
+    if (this.on && !this.listening) {
+      this.listener = (e) => this.onScroll(e);
+      document.addEventListener('scroll', this.listener, true);
+      this.listening = true;
+    } else if (!this.on && this.listening) {
+      document.removeEventListener('scroll', this.listener, true);
+      this.listener = null;
+      this.listening = false;
+      clearTimeout(this.timer);
+      this.applying = false;
+    }
+  },
+
+  onScroll(e) {
+    if (!this.on || this.applying) return;
+    const body = e && e.target;
+    if (!body || !body.classList || !body.classList.contains('pane-body')) return;
+    const now = Date.now();
+    if (now - this.last < this.interval) {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => {
+        this.last = Date.now();
+        this.syncFrom(body);
+      }, this.interval);
+      return;
+    }
+    clearTimeout(this.timer);
+    this.last = now;
+    this.syncFrom(body);
+  },
+
+  isBible(p) {
+    const m = modById(p.module_id);
+    return !!(m && m.reader === 'verse');
+  },
+
+  syncFrom(body) {
+    if (!this.on || !body.isConnected) return;
+    const paneEl = body.closest('.pane');
+    if (!paneEl) return;
+    const panes = (S.layout && S.layout.panes) || [];
+    const p = panes.find(x => x.id === (paneEl.dataset.pane || ''));
+    if (!p || !p.link_set || !this.isBible(p)) return;
+    const bodyRect = body.getBoundingClientRect();
+    const verses = [];
+    body.querySelectorAll('.verse').forEach(v => {
+      if (!v.dataset || !v.dataset.k) return;
+      verses.push({ key: v.dataset.k,
+                    top: v.getBoundingClientRect().top - bodyRect.top });
+    });
+    const key = verseAtEdge(verses, this.gap);
+    if (!key) return;
+    const source = verses.find(v => v.key === key);
+    if (!source) return;
+    this.applying = true;
+    try {
+      $$('.pane[data-pane]').forEach(other => {
+        if (other === paneEl) return;
+        const otherBody = other.querySelector('.pane-body');
+        if (!otherBody || otherBody === body) return;
+        const op = panes.find(x => x.id === (other.dataset.pane || ''));
+        if (!op || op.link_set !== p.link_set || !this.isBible(op)) return;
+        this.align(otherBody, key, source.top);
+      });
+    } finally {
+      // Our own writes fire scroll asynchronously; hold the guard until they land.
+      setTimeout(() => { this.applying = false; }, 150);
+    }
+  },
+
+  align(body, key, top) {
+    let target = null;
+    body.querySelectorAll('.verse').forEach(v => {
+      if (!target && v.dataset && v.dataset.k === key) target = v;
+    });
+    if (!target) return;
+    const bodyRect = body.getBoundingClientRect();
+    const delta = target.getBoundingClientRect().top - bodyRect.top - top;
+    if (Math.abs(delta) < 1) return;
+    const max = Math.max(0, body.scrollHeight - body.clientHeight);
+    const next = Math.max(0, Math.min(max, body.scrollTop + delta));
+    // Smooth scrolling would keep firing events long after the guard is gone.
+    const old = body.style.scrollBehavior;
+    body.style.scrollBehavior = 'auto';
+    body.scrollTop = next;
+    setTimeout(() => { body.style.scrollBehavior = old; }, 0);
+  },
+};
+
 const Reader = {
-  setReferenceButton(tools, ref) {
+  setReferenceButton(tools, ref, span) {
     const button = tools && tools.querySelector('.ref-picker-trigger');
     if (!button) return;
     const value = String(ref || '').trim();
     const parts = value.match(/^(.+?)\s+(\d+)(?::.*)?$/);
-    const label = parts ? parts[1] + ' ' + parts[2] : value;
+    // A verse-level choice keeps its verse in the trigger; ordinary chapter
+    // navigation keeps the shorter book+chapter label it always had.
+    const label = (span === 'verse' && /:\d+$/.test(value))
+      ? value : (parts ? parts[1] + ' ' + parts[2] : value);
     button.textContent = label || 'Choose passage';
     button.setAttribute('aria-label', label ? 'Current passage: ' + label : 'Choose passage');
   },
@@ -59,7 +192,7 @@ const Reader = {
       }
     }
     if (m.reader === 'verse' && tools)
-      this.setReferenceButton(tools, p.cursor.ref || r.ref_label || '');
+      this.setReferenceButton(tools, p.cursor.ref || r.ref_label || '', p.cursor.span);
     VisualFilters.paintPane(p, m, body);
     ClickSearch.arm(p, body);
   },
@@ -116,7 +249,7 @@ const Reader = {
     col1.appendChild(v1); col2.appendChild(v2);
     wrap.appendChild(col1); wrap.appendChild(col2);
     body.appendChild(wrap);
-    if (tools) this.setReferenceButton(tools, p.cursor.ref || r1.ref_label || '');
+    if (tools) this.setReferenceButton(tools, p.cursor.ref || r1.ref_label || '', p.cursor.span);
     (r1.notices || []).forEach(n => body.appendChild(el('div', 'notice', esc(n))));
   },
 
@@ -145,21 +278,47 @@ const Reader = {
          * selection spans two verses or the pane is showing a merged set. */
         sp.dataset.label = it.label;
         sp.dataset.k = it.key;
-        sp.innerHTML = '<a class="vnum" data-k="' + esc(it.key) + '">'
+        // The verse itself is the keyboard target. The number is a pointer-only
+        // shortcut; two overlapping targets fail WCAG target-size and confuse
+        // screen readers with duplicate buttons for the same verse.
+        sp.innerHTML = '<a href="#" class="vnum" data-k="' + esc(it.key) + '" '
+          + 'tabindex="-1" aria-hidden="true">'
           + esc(it.label.split(' ').pop()) + '</a>' + it.html;
-        sp.querySelector('.vnum').onclick = (e) => {
+        const vnum = sp.querySelector('.vnum');
+        vnum.onclick = (e) => {
+          e.preventDefault();
           e.stopPropagation();
           Popup.ref(m, it.key, e.clientX, e.clientY);
         };
         /* Click anywhere in the verse (except on the verse number, which opens
          * the popup) to select this verse for Study, Info, Compare, Visual Copy,
          * Copy, etc. */
-        sp.onclick = () => {
+        sp.tabIndex = 0;
+        sp.setAttribute('role', 'button');
+        sp.setAttribute('aria-keyshortcuts', 'Enter Space Shift+F10');
+        const selectVerse = () => {
           if (p) {
             p.selectedVerse = { key: it.key, label: it.label };
             document.querySelectorAll('.verse.selected').forEach(x => x.classList.remove('selected'));
             sp.classList.add('selected');
+            sp.setAttribute('aria-pressed', 'true');
             toast('Selected ' + it.label);
+          }
+        };
+        sp.onclick = selectVerse;
+        sp.onkeydown = (e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            const r = sp.getBoundingClientRect();
+            Popup.ref(m, it.key, r.left, r.bottom);
+            return;
+          }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectVerse(); }
+          if (e.key === 'F10' && e.shiftKey) {
+            e.preventDefault();
+            const r = sp.getBoundingClientRect();
+            Reader.wordMenu({ clientX: r.left + 8, clientY: r.top + 8,
+              preventDefault() {}, stopPropagation() {} }, sp, m, it);
           }
         };
         /* Right-click a verse for the context menu.  Identifies the word under
@@ -856,6 +1015,12 @@ const Reader = {
       return;
     }
     p.cursor = Object.assign({}, p.cursor, { ref: r.ref });
+    // A verse chosen in the picker leaves the pane on that one verse; stepping
+    // by chapter or book is chapter navigation again, not a one-verse window.
+    if (action === 'nextchapter' || action === 'prevchapter'
+        || action === 'nextbook' || action === 'prevbook') {
+      p.cursor = Object.assign({}, p.cursor, { span: 'chapter' });
+    }
     await this.reload(p, m);
     this.save(p);
     await Workspace.propagate(p);

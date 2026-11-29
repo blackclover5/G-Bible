@@ -276,3 +276,84 @@ const Counsel = {
  * is composed, summarised or rearranged: if no installed work mentions the
  * passage, the panel says so rather than filling the space with something
  * that reads like an outline but is nobody's. */
+
+/* ======================================================== Note history
+ *
+ * The note editor lives in core.js; this panel adds the undo button from here
+ * so the editor stays a single place.  Wrapping Notes.edit is enough: it always
+ * repaints #notes-edit, so the button is added after that paint and never
+ * survives into an unrelated note. */
+const NoteHistory = {
+  installed: false,
+
+  install() {
+    if (this.installed || typeof Notes === 'undefined' || !Notes.edit) return;
+    this.installed = true;
+    const baseEdit = Notes.edit.bind(Notes);
+    Notes.edit = async (id) => {
+      await baseEdit(id);
+      const wanted = (id && typeof id === 'object') ? id.id : id;
+      const n = Notes.current;
+      const host = $('#notes-edit');
+      if (!wanted || !n || n.id !== wanted || !host) return;
+      const head = $('.store-head', host);
+      if (!head || head.querySelector('#ne-history')) return;
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.id = 'ne-history';
+      btn.textContent = 'History';
+      btn.title = 'Earlier versions of this note';
+      head.appendChild(btn);
+      btn.onclick = () => this.show(wanted);
+    };
+  },
+
+  when(ts) {
+    const d = new Date((ts || 0) * 1000);
+    return isNaN(d.getTime()) ? 'unknown date' : d.toLocaleString();
+  },
+
+  async show(id) {
+    const r = await api('notes/history', { id });
+    if (!r || r.ok === false) {
+      toast((r && r.error) || 'Could not load the note history.', 'err');
+      return;
+    }
+    const rows = r.revisions || [];
+    const body = rows.length
+      ? '<div class="tiny muted" style="margin-bottom:8px">'
+        + rows.length + ' earlier version' + (rows.length === 1 ? '' : 's')
+        + '. Restoring keeps the current version in history.</div>'
+        + '<div class="org-items" style="max-height:55vh;overflow:auto">'
+        + rows.map((v, i) => '<div class="org-card" style="margin-bottom:6px">'
+          + '<div class="org-h"><b>' + esc(v.title || '(untitled)') + '</b>'
+          + '<span class="org-a">' + esc(this.when(v.saved_at)) + '</span></div>'
+          + '<div class="tiny muted">' + esc(v.kind || 'note')
+          + (v.ref ? ' · ' + esc(v.ref) : '') + '</div>'
+          + '<div class="st-body">' + esc((v.body || '').slice(0, 300))
+          + '</div>'
+          + '<div class="tiny"><a href="#" data-nh-restore="' + i
+          + '">Restore</a></div></div>').join('') + '</div>'
+      : '<div class="empty">No earlier versions yet. Edit the note and '
+        + 'the previous text will appear here.</div>';
+    modal('Note history', body, [{ label: 'Close', cls: 'btn' }]);
+    $$('#modal-body [data-nh-restore]').forEach(a => a.onclick = async (e) => {
+      e.preventDefault();
+      const v = rows[+a.dataset.nhRestore];
+      if (!v) return;
+      if (!confirm('Restore the version saved ' + this.when(v.saved_at)
+                   + '? The current version is kept in history.')) return;
+      const out = await post('notes/restore', { id, revision_id: v.id });
+      if (!out || out.ok === false || out.restored === false) {
+        toast((out && out.error) || 'Could not restore that version.', 'err');
+        return;
+      }
+      closeModal();
+      await Notes.load();
+      await Notes.edit(id);
+      toast('Version restored.');
+    });
+  },
+};
+
+NoteHistory.install();

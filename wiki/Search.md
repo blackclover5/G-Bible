@@ -1,21 +1,10 @@
 # Search
 
-Search covers installed resources and supports several specialized modes. The search box offers query help and a **Browse** builder when you do not want to construct a query manually.
+Search is one universal box. One query searches the text index across every installed resource, and the optional source chips beside the box add Topics, Places, Notes and Images to the **same** result set. There are no separate modes to switch between: `strongs:`, `morph:` and `ref:` are query operators, and the **Morph builder** button opens the form picker when you would rather click than type.
 
-## Search modes
+The strip beside the box scopes the query: which resources (`All`/`Bibles`/`Books`), an optional book range, case, all forms, inferred pronouns, and context. Results can be sorted by relevance, passage, or resource. **Browse** builds a query without syntax, **Save** keeps it, and **Ask AI** turns a question into one. Saved searches and the gallery can be revisited later.
 
-| Mode | Searches |
-|---|---|
-| All | Combined supported sources across the library |
-| Bible | Bible translations, with translation and passage filters |
-| Books | Installed reference books, with collection and resource-type filters |
-| Morph | Tagged Hebrew and Greek forms, lemmas, and morphology |
-| Topics | Indexed people, places, subjects, and related references |
-| Media | Images and visual resources, with source and license filters |
-| Documents | Your notes, sermons, prayers, journal, and study documents |
-| Maps | Biblical places, with place-type filters |
-
-Available filters vary by mode. Results can be sorted by relevance, passage, or resource. Search queries and saved searches can be revisited later.
+A bare book name is a word to find — searching `Joshua` finds verses that mention Joshua. A book with a chapter or verse is a reference — `Josh 2:1` and `1 John 4:8` open those passages.
 
 ## Query examples
 
@@ -35,7 +24,7 @@ A leading `~` searches the closest correct spelling from your library's own voca
 
 ## Morphology
 
-Morph search requires resources with original-language tagging. Select a tagged resource and optionally restrict the passage. The interface accepts a lemma and morphology form (for example `λογος@V-PAI-3S`); choose a form from the UI where possible because morphology codes depend on the tagging scheme.
+Morph search requires resources with original-language tagging. Type `morph:` with a code or grammatical features in the main box, or type a word followed by `@` to pick one of its forms (`λογος@V-PAI-3S`). The **Morph builder** button opens the full pattern builder. Choose forms from the UI where possible because morphology codes depend on the tagging scheme.
 
 In the main Search box, `morph:` matches by **grammatical feature** rather than by tag spelling, so one query works across the Hebrew and Greek tagging schemes:
 
@@ -45,7 +34,19 @@ morph:"pos=verb tense=aorist voice=active"    features, any scheme
 morph:"person=third not:conjugation=qal"      'not:' excludes a feature
 ```
 
-Available features: `pos`, `gender`, `number`, `case`, `state`, `tense`, `voice`, `mood`, `person`, `conjugation`, `participle`, `degree`, `scheme`, `pos_particle`. Short values are accepted (`person=3`, `number=s`, `gender=m`). A bare tag fragment such as `morph:HNcms` is decoded to its features and matched across schemes; a value that decodes to nothing falls back to a literal tag-fragment match and says so in the search warnings.
+Available features: `pos`, `gender`, `number`, `case`, `state`, `tense`, `voice`, `mood`, `person`, `conjugation`, `conjugation_type`, `participle`, `degree`, `pronoun_type`, `conjunction_type`, `particle_type`, `scheme`, `pos_particle`, `stem`. Short values are accepted (`person=3`, `number=s`, `gender=m`). A bare tag fragment such as `morph:HNcms` is decoded to its features and matched across schemes; a value that decodes to nothing falls back to a literal tag-fragment match and says so in the search warnings.
+
+**One vocabulary for every scheme.** Tags are decoded from published tables, not guessed from letter positions, into the same feature names and values Logos Bible Software uses: case is `nominative`/`genitive`/`dative`/`accusative`/`vocative`; tense includes `present`, `imperfect`, `future`, `future perfect`, `aorist`, `perfect`, `pluperfect`; voice includes `active`, `middle`, `passive`, `middle/passive`. That means `morph:"mood=participle"` finds both a Hebrew participle and a Greek one. The schemes G-Bible reads are:
+
+| Scheme | Example | Source of the tables |
+| --- | --- | --- |
+| OSHB Hebrew | `HNcmsa`, `HVqp3ms` | [Open Scriptures Hebrew Morphology Codes](https://hb.openscriptures.org/parsing/HebrewMorphologyCodes.html) |
+| Robinson Greek | `robinson:N-NSF` | the KJV tagging shipped in the OSIS text |
+| MACULA Greek | `V-AAI-3S`, `T-ASM` | derived from the MACULA SBLGNT TSV's own feature columns, shipped as a small bundled table |
+| strongMorph | `strongMorph:TH8804` | Strong's numeric codes, kept opaque rather than mis-parsed |
+| Logos Greek Morphology | `logos:V-RAI-3S`, `logos:J-NSM` | Faithlife's published positional scheme; supported so a resource tagged in it decodes correctly |
+
+The scheme reported in Interlinear and Morph Search is named the same way everywhere (`OSHB (Open Scriptures Hebrew)`, `MACULA Greek`, `Logos Greek Morphology`, and so on).
 
 ## Clause roles
 

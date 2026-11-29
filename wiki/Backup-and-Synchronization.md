@@ -37,4 +37,4 @@ When you choose to include AI credentials, G-Bible requires an encryption passph
 
 ## Limitations
 
-The sync feature is still settling. It writes one complete `.gbz` snapshot to the target; it does not do a two-way record-by-record merge, so the last device to write wins the file. Use the same G-Bible version on participating devices, test with a noncritical folder first, and keep a standalone backup. See [[Troubleshooting]] for target and restore issues.
+Scheduled sync and **Settings → Shared study folder** now use the same engine: each run reads the peer's `.gbz`, merges records field by field against the last common state, then writes the merged library back. Edits to different fields of the same note are combined; edits to the same field keep your local value and are counted as conflicts. Deletions are never applied automatically. Use the same G-Bible version on participating devices, test with a noncritical folder first, and keep a standalone backup. See [[Troubleshooting]] for target and restore issues.

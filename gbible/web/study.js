@@ -91,14 +91,19 @@ const Study = {
    * grammatical-form picker that follows a word + @.
    */
   _morphLabel(f) {
+    f = f || {};
     const parts = [];
     const push = (v) => { if (v) parts.push(String(v)); };
     push(f.pos);
+    push(f.pronoun_type);
+    push(f.conjunction_type);
+    push(f.particle_type);
     push(f.gender);
     push(f.number);
     push(f.case);
     push(f.state);
     push(f.conjugation);
+    push(f.conjugation_type);
     push(f.tense);
     push(f.voice);
     push(f.mood);
@@ -330,8 +335,10 @@ const Study = {
       $('#modal-body').innerHTML = '<div class="st-body">' + esc(b.error) + '</div>';
       return;
     }
-    const short = (code) => String(code || '')
-      .replace(/^robinson:/, '').replace(/^strongMorph:/, '').replace(/^H/, '');
+    // Labels are decoded by the same authoritative tables as search; the old
+    // regex only stripped two prefixes and left MACULA/Logos codes unread.
+    const morphLabel = (w) => (w.morph_labels && w.morph_labels.length)
+      ? w.morph_labels.join(' / ') : (w.morph || []).join(',');
     const words = b.words || [];
     const fn = (w) => this._isFunctionWord(w);
     let reader = false;
@@ -351,7 +358,7 @@ const Study = {
         + '<div class="il-r il-l il-s">' + vis.map(x =>
           esc((x.strongs || []).join(',') || '·')).join(' ') + '</div>'
         + '<div class="il-r il-l il-m">' + vis.map(x =>
-          esc(x.morph.map(short).join(',') || '·')).join(' ') + '</div>'
+          esc(morphLabel(x) || '·')).join(' ') + '</div>'
         + '<div class="il-r il-l il-g">' + vis.map(x =>
           esc(x.gloss || '')).join(' ') + '</div>'
         + '</div>';
@@ -371,8 +378,10 @@ const Study = {
       $('#modal-body').innerHTML = '<div class="st-body">' + esc(b.error) + '</div>';
       return;
     }
-    const short = (code) => String(code || '')
-      .replace(/^robinson:/, '').replace(/^strongMorph:/, '').replace(/^H/, '');
+    // Labels are decoded by the same authoritative tables as search; the old
+    // regex only stripped two prefixes and left MACULA/Logos codes unread.
+    const morphLabel = (w) => (w.morph_labels && w.morph_labels.length)
+      ? w.morph_labels.join(' / ') : (w.morph || []).join(',');
     const words = b.words || [];
     const fn = (w) => this._isFunctionWord(w);
     let reader = false;       // reader's edition: hide function words
@@ -394,7 +403,7 @@ const Study = {
           : '<div class="ril-orig muted">·</div>';
         const sn = (x.strongs || []).join(',') || '·';
         const gl = x.gloss || '';
-        const morph = (x.morph || []).map(short).join(',') || '';
+        const morph = morphLabel(x);
         return '<div class="ril-word">'
           + '<div class="ril-en">' + esc(x.form) + '</div>'
           + orig
@@ -2969,7 +2978,18 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
     m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, x)) + 'px';
     m.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y)) + 'px';
     const close = (e) => { if (!m.contains(e.target)) dismiss(); };
-    const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { dismiss(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const rows = [...m.querySelectorAll('.ctx-row button')];
+        if (!rows.length) return;
+        const at = rows.indexOf(document.activeElement);
+        const next = e.key === 'ArrowDown'
+          ? Math.min(rows.length - 1, at + 1) : Math.max(0, at - 1);
+        e.preventDefault();
+        rows[next].focus({ preventScroll: true });
+      }
+    };
     const dismiss = () => {
       m.remove();
       document.removeEventListener('click', close);

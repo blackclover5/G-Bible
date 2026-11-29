@@ -9,12 +9,12 @@ a Bible is large and re-installable from the Store, and moving it would make
 every sync a download.  What does travel is the list of module ids, so a new
 computer knows what to install.
 
-**What it does today:** ``run()`` writes one complete ``.gbz`` archive to the
-target.  It does not read a peer's archive or merge records automatically.
-Merging happens only when the reader explicitly restores from a backup
-(``sync/restore`` or the Backup screen), additively: identical records are
-skipped and differing records keep the local value.  Describing this as an
-automatic two-way merge would be false.
+**What it does today:** ``synchronize()`` reads the peer's ``.gbz`` archive,
+merges differing records field by field against the last common state, and
+writes the merged library back to the target.  Non-conflicting edits from both
+devices are combined; edits to the same field keep the local value and are
+reported as conflicts.  Deletions are opt-in.  ``run()`` is the manual wrapper
+around the same engine; shared-folder collaboration calls it on a short poll.
 
 The archive carries a manifest with each record's hash and revision, and a
 hybrid logical clock stamp so a restored record can be ordered against a local
@@ -668,7 +668,6 @@ def _apply_tag(p: dict) -> None:
              it.get("chapter"), it.get("verse"),
              float(it.get("created_at") or _now())))
     conn.commit()
-    conn.commit()
 
 
 def _apply_word_list(p: dict) -> None:
@@ -925,6 +924,30 @@ def tombstones(*, max_age: float = TOMBSTONE_KEEP) -> list[dict]:
         return []
 
 
+def remember_base(kind: str, rid: str, payload: dict, *, when: float = 0,
+                  conn=None) -> None:
+    """Record a payload as the common ancestor for the next merge.
+
+    ``sync_meta.base`` used to be written only on restore, and always empty on
+    the writing device, so there was no ancestor to compare against.  Storing
+    the payload we just archived makes a real three-way merge possible later.
+    The ``json:`` prefix distinguishes it from the old hash-in-base records.
+    """
+    try:
+        c = conn if conn is not None else db.connect()
+        body = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=False, default=str)
+        c.execute(
+            "INSERT OR REPLACE INTO sync_meta"
+            "(id,kind,rev,dev,ctr,updated_at,hash,base) VALUES(?,?,?,?,?,?,?,?)",
+            (str(rid), kind, 1, device_id(), 0, float(when or _now()),
+             payload_hash(payload), "json:" + body))
+        if conn is None:
+            c.commit()
+    except Exception:                                       # noqa: BLE001
+        pass
+
+
 def remember_tombstone(rec_id: str, kind: str, deleted_at: float,
                        dev: str = "", ctr: int = 0,
                        conn=None) -> None:
@@ -1140,6 +1163,58 @@ def metered() -> bool | None:
 _lock = threading.Lock()
 
 
+def synchronize(target, *, apply_deletes: bool = False, encrypt: bool = False,
+                passphrase: str = "", when: float = 0) -> dict:
+    """One sync model: pull the peer's archive, merge, then push ours.
+
+    Both the scheduled sync and shared-folder collaboration use this function,
+    so there is no longer a snapshot path and a separate merge path that can
+    disagree about what a sync means. Deletes remain opt-in.
+    """
+    from . import gbz as _gbz
+    started = when or _now()
+    pulled = {"incoming": False, "applied": 0, "merged": 0, "conflict": 0}
+    if target.exists(_gbz.GBZ_NAME):
+        data = target.read(_gbz.GBZ_NAME)
+        if _gbz.is_encrypted(data):
+            if not passphrase:
+                raise SyncError("The peer's archive is encrypted; no passphrase is set.")
+            data = _gbz.decrypt_gbz(data, passphrase)
+        got = _gbz.restore_gbz(data, apply_deletes=apply_deletes)
+        if got.get("ok") is False:
+            raise SyncError(got.get("error") or "Could not read the peer's archive.")
+        pulled.update({"incoming": True,
+                       "applied": int(got.get("applied") or 0),
+                       "merged": int(got.get("merged") or 0),
+                       "conflict": int(got.get("conflict") or 0)})
+
+    out = _gbz.create_gbz(appearance=None, include_ai=False)
+    data = out["data"]
+    if encrypt:
+        if not passphrase:
+            raise SyncError("Encryption is on but no passphrase is set.")
+        data = _gbz.encrypt_gbz(data, passphrase)
+    target.write(_gbz.GBZ_NAME, data)
+
+    # The archive we just wrote is this device's common ancestor for the next
+    # merge, so a peer's later edits can be compared against it.
+    for kind in sorted(KINDS):
+        try:
+            rows = _COLLECTORS[kind]() or []
+        except Exception:                                # noqa: BLE001
+            continue
+        for item in rows:
+            if isinstance(item, dict) and item.get("id"):
+                remember_base(kind, str(item["id"]), item, when=started)
+
+    return {"ok": True,
+            "records": sum((out.get("counts") or {}).values()),
+            "bytes": int(out.get("size") or 0),
+            "file": _gbz.GBZ_NAME,
+            "seconds": round(_now() - started, 2),
+            **pulled}
+
+
 def run(force: bool = False) -> dict:
     """Build a .gbz and store it on the configured target.
 
@@ -1174,26 +1249,16 @@ def run(force: bool = False) -> dict:
         db.set_setting(K_LAST_RUN, started)
         try:
             from . import synctargets
-            from . import gbz as _gbz
             target = synctargets.from_config(cfg)
-            out = _gbz.create_gbz(appearance=None, include_ai=False)
-            data = out["data"]
-            if cfg.get("encrypt"):
-                pw = encryption_passphrase(cfg)
-                if not pw:
-                    raise SyncError("Encryption is on but no passphrase is set.")
-                data = _gbz.encrypt_gbz(data, pw)
-            target.write(_gbz.GBZ_NAME, data)
+            summary = synchronize(target,
+                apply_deletes=bool(db.get_setting("sync.apply_deletes", False)),
+                encrypt=bool(cfg.get("encrypt")),
+                passphrase=encryption_passphrase(cfg) if cfg.get("encrypt") else "",
+                when=started)
         except Exception as e:
             db.set_setting(K_LAST_ERROR, str(e))
             errorlog.log_exception("sync", e)
             raise
-
-        summary = {"ok": True,
-                   "records": sum((out.get("counts") or {}).values()),
-                   "bytes": int(out.get("size") or 0),
-                   "file": _gbz.GBZ_NAME,
-                   "seconds": round(_now() - started, 2)}
         db.set_setting(K_LAST_OK, _now())
         db.set_setting(K_LAST_ERROR, "")
         db.set_setting(K_LAST_SUMMARY, summary)

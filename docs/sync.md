@@ -11,14 +11,12 @@
 > building against this should target `gbz.FORMAT` and `GBZ_NAME` instead of the folder
 > layout, and should expect additive restore semantics with opt-in deletion
 > (`apply_deletes`), not the v1 push/pull merge. Tombstones are now recorded and
-> travel in the backup. The mobile client is unaffected: it consumes the same
-> `.gbz`.
+> travel in the backup.
 
 Status: **partly implemented.** The engine, the filesystem target, the WebDAV
 target (with the Nextcloud preset), the interval worker and the settings screen
-exist; the mobile client does not yet. This document is the contract for moving
-a user's annotations between installs — this desktop app now, the mobile app
-later.
+exist. This document is the contract for moving a user's annotations between
+installs.
 
 It is written to be implemented *and* to be implemented against from a second
 codebase. Nothing here is private to this app.
@@ -36,10 +34,10 @@ codebase. Nothing here is private to this app.
    index are large and re-installable from the Store. What syncs is the small
    set of records a person creates by reading: notes, highlights, plan marks,
    layouts, collections, and the settings that describe how they read.
-3. **The sync folder is a contract, not a cache format.** The phone writes the
-   same files with the same manifest. It does not talk to this computer, and it
-   does not need this app to be running. That is the whole reason the layout is
-   documented rather than left as an implementation detail.
+3. **The sync folder is a contract, not a cache format.** Another install
+   writes the same files with the same manifest. It does not talk to this
+   computer, and it does not need this app to be running. That is the whole
+   reason the layout is documented rather than left as an implementation detail.
 4. **Deletes need tombstones.** Notes, highlights, collections, passage lists
    and templates are hard-deleted today. Without a tombstone, a note removed on
    one device comes back from any device that was offline at the time.
@@ -61,9 +59,8 @@ codebase. Nothing here is private to this app.
 8. [Sync targets](#8-sync-targets)
 9. [Networking policy](#9-networking-policy)
 10. [Security](#10-security)
-11. [Guidance for the mobile client](#11-guidance-for-the-mobile-client)
-12. [Build order](#12-build-order)
-13. [Open questions](#13-open-questions)
+11. [Build order](#11-build-order)
+12. [Open questions](#12-open-questions)
 
 ---
 
@@ -101,8 +98,8 @@ Not synced, deliberately:
 - **Device-local settings** — `flash_session` (transient UI state),
   `highlight_palette_active` (which palette is selected), and anything added
   later that describes the screen rather than the reader.
-- **Appearance** (theme, font, size) unless it is later decided to travel. The
-  reader of a phone at night may want a different theme from the desktop.
+- **Appearance** (theme, font, size) unless it is later decided to travel; it
+  describes a device, not the reader.
 - **AI conversations and the AI usage record** — a conversation is a
   transcript of what the reader asked and what was said back, and the usage
   record is a list of billable calls. Both stay on the machine they were made
@@ -223,8 +220,8 @@ Field by field, and why each is there:
 - **`deleted`** — true makes the record a tombstone. Tombstones still carry
   their kind so a reader knows which table to delete from.
 - **`payload`** — the entity itself, in the same shape the app's own API
-  already returns for it. One representation per record, so the phone and the
-  desktop never drift into two formats for the same data.
+  already returns for it. One representation per record, so two installs never
+  drift into two formats for the same data.
 
 Payload shapes, per kind, taken from what the app stores today:
 
@@ -308,7 +305,7 @@ Given a local record and the manifest's entry for the same id:
       ever silently discarded.
 
 **Union merge** for `plan-mark`, because a set of marked days is additive: a
-day marked on the phone and a day marked on the desktop are both true, and
+day marked on one device and a day marked on another are both true, and
 there is no conflict to resolve. The merged payload's `rev` is the max of the
 two, and its clock is the greater of the two.
 
@@ -374,8 +371,7 @@ Honest list, small but not empty:
    plan. Read `reading-plan/progress`, emit a record per plan, and on merge
    write the union back. No table change.
 
-Nothing here changes an existing API response shape, so the mobile app and this
-app can share representations from day one.
+Nothing here changes an existing API response shape.
 
 ---
 
@@ -467,26 +463,7 @@ Mirrors what the reader asked for, in the terms the codebase already has:
 
 ---
 
-# 11. Guidance for the mobile client
-
-The phone is a first-class client of the same folder:
-
-1. Generate its own device id (uuid4) and keep it forever. Never reuse the
-   desktop's.
-2. First sync: read the manifest, pull everything it does not have, push
-   everything the manifest does not have. Do not special-case "first run".
-3. Write records atomically; rewrite the manifest last.
-4. Advance its clock counter from every manifest it reads, before writing
-   anything, so a device that only ever reads cannot stall the other's counter.
-5. Implement one kind at a time and ignore the rest. A client that reads notes
-   and ignores layouts loses nothing.
-6. Same target, same credentials, no desktop involvement. The phone may sync
-   on mobile data while the desktop is asleep; that is fine, and is the reason
-   Wi-Fi-only is a per-device policy rather than a property of the folder.
-
----
-
-# 12. Build order
+# 11. Build order
 
 Each step is independently useful and safely stops there:
 
@@ -498,22 +475,13 @@ Each step is independently useful and safely stops there:
 3. **Remaining record kinds** — highlights, layouts, collections, passage
    lists, templates, then the settings allowlist. One PR each, no reordering.
 4. **Interval, Wi-Fi/metered policy, status surface.**
-5. **The mobile client**, reading the same `v1/` folder.
 
 ---
 
-# 13. Open questions
+# 12. Open questions
 
 Not decided, and none of them block step 1:
 
-- **Should the theme and font travel?** Leaning no — a phone at night wants a
-  different theme from a desktop, and appearance is a device property like
-  `is_current`.
-- **Encrypted payloads on the target** — see §10. Deferred to when there is a
-  second client to protect.
-- **Does the phone ever sync *through* the desktop** rather than to the cloud
-  directly? Designed against; direct-to-cloud is simpler and works when the
-  desktop is off.
 - **Tombstone GC cadence** — 90 days is a guess. It trades folder clutter
   against a resurrected note on a device that has been in a drawer, and 90 days
   is the safe side.

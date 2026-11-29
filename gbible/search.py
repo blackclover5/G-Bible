@@ -401,7 +401,34 @@ def _tokenize(q: str) -> list[tuple[str, str]]:
             continue
         glued.append((k, v))
         i += 1
-    return glued
+    # A book name followed by a chapter/verse is one reference, not two terms
+    # joined by an implied AND.  `Josh 2:1` used to arrive as `Josh` AND `2:1`
+    # and match nothing, because no verse contains the literal word "2".
+    # Repeat until stable: "1 John 4:8" first joins "1 John", then that joined
+    # token joins "4:8" on the next pass.
+    while True:
+        refs: list[tuple[str, str]] = []
+        i = 0
+        changed = False
+        while i < len(glued):
+            k, v = glued[i]
+            nxt = glued[i + 1] if i + 1 < len(glued) else None
+            if k == "word" and nxt and nxt[0] == "word":
+                joined = v + " " + nxt[1]
+                is_numbered = (re.fullmatch(r"[123]", v)
+                               and canon.lookup_book(joined))
+                is_book_verse = (canon.lookup_book(v)
+                                 and re.fullmatch(r"\d+(?::\d+)?", nxt[1]))
+                if is_numbered or is_book_verse:
+                    refs.append(("word", joined))
+                    i += 2
+                    changed = True
+                    continue
+            refs.append((k, v))
+            i += 1
+        glued = refs
+        if not changed:
+            return glued
 
 
 #: The smallest separation a window can ask for, per metric.
@@ -674,8 +701,16 @@ def _make_term(parts: list[str], phrases: list[list[str]],
     t.raw = [db.fold(w) for w, _a, _b in toks]
     if t.words and not t.datatype:
         rr = canon.parse_ref(joined)
-        if rr:
+        # A bare book name ("Joshua", "John", "Ruth") is a word a reader
+        # searches for, not a request for the whole book.  Only a real
+        # reference -- chapter, verse, or a multi-word name -- becomes a ref.
+        # Previously the ref was attached while the words stayed, which put
+        # the term in neither the FTS path nor the reference path: searching
+        # the word "Joshua" returned nothing even in a Bible that says it.
+        if rr and (rr.start.chapter or rr.start.verse or " " in joined.strip()):
             t.ref = rr
+            t.words = []
+            t.raw = []
     return t
 
 
@@ -2179,8 +2214,18 @@ def _evaluate(candidates: dict[str, dict], query: Query, opts: SearchOpts,
                         continue
                     for entry in plist:
                         wi = entry[0]
-                        if wi < len(toks):
+                        if 0 <= wi < len(toks):
                             w = db.fold(toks[wi][0])
+                        else:
+                            # -1 marks a match in the unit's title, which has
+                            # its own token stream.  An empty body has no
+                            # token at -1, and `toks[-1]` raised IndexError on
+                            # exactly those units ("THE SECOND BOOK OF MOSES"
+                            # as a title over an empty body).  Attribute the
+                            # title match to the query word instead.
+                            needles = t.raw or t.words
+                            w = db.fold(needles[0]) if needles else ""
+                        if w:
                             positions.setdefault(w, []).append(wi)
                 for v in positions.values():
                     v.sort()

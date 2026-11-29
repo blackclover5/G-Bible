@@ -19,8 +19,9 @@ What restore does, deliberately:
     - Deletes only when asked.  By default a tombstone in the backup is
       recorded as skipped; ``restore_gbz(apply_deletes=True)`` applies it to
       records this device knows are older than the delete.
-    - Never overwrites.  A record present with different content is kept,
-      and reported as a conflict.
+    - Different records are merged field by field against the last common
+      state.  Only edits to the same field conflict; those keep the local copy
+      and are reported.
     - Only touches study records.  The library's module files and indexes are
       never written here.  The record merge is best-effort and additive apart
       from the opt-in deletes above; appliers commit their own records, so a
@@ -306,7 +307,7 @@ def _settings_or_none(key):
         v = db.get_setting(key)
     except Exception:
         return None
-    return v if isinstance(v, (dict, list)) else v
+    return v
 
 
 def _read_credentials() -> dict:
@@ -511,13 +512,82 @@ def _remember(conn, kind: str, rid: str, rec: dict, payload: dict) -> None:
     h = _sync.payload_hash(payload)
     rev = int(rec.get("rev") or 1)
     clock = rec.get("clock") or {}
+    # The state we just applied is the new common ancestor.  Legacy archives
+    # put a hash in `base`; the json: prefix tells us this is a real payload.
+    base = "json:" + json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                ensure_ascii=False, default=str)
     conn.execute(
         "INSERT OR REPLACE INTO sync_meta(id,kind,rev,dev,ctr,updated_at,"
         "hash,base) VALUES(?,?,?,?,?,?,?,?)",
         (rid, kind, rev, str(clock.get("dev") or ""),
          int(clock.get("ctr") or 0),
-         float(rec.get("updated_at") or time.time()), h,
-         rec.get("base") or ""))
+         float(rec.get("updated_at") or time.time()), h, base))
+
+
+_MISSING = object()
+
+
+def _ancestor(kind: str, rid: str, rec: dict):
+    """The last common payload, and the hash we knew it by."""
+    row = db.connect().execute(
+        "SELECT base,hash FROM sync_meta WHERE id=? AND kind=?",
+        (rid, kind)).fetchone()
+    if row is not None and isinstance(row["base"], str) \
+            and row["base"].startswith("json:"):
+        try:
+            return json.loads(row["base"][5:]), row["hash"]
+        except (ValueError, TypeError):
+            pass
+    return None, (row["hash"] if row is not None else (rec.get("base") or ""))
+
+
+def merge_payload(base, mine, theirs, base_hash: str = ""):
+    """Three-way merge.  Returns ``(payload, conflicted)``.
+
+    A field changed on only one side since the ancestor is taken from that
+    side.  Fields changed differently on both sides are kept from the local
+    copy and reported as a conflict, except nested dictionaries, which are
+    merged recursively so two devices editing different settings do not block
+    each other.
+    """
+    if base is None:
+        lm = tm = False
+    elif isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
+        out: dict = {}
+        conflict = False
+        for key in set(base) | set(mine) | set(theirs):
+            b = base.get(key, _MISSING)
+            m = mine.get(key, _MISSING)
+            th = theirs.get(key, _MISSING)
+            if m == th:
+                continue
+            if m == b:
+                out[key] = th
+            elif th == b:
+                out[key] = m
+            elif isinstance(b, dict) and isinstance(m, dict) and isinstance(th, dict):
+                sub, bad = merge_payload(b, m, th)
+                conflict = conflict or bad
+                out[key] = sub
+            else:
+                conflict = True
+                out[key] = m
+        # Keys absent locally but present in both sides are already covered;
+        # copy the local value for every unchanged key for a complete payload.
+        for key, value in mine.items():
+            if key not in out:
+                out[key] = value
+        return out, conflict
+    else:
+        lm = _sync.payload_hash(mine) == base_hash if base_hash else mine == base
+        tm = _sync.payload_hash(theirs) == base_hash if base_hash else theirs == base
+    if lm and not tm:
+        return theirs, False
+    if tm and not lm:
+        return mine, False
+    if lm and tm:
+        return mine, False
+    return mine, True
 
 
 def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
@@ -538,7 +608,7 @@ def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
 
     live = _local_payloads()
 
-    applied = existed = conflict = 0
+    applied = existed = conflict = merged_count = 0
     skipped_unknown = skipped_deleted = failed = 0
     examples: list[str] = []
     conflict_examples: list[dict] = []
@@ -619,6 +689,18 @@ def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
                 existed += 1
                 stat["existed"] += 1
                 continue
+            ancestor, ancestor_hash = _ancestor(kind, rid, rec)
+            merged, is_conflict = merge_payload(
+                ancestor, local_payload, payload, ancestor_hash)
+            if not is_conflict:
+                try:
+                    _sync._APPLIERS[kind](merged)
+                    _remember(conn, kind, rid, rec, merged)
+                    merged_count += 1
+                    stat["merged"] = stat.get("merged", 0) + 1
+                    continue
+                except Exception:                            # noqa: BLE001
+                    is_conflict = True
             conflict += 1
             stat["conflict"] += 1
             if len(conflict_examples) < 50:
@@ -735,7 +817,8 @@ def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
     missing = sorted(set(expected) - installed)
 
     return {"ok": failed == 0,
-            "applied": applied, "existed": existed, "conflict": conflict,
+            "applied": applied, "existed": existed, "merged": merged_count,
+            "conflict": conflict,
             "conflicts": conflict_examples,
             "skipped_unknown": skipped_unknown, "skipped_deleted": skipped_deleted,
             "failed": failed, "errors": examples,

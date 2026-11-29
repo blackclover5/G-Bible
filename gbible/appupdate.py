@@ -143,8 +143,20 @@ def current_version() -> str:
     return str(__version__)
 
 
+def packaged() -> bool:
+    """A bundled desktop install cannot rewrite its own application tree."""
+    return os.environ.get("GBIBLE_PACKAGED", "").strip().lower() in (
+        "1", "true", "yes")
+
+
 def check(*, force: bool = False) -> dict:
     """What release is available, and is it newer than this installation."""
+    if packaged():
+        return {"ok": True, "available": False, "packaged": True,
+                "current": __import__("gbible").__version__,
+                "note": "This is a packaged desktop install. In-place updates "
+                        "are unavailable; download the new installer from the "
+                        "releases page."}
     hit = _CACHE.get("release")
     if (not force and hit and time.time() - hit["at"] < _TTL):
         return dict(hit["data"], cached=True)
@@ -192,6 +204,9 @@ def _safe_root(zf: zipfile.ZipFile) -> str:
 
 def prepare(tag: str) -> dict:
     """Download and stage a validated source archive for ``tag``."""
+    if packaged():
+        return {"ok": False,
+                "error": "In-place updates are not available in a packaged build."}
     # Cached release data may be an hour old.  Re-check before staging so a
     # newly published release is not refused as "no longer the latest".
     rel = check(force=True)
@@ -286,6 +301,9 @@ def _schedule_restart() -> None:
 
 def apply(tag: str, *, confirm: str = "") -> dict:
     """Copy staged source files into this installation, with a full backup."""
+    if packaged():
+        return {"ok": False,
+                "error": "In-place updates are not available in a packaged build."}
     if confirm != "APPLY":
         return {"ok": False, "error": "confirmation required"}
     rel = check()

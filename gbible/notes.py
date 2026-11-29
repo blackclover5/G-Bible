@@ -77,19 +77,37 @@ def save(data: dict) -> dict:
              json.dumps(data.get("meta") or {}), created, updated))
     else:
         old = _row_to_note(row)
+        # The values that will be written, before they are written.  A revision
+        # is a snapshot of the row being replaced, so it has to be taken here --
+        # after the UPDATE there is nothing left to take it from.
+        fields = {
+            "kind": kind,
+            "title": data.get("title") if data.get("title") is not None else old["title"],
+            "body": data.get("body") if data.get("body") is not None else old["body"],
+            "module_id": data.get("module_id", old["module_id"]) or "",
+            "unit_key": data.get("unit_key", old["unit_key"]) or "",
+            "ref_label": data.get("ref_label", old["ref_label"]) or "",
+            "tags": data.get("tags") if data.get("tags") is not None else old["tags"],
+            "meta": data.get("meta") if data.get("meta") is not None else old["meta"],
+        }
+        # Only a content change is worth an undo step.  A save that echoes the
+        # loaded note back with a fresh `updated_at` -- which is what the editor
+        # does on every click -- must not fill history with identical versions.
+        changed = any(fields[f] != old[f] for f in (
+            "kind", "title", "body", "module_id", "unit_key", "ref_label",
+            "tags", "meta"))
+        if changed:
+            conn.execute(
+                "INSERT INTO note_revision(note_id,title,body,kind,ref,"
+                "module_id,saved_at,snapshot) VALUES(?,?,?,?,?,?,?,?)",
+                (nid, old["title"], old["body"], old["kind"], old["ref_label"],
+                 old["module_id"], now, json.dumps(old)))
         conn.execute(
             "UPDATE note SET kind=?,title=?,body=?,module_id=?,unit_key=?,"
             "ref_label=?,tags=?,meta=?,updated_at=? WHERE id=?",
-            (kind,
-             data.get("title") if data.get("title") is not None else old["title"],
-             data.get("body") if data.get("body") is not None else old["body"],
-             data.get("module_id", old["module_id"]),
-             data.get("unit_key", old["unit_key"]),
-             data.get("ref_label", old["ref_label"]),
-             json.dumps(data.get("tags") if data.get("tags") is not None
-                        else old["tags"]),
-             json.dumps(data.get("meta") if data.get("meta") is not None
-                        else old["meta"]),
+            (fields["kind"], fields["title"], fields["body"],
+             fields["module_id"], fields["unit_key"], fields["ref_label"],
+             json.dumps(fields["tags"]), json.dumps(fields["meta"]),
              updated, nid))
     conn.commit()
     return _row_to_note(conn.execute("SELECT * FROM note WHERE id=?", (nid,)).fetchone())
@@ -98,6 +116,55 @@ def save(data: dict) -> dict:
 def get(note_id: str) -> dict | None:
     r = db.connect().execute("SELECT * FROM note WHERE id=?", (note_id,)).fetchone()
     return _row_to_note(r) if r else None
+
+
+def _revision_to_restore(r) -> dict:
+    """One history entry: when it was saved, and the complete earlier note."""
+    try:
+        snapshot = json.loads(r["snapshot"]) if r["snapshot"] else {}
+    except (json.JSONDecodeError, TypeError):
+        snapshot = {}
+    return {
+        "id": r["id"], "note_id": r["note_id"], "title": r["title"] or "",
+        "body": r["body"] or "", "kind": r["kind"] or "",
+        "ref": r["ref"] or "", "module_id": r["module_id"] or "",
+        "saved_at": r["saved_at"], "snapshot": snapshot,
+    }
+
+
+def history(note_id: str, limit: int = 100) -> list[dict]:
+    """Earlier versions of one note, newest first.  This only reads."""
+    if not note_id:
+        return []
+    rows = db.connect().execute(
+        "SELECT * FROM note_revision WHERE note_id=? "
+        "ORDER BY saved_at DESC, id DESC LIMIT ?", (note_id, limit)).fetchall()
+    return [_revision_to_restore(r) for r in rows]
+
+
+def restore(note_id: str, revision_id) -> dict | None:
+    """Bring back one saved version, keeping the current one in history.
+
+    The write goes through save(), so replacing today's text with an older
+    snapshot creates a revision of today's text on the way.  Undoing an undo is
+    therefore always possible, including after the note was deleted.
+    """
+    if not note_id:
+        return None
+    try:
+        rid = int(revision_id)
+    except (TypeError, ValueError):
+        return None
+    r = db.connect().execute(
+        "SELECT * FROM note_revision WHERE note_id=? AND id=?",
+        (note_id, rid)).fetchone()
+    if r is None:
+        return None
+    snapshot = _revision_to_restore(r)["snapshot"]
+    if not snapshot:
+        return None
+    snapshot["id"] = note_id
+    return save(snapshot)
 
 
 def remove(note_id: str) -> bool:

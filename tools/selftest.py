@@ -2888,13 +2888,12 @@ def run() -> bool:
     def t_morphology():
         """Decode the morphology, then query it.
 
-        The codes are Robinson's, and two things about them are not guessable:
-        the letter after N in a noun is a constant marker rather than "common"
-        (so HNcmpa is masculine plural absolute and HNcfsa feminine singular),
-        and a verb's person digit is optional (HVqp3ms has one, HVqrmsa does
-        not, and its absence means third).  Getting either wrong leaves a code
-        with no number or no person at all, and the whole feature quietly
-        matches nothing.
+        These are OSHB tags and their table is published by Open Scriptures.
+        Two readings that a positional guess got wrong: ``Np`` is a *proper
+        name* noun type, not a plural; ``Nr``/``Ns`` are active/passive
+        participles and carry no person digit (``HVqrmsa`` is a participle,
+        not a third-person wayyiqtol).  Decoding from the published schema is
+        what lets one feature query span schemes.
         """
         from gbible import morphq as MQ
         cases = {
@@ -2906,7 +2905,7 @@ def run() -> bool:
                            state="absolute"),
             "HNcmsc": dict(pos="noun", gender="masculine", number="singular",
                            state="construct"),
-            "HNp": dict(pos="noun", number="plural"),
+            "HNp": dict(pos="noun", stem="proper name"),
             "HVqp3ms": dict(pos="verb", conjugation="qal", tense="perfect",
                             person="third", gender="masculine",
                             number="singular"),
@@ -2917,8 +2916,9 @@ def run() -> bool:
             got = MQ.parse_code(code)
             for k, v in want.items():
                 assert got.get(k) == v, f"{code}: {k} is {got.get(k)!r}, wanted {v!r}"
-        # a verb with no person digit means third person
-        assert MQ.parse_code("HVqrmsa")["person"] == "third", "wayyiqtol lost its person"
+        # a verb with no person digit here is a participle, which has no person
+        p = MQ.parse_code("HVqrmsa")
+        assert p["person"] is None and p["mood"] == "participle", p
         # a particle does not become the head's part of speech
         assert MQ.parse_code("HR/Ncfsa")["pos"] == "noun", "preposition read as the head"
         assert "preposition" in MQ.parse_code("HR/Ncfsa")["particles"]
@@ -2926,7 +2926,8 @@ def run() -> bool:
         # a noun with a participle keeps the noun as the head
         c = MQ.parse_code("HNcmsc/Sp3ms")
         assert c["pos"] == "noun", c["pos"]
-        assert c["participle"] == "piel participle", c["participle"]
+        # Sp3ms is a pronominal suffix ("his ..."), not a piel participle.
+        assert c["particle_type"] == "pronominal", c
         assert c["person"] == "third" and c["gender"] == "masculine", c
         return f"{len(cases)} codes decoded, each verified against the grammar"
 

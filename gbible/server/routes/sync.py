@@ -182,3 +182,23 @@ def _sync_restore(parts, q):
     except Exception as e:
         return _ok(ok=False, error=str(e))
     return _ok(**out)
+
+
+@endpoint("collab/status")
+def _collab_status(parts, q):
+    from ... import collab as _collab
+    return _ok(**_collab.status())
+
+
+@endpoint("collab/configure")
+def _collab_configure(parts, q):
+    from ... import collab as _collab
+    return _ok(**_collab.configure(q.get("folder", ""),
+                                   str(q.get("enabled", "1")).lower()
+                                   not in ("0", "false", "no")))
+
+
+@endpoint("collab/sync")
+def _collab_sync(parts, q):
+    from ... import collab as _collab
+    return _ok(**_collab.sync_now())

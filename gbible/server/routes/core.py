@@ -38,6 +38,50 @@ def _books(parts, q):
     return _ok(books=out, scheme=scheme)
 
 
+def verse_numbers(rows) -> list[int]:
+    """Distinct, sorted verse numbers from `unit` rows.
+
+    Pure on purpose: the picker only needs integers, and the shape of a SQLite
+    row should not be part of that answer.  A translation may omit a verse or
+    store a chapter heading with no verse number, so those rows are skipped.
+    """
+    found = set()
+    for row in rows:
+        try:
+            n = int(row["verse"])
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        if n > 0:
+            found.add(n)
+    return sorted(found)
+
+
+@endpoint("bible/verses")
+def _bible_verses(parts, q):
+    """Verses a module actually contains in one book and chapter.
+
+    The canon says how many verses a chapter *should* have; the module says
+    which ones it really has.  The picker offers the latter, read straight
+    from `unit`, so it never offers a verse that would open an empty pane.
+    Nothing here writes: this is a navigation aid, like `bible/chapter`.
+    """
+    mid = (q.get("id") or "").strip()
+    book = (q.get("book") or "").strip()
+    chapter = _bounded_int(q.get("chapter"), 0, low=0, high=150)
+    if not mid or not book or not chapter:
+        return {"ok": False, "error": "need id, book, chapter"}
+    if library.get_installed(mid) is None:
+        return {"ok": False, "error": "not installed"}
+    if book not in canon.BOOK_BY_OSIS:
+        return {"ok": False, "error": f"unknown book {book!r}"}
+    rows = db.connect().execute(
+        "SELECT DISTINCT verse FROM unit WHERE module_id=? AND book=? "
+        "AND chapter=? ORDER BY verse", (mid, book, chapter)).fetchall()
+    verses = verse_numbers(rows)
+    return _ok(module_id=mid, book=book, chapter=chapter,
+               verses=verses, count=len(verses))
+
+
 # ----------------------------------------------------------------------- ai
 # AI assistant. Retrieval-grounded chat over the local library, with the
 # provider chosen by the reader (local Ollama or a cloud one).
@@ -834,3 +878,10 @@ def _tour_seen(parts, q):
     from ... import db
     db.set_setting("tour_seen_v1", True)
     return _ok(ok=True)
+
+
+@endpoint("i18n/strings")
+def _i18n_strings(parts, q):
+    """UI language tables; resource content is never translated here."""
+    from ... import i18n as _i18n
+    return _ok(**_i18n.strings(q.get("lang", "en")))

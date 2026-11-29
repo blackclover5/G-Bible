@@ -1,0 +1,133 @@
+"""Regression tests for the seven additions to the study app."""
+
+import os
+import shutil
+import tempfile
+import unittest
+
+
+class ScratchHome(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="gbible-new-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        old = os.environ.get("GBIBLE_HOME")
+        os.environ["GBIBLE_HOME"] = self.home
+        self.addCleanup(lambda: (os.environ.pop("GBIBLE_HOME", None)
+                                 if old is None else os.environ.__setitem__("GBIBLE_HOME", old)))
+        from gbible import db
+        db.init()
+
+
+class ReminderTests(ScratchHome):
+    def test_due_reports_memorisation(self):
+        from gbible import db, reminders, srs
+        conn = db.connect()
+        conn.execute(
+            "INSERT OR REPLACE INTO srs_card(id,ref,module_id,unit_key,due,ease,"
+            "interval_days,reps,lapses,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            ("c1", "Gen 1:1", "KJV", "Gen.1.1", "2000-01-01", 2.5, 0, 0, 0, 1))
+        conn.commit()
+        got = reminders.due()
+        self.assertTrue(got["ok"])
+        self.assertTrue(any(x["kind"] == "memorization" for x in got["items"]))
+
+
+class OriginalWordTests(ScratchHome):
+    def test_transliteration_index_finds_library_word(self):
+        from gbible import db, original
+        conn = db.connect()
+        conn.execute(
+            "INSERT INTO marker(module_id,kind,value,unit_key,pos,surface) "
+            "VALUES('lex','lemma','ἀγάπη','1',1,'ἀγάπη')")
+        conn.commit()
+        got = original.suggest("agape")
+        self.assertTrue(any(m["word"] == "ἀγάπη" for m in got["matches"]))
+
+    def test_direct_script_input(self):
+        from gbible import original
+        got = original.suggest("λόγος")
+        self.assertEqual(got["matches"][0]["word"], "λόγος")
+
+
+class I18nTests(unittest.TestCase):
+    def test_strings_fall_back_to_english(self):
+        from gbible import i18n
+        self.assertEqual(i18n.strings("en")["strings"], {})
+        self.assertEqual(i18n.strings("es")["strings"]["Search"], "Buscar")
+        self.assertEqual(i18n.strings("zz")["lang"], "en")
+        self.assertIn("fr", i18n.LANGUAGES)
+
+
+class RemoteAudioTests(unittest.TestCase):
+    def test_entries_accept_both_shapes_and_reject_non_https(self):
+        from gbible import audio_remote
+        from unittest import mock
+        # URL validation is tested separately; here only the shape matters.
+        with mock.patch.object(audio_remote, "public_https",
+                               side_effect=lambda u: str(u).startswith("https://")):
+            data = {"name": "Audio", "license": "Public domain",
+                    "entries": [{"ref": "John 3:16", "url": "https://x/y.mp3"},
+                                {"ref": "Bad", "url": "http://x/y.mp3"}]}
+            self.assertEqual(len(audio_remote._entries(data)), 1)
+            flat = {"John 3:16": "https://x/y.mp3"}
+            self.assertEqual(len(audio_remote._entries(flat)), 1)
+
+    def test_register_has_no_stale_names(self):
+        from gbible import audio_remote
+        from unittest import mock
+        with mock.patch.object(audio_remote, "public_https", return_value=True):
+            r = audio_remote._register(
+                [{"ref": "John 3:16", "url": "https://example.org/a.mp3",
+                  "name": "Clip"}], "Test audio", "Personal copy", "",
+                "https://example.org/manifest.json")
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["manifest"], "https://example.org/manifest.json")
+
+    def test_manifest_must_be_https(self):
+        from gbible import audio_remote
+        got = audio_remote.fetch_manifest("file:///etc/passwd")
+        self.assertFalse(got["ok"])
+
+
+class ThreeWayMergeTests(unittest.TestCase):
+    def test_each_side_edits_a_different_field(self):
+        from gbible import gbz
+        base = {"name": "first", "count": 1, "nested": {"a": 1, "b": 2}}
+        mine = {"name": "mine", "count": 1, "nested": {"a": 1, "b": 2}}
+        theirs = {"name": "first", "count": 2, "nested": {"a": 1, "b": 2}}
+        merged, conflict = gbz.merge_payload(base, mine, theirs)
+        self.assertFalse(conflict)
+        self.assertEqual(merged["name"], "mine")
+        self.assertEqual(merged["count"], 2)
+
+    def test_nested_fields_merge_too(self):
+        from gbible import gbz
+        base = {"nested": {"a": 1, "b": 2}}
+        mine = {"nested": {"a": 9, "b": 2}}
+        theirs = {"nested": {"a": 1, "b": 7}}
+        merged, conflict = gbz.merge_payload(base, mine, theirs)
+        self.assertFalse(conflict)
+        self.assertEqual(merged["nested"], {"a": 9, "b": 7})
+
+    def test_both_sides_edit_the_same_field_is_a_conflict(self):
+        from gbible import gbz
+        base = {"name": "first"}
+        merged, conflict = gbz.merge_payload(
+            base, {"name": "mine"}, {"name": "theirs"})
+        self.assertTrue(conflict)
+        self.assertEqual(merged["name"], "mine")
+
+
+class SharedFolderTests(ScratchHome):
+    def test_status_and_folder_validation(self):
+        from gbible import collab
+        self.assertFalse(collab.status()["enabled"])
+        bad = collab.configure("relative/path")
+        self.assertFalse(bad["ok"])
+        got = collab.configure(self.home)
+        self.assertTrue(got["enabled"])
+        self.assertEqual(got["folder"], self.home)
+
+
+if __name__ == "__main__":
+    unittest.main()

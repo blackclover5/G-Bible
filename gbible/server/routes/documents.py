@@ -418,6 +418,22 @@ def _notes_get(parts, q):
     return _ok(note=n)
 
 
+@endpoint("notes/history")
+def _notes_history(parts, q):
+    """Earlier versions of a note, newest first.  A GET with no id is simply
+    an empty history; the button does not have to guess whether one exists."""
+    return _ok(revisions=notes.history(q.get("id", "")))
+
+
+@endpoint("notes/restore")
+def _notes_restore(parts, q):
+    """Restore a saved version through notes.save(), so the version being
+    replaced is itself kept.  An unknown id answers ok with restored=False."""
+    q = q or {}
+    note = notes.restore(q.get("id", ""), q.get("revision_id"))
+    return _ok(note=note, restored=note is not None)
+
+
 @endpoint("notes/save")
 def _notes_save(parts, body):
     if not body:

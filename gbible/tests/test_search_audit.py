@@ -54,6 +54,90 @@ class SearchEngineTests(unittest.TestCase):
         self.assertTrue(second.get("ok"))
 
 
+class TitleMatchTests(unittest.TestCase):
+    """A title-only hit over an empty body must not crash the ranking pass."""
+
+    def setUp(self):
+        home = tempfile.mkdtemp(prefix="gbible-title-")
+        self.addCleanup(shutil.rmtree, home, True)
+        old = os.environ.get("GBIBLE_HOME")
+        os.environ["GBIBLE_HOME"] = home
+
+        def restore():
+            if old is None:
+                os.environ.pop("GBIBLE_HOME", None)
+            else:
+                os.environ["GBIBLE_HOME"] = old
+        self.addCleanup(restore)
+        from gbible import db, indexer, library, markup, search
+        db.init()
+        conn = db.connect()
+        library.register(conn, id="bib", name="bib", type="Bible", v11n="KJV")
+        conn.execute("UPDATE module SET installed_at=1 WHERE id='bib'")
+        idx = indexer.Indexer("bib")
+        idx.add(indexer.UnitIn(key="TST.1.1", label="TST 1:1",
+                               segs=[markup.Seg("text", "")], book="TST",
+                               chapter=1, verse=1, extra={"title": "THE BOOK OF MOSES"},
+                               title="THE BOOK OF MOSES"))
+        idx.add(indexer.UnitIn(key="TST.1.2", label="TST 1:2",
+                               segs=[markup.Seg("text", "Moses spoke.")], book="TST",
+                               chapter=1, verse=2))
+        idx.finalise()
+        self.search = search
+
+    def test_empty_body_with_title_hit(self):
+        r = self.search.search("Moses", self.search.SearchOpts(modules=["bib"]))
+        self.assertTrue(r["ok"])
+        self.assertIn("TST.1.1", [h["key"] for h in r["hits"]])
+
+
+class ReferenceWordTests(unittest.TestCase):
+    """A bare book name is a word to find; a book + verse is a reference."""
+
+    def setUp(self):
+        home = tempfile.mkdtemp(prefix="gbible-refword-")
+        self.addCleanup(shutil.rmtree, home, True)
+        old = os.environ.get("GBIBLE_HOME")
+        os.environ["GBIBLE_HOME"] = home
+
+        def restore():
+            if old is None:
+                os.environ.pop("GBIBLE_HOME", None)
+            else:
+                os.environ["GBIBLE_HOME"] = old
+        self.addCleanup(restore)
+        from gbible import db, indexer, library, markup, search
+        db.init()
+        conn = db.connect()
+        library.register(conn, id="bib", name="bib", type="Bible", v11n="KJV")
+        conn.execute("UPDATE module SET installed_at=1 WHERE id='bib'")
+        idx = indexer.Indexer("bib")
+        for bk, ch, vs, text in [
+            ("Josh", 1, 1, "After the death of Moses."),
+            ("Josh", 2, 1, "Joshua sent two men to spy."),
+            ("1John", 4, 8, "God is love."),
+        ]:
+            label = "1 John 4:8" if bk == "1John" else f"{bk} {ch}:{vs}"
+            idx.add(indexer.UnitIn(key=f"{bk}.{ch}.{vs}",
+                                   label=label,
+                                   segs=[markup.Seg("text", text)], book=bk,
+                                   chapter=ch, verse=vs))
+        idx.finalise()
+        self.search = search
+
+    def _hits(self, q):
+        return self.search.search(q, self.search.SearchOpts(modules=["bib"]))["hits"]
+
+    def test_bare_book_name_searches_for_the_word(self):
+        self.assertEqual([h["label"] for h in self._hits("Joshua")], ["Josh 2:1"])
+        self.assertEqual([h["label"] for h in self._hits("Moses")], ["Josh 1:1"])
+
+    def test_book_and_verse_is_one_reference(self):
+        self.assertEqual([h["label"] for h in self._hits("Josh 2:1")], ["Josh 2:1"])
+        self.assertEqual([h["label"] for h in self._hits("Joshua 2:1")], ["Josh 2:1"])
+        self.assertEqual([h["label"] for h in self._hits("1 John 4:8")], ["1 John 4:8"])
+
+
 class SearchRouteTests(unittest.TestCase):
     def test_query_string_booleans_are_parsed(self):
         from gbible.server.routes.common import _flag, _bounded_int

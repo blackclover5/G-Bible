@@ -683,8 +683,8 @@ const Facets = {
     head.onclick = onToggle;
     head.tabIndex = 0;
     head.setAttribute('role', 'button');
-    head.setAttribute('aria-expanded', String(this._open));
-    head.setAttribute('aria-label', 'Show or hide the filters');
+    head.setAttribute('aria-expanded',
+      host.classList.contains('collapsed') ? 'false' : 'true');
     head.onkeydown = (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(e); }
     };

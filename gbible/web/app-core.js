@@ -5,6 +5,17 @@ const App = {
     // slow request left the page rendering but completely unresponsive, with no
     // error shown anywhere.  Interactive-but-empty beats dead.
     this.bind();
+    if (typeof Preferences !== 'undefined') {
+      await Preferences.init();
+    }
+    this.initSyncScrollToggle();
+    if (typeof Preferences !== 'undefined') {
+      const start = Preferences.values && Preferences.values.start_view;
+      if (start && start !== 'today'
+          && !new URLSearchParams(location.search).get('view')) {
+        this.show(start);
+      }
+    }
     try {
       const meta = document.querySelector('meta[name="gbible-version"]');
       const v = meta ? meta.content : '';
@@ -21,6 +32,9 @@ const App = {
     }
     if (typeof refreshErrorPill === 'function') refreshErrorPill();
     Appearance.init();
+    if (typeof I18n !== 'undefined') I18n.init();
+    if (typeof Notifications !== 'undefined') Notifications.init();
+    if (typeof SharedFolder !== 'undefined') SharedFolder.start();
     try {
       const st = await api('status');
       if (!st || st.ok === false) throw new Error((st && st.error) || 'Could not read status.');
@@ -72,6 +86,36 @@ const App = {
       console.error('gbible boot failed', err);
       toast('Could not reach the local server: ' + msg, 'err');
     }
+  },
+
+  /* Opt-in scroll following, added here rather than in index.html: the
+   * workspace bar has several owners already, and a button that lives beside
+   * its siblings in JS cannot drift out of sync with the reader code it
+   * switches on.  Default off, remembered only on this machine. */
+  initSyncScrollToggle() {
+    const bar = document.getElementById('workspace-bar');
+    if (!bar || document.getElementById('ws-syncscroll')) return;
+    let saved = false;
+    try { saved = localStorage.getItem('gbible:sync-scroll') === '1'; } catch (e) {}
+    const btn = el('button', 'btn tiny', 'Sync scroll');
+    btn.id = 'ws-syncscroll';
+    btn.type = 'button';
+    btn.title = 'Scroll linked Bible panes to the same verse';
+    btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+    btn.classList.toggle('on', saved);
+    btn.onclick = () => {
+      const on = typeof ScrollSync !== 'undefined' ? !ScrollSync.on : !S.syncScroll;
+      if (typeof ScrollSync !== 'undefined') ScrollSync.set(on);
+      S.syncScroll = on;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem('gbible:sync-scroll', on ? '1' : '0'); } catch (e) {}
+      toast('Sync scroll ' + (on ? 'on' : 'off'));
+    };
+    const spacer = bar.querySelector('.spacer');
+    if (spacer) bar.insertBefore(btn, spacer); else bar.appendChild(btn);
+    S.syncScroll = saved;
+    if (saved && typeof ScrollSync !== 'undefined') ScrollSync.set(true);
   },
 
   /* A .gbz restore just applied and the page reloaded to pick everything up.
@@ -224,7 +268,8 @@ const App = {
     // card instead of an empty chat panel.
     if (v === 'ai' && aiOff()) v = 'aisettings';
     S.view = v;
-    $$('#nav button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+    $$('#nav button[data-view]').forEach(
+      b => b.classList.toggle('on', b.dataset.view === v));
     $$('#nav .nav-menu').forEach(w => {
       const btn = w.querySelector('.menu-btn');
       const openBtn = w.querySelector('button[data-view="' + v + '"]');
@@ -265,6 +310,18 @@ const App = {
     if (v === 'clippings') { Clippings.load(); }
     if (v === 'favorites') { Favorites.load(); }
     if (v === 'canvas') { Canvas.load(); }
+    // When navigation came from the nav bar, move focus with it.  Focus left
+    // inside a hidden (display:none) view is simply lost for keyboard users.
+    const active = document.activeElement;
+    const fromNav = active && (active === document.body
+      || (active.closest && active.closest('#nav')));
+    if (fromNav) {
+      const view = document.getElementById('v-' + v);
+      if (view) {
+        if (!view.hasAttribute('tabindex')) view.tabIndex = -1;
+        setTimeout(() => view.focus({ preventScroll: true }), 0);
+      }
+    }
   },
 
   /* ------------------------------------------------------------ tiles */
@@ -502,6 +559,7 @@ const App = {
      * by their sum, so 0.34 rendered a third of the height, not all of it. */
     tile.style.flex = '1 1 0%';
     const tabs = el('div', 'tile-tabs');
+    tabs.setAttribute('role', 'tablist');
     const byTile = new Map();
     (S.layout.panes || []).forEach(p => {
       const t = this.tileKey(p.tile_id);
@@ -518,9 +576,18 @@ const App = {
           : (p.view === 'wordstudy' ? 'Word Study'
             : (p.view === 'ai' ? 'G-Bible AI' : '(closed)')));
       const tab = el('div', 'tile-tab' + (idx === activeIdx ? ' on' : ''));
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', idx === activeIdx ? 'true' : 'false');
+      tab.setAttribute('aria-keyshortcuts', 'Enter Space Shift+F10');
+      tab.tabIndex = idx === activeIdx ? 0 : -1;
       if (p.link_set) tab.appendChild(el('span', 'ls ' + p.link_set, p.link_set));
       tab.appendChild(el('span', 'modname', esc(tabName)));
+      // The ✕ is a pointer-only shortcut.  Making it a nested focusable
+      // control inside role="tab" fails WCAG 4.1.2 (nested-interactive);
+      // keyboard users close the pane with Shift+F10 -> "Close pane", already
+      // advertised in aria-keyshortcuts on the tab.
       const x = el('span', 'x', '✕');
+      x.setAttribute('aria-hidden', 'true');
       x.onclick = (e) => { e.stopPropagation(); Workspace.closePane(p.id); };
       tab.appendChild(x);
       /* Right-click anywhere on the tab, not just its ✕, so a pane can be
@@ -575,10 +642,31 @@ const App = {
         Workspace.movePane(srcId, p.tile_id, p.id);
       });
       tab.onclick = (ev) => { if (ev.target.classList.contains('x')) return; this.showPane(tileId, p.id); };
+      tab.onkeydown = (e) => {
+        if (e.target !== tab) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault(); this.showPane(tileId, p.id);
+        } else if (e.key === 'F10' && e.shiftKey) {
+          e.preventDefault();
+          const r = tab.getBoundingClientRect();
+          tab.oncontextmenu({ clientX: r.left, clientY: r.bottom,
+            preventDefault() {}, stopPropagation() {} });
+        }
+      };
       tabs.appendChild(tab);
     });
     const add = el('div', 'tile-tab', '<span style="color:var(--fg-3)">+</span>');
+    add.setAttribute('role', 'tab');
+    add.setAttribute('aria-selected', 'false');
+    add.setAttribute('aria-label', 'Add a pane');
+    add.setAttribute('aria-keyshortcuts', 'Enter Space');
+    add.tabIndex = 0;
     add.onclick = () => Workspace.pickModule(tileId);
+    add.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault(); Workspace.pickModule(tileId);
+      }
+    };
     /* The + tab is a .tile-tab too, so the tile-level drop handler skips it;
      * give it its own drop behaviour so dragging onto it files the pane here. */
     add.addEventListener('dragover', (ev) => {
@@ -773,6 +861,7 @@ const App = {
     if (movers.length) {
       const mv = el('select', 'move-pane');
       mv.title = 'Move this pane to another layout pane';
+      mv.setAttribute('aria-label', 'Move this pane to another layout pane');
       mv.innerHTML = '<option value="">→ move to…</option>' + movers.map(t => {
         const there = (S.layout.panes || []).filter(x => App.tileKey(x.tile_id) === t);
         const label = there.length
@@ -790,6 +879,7 @@ const App = {
       if (others.length) {
         const sel = el('select', 'mod-switch');
         sel.title = 'Switch translation in this pane';
+        sel.setAttribute('aria-label', 'Switch translation in this pane');
         sel.innerHTML = '<option value="">→ translation</option>'
           + others.map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + '</option>').join('');
         sel.onchange = async () => {
@@ -1044,6 +1134,7 @@ const App = {
      * devotional. */
     const parSel = el('select', '');
     parSel.title = 'Parallel resource in this tab (Multiple Book Display)';
+    parSel.setAttribute('aria-label', 'Parallel resource in this tab');
     parSel.appendChild(new Option('Parallel: none', ''));
     (S.modules || []).filter(x => x.reader === m.reader && x.id !== m.id)
       .forEach(x => parSel.appendChild(new Option(x.name || x.id, x.id)));
@@ -1062,20 +1153,30 @@ const App = {
       box.type = 'button';
       box.setAttribute('aria-haspopup', 'dialog');
       box.setAttribute('aria-expanded', 'false');
-      box.title = 'Choose a book and chapter';
+      box.title = 'Choose a book, chapter and verse';
       const picker = el('div', 'ref-picker-popover');
       picker.hidden = true;
       picker.setAttribute('role', 'dialog');
-      picker.setAttribute('aria-label', 'Choose a Bible book and chapter');
+      picker.setAttribute('aria-label', 'Choose a Bible book, chapter and verse');
       picker.innerHTML = '<div class="ref-picker-col"><div class="ref-picker-heading">Book</div>'
         + '<div class="ref-picker-books" role="listbox" aria-label="Books"></div></div>'
         + '<div class="ref-picker-col"><div class="ref-picker-heading">Chapter</div>'
-        + '<div class="ref-picker-chapters" role="listbox" aria-label="Chapters"></div></div>';
+        + '<div class="ref-picker-chapters" role="listbox" aria-label="Chapters"></div></div>'
+        /* Third column: the verses this module really has in that chapter.
+         * The grid styling is inlined because the shared stylesheet cannot be
+         * changed from here; `ref-picker-verses` is the JS handle. */
+        + '<div class="ref-picker-col"><div class="ref-picker-heading">Verse</div>'
+        + '<div class="ref-picker-verses" role="listbox" aria-label="Verses" '
+        + 'style="display:grid;grid-template-columns:repeat(4,34px);gap:3px;'
+        + 'overflow-y:auto;max-height:320px"></div></div>';
       pickerWrap.append(box, picker);
       tools.appendChild(pickerWrap);
 
       let pickerBooks = [];
       let activeBook = null;
+      let pickerChapter = 0;
+      let pickerVerses = [];
+      let verseSeq = 0;
       let pickerCloseEvents = null;
       const closePicker = () => {
         picker.hidden = true;
@@ -1087,8 +1188,10 @@ const App = {
       };
       const currentParts = () => {
         const ref = String((p.cursor && p.cursor.ref) || '');
-        const mt = ref.match(/^(.+?)\s+(\d+)(?::.*)?$/);
-        return mt ? { book: mt[1], chapter: Number(mt[2]) } : { book: '', chapter: 0 };
+        const mt = ref.match(/^(.+?)\s+(\d+)(?::(\d+))?$/);
+        return mt ? { book: mt[1], chapter: Number(mt[2]),
+                      verse: mt[3] ? Number(mt[3]) : 0 }
+                  : { book: '', chapter: 0, verse: 0 };
       };
       const drawChapters = () => {
         const host = $('.ref-picker-chapters', picker);
@@ -1110,12 +1213,76 @@ const App = {
               && current.chapter === chapter) b.classList.add('current');
           b.onclick = async (e) => {
             e.stopPropagation();
+            // Chapter choice keeps its old behaviour: open that chapter.  The
+            // verse list is fetched as well, so reopening the picker (or a
+            // later click) can offer the verses without another book scan.
+            pickerChapter = chapter;
+            loadVerses(activeBook.osis, chapter);
             const ref = activeBook.name + ' ' + chapter;
             closePicker();
+            p.cursor = Object.assign({}, p.cursor, { span: 'chapter' });
             await Reader.go(p, ref);
           };
           host.appendChild(b);
         }
+      };
+      const drawVerses = () => {
+        const host = $('.ref-picker-verses', picker);
+        if (!host) return;
+        host.innerHTML = '';
+        const all = el('button', 'ref-picker-choice ref-picker-verse', 'All');
+        all.type = 'button';
+        all.title = 'Open the whole chapter';
+        all.setAttribute('role', 'option');
+        all.setAttribute('aria-selected', 'false');
+        all.disabled = !pickerChapter;
+        all.onclick = (e) => {
+          e.stopPropagation();
+          if (!activeBook || !pickerChapter) return;
+          closePicker();
+          p.cursor = Object.assign({}, p.cursor, { span: 'chapter' });
+          Reader.go(p, activeBook.name + ' ' + pickerChapter);
+        };
+        host.appendChild(all);
+        if (!pickerVerses.length) {
+          host.appendChild(el('div', 'ref-picker-empty', 'Choose a chapter'));
+          return;
+        }
+        const current = currentParts();
+        pickerVerses.forEach(verse => {
+          const b = el('button', 'ref-picker-choice ref-picker-verse', String(verse));
+          b.type = 'button';
+          b.setAttribute('role', 'option');
+          b.setAttribute('aria-selected', String(current.chapter === pickerChapter
+            && current.verse === verse));
+          if (current.chapter === pickerChapter && current.verse === verse) {
+            b.classList.add('current');
+          }
+          b.onclick = async (e) => {
+            e.stopPropagation();
+            if (!activeBook) return;
+            const ref = activeBook.name + ' ' + pickerChapter + ':' + verse;
+            closePicker();
+            // A verse choice means that verse, not the chapter around it.
+            p.cursor = Object.assign({}, p.cursor, { span: 'verse' });
+            await Reader.go(p, ref);
+          };
+          host.appendChild(b);
+        });
+      };
+      const loadVerses = async (osis, chapter) => {
+        const seq = ++verseSeq;
+        pickerVerses = [];
+        pickerChapter = chapter;
+        drawVerses();
+        if (!osis || !chapter) return;
+        const r = await api('bible/verses', { id: m.id, book: osis, chapter });
+        // The reader may have moved to another chapter while this was in flight.
+        if (seq !== verseSeq) return;
+        if (r && r.ok !== false) {
+          pickerVerses = (r.verses || []).map(Number).filter(n => n > 0);
+        }
+        drawVerses();
       };
       const drawBooks = () => {
         const host = $('.ref-picker-books', picker);
@@ -1130,8 +1297,15 @@ const App = {
           b.onclick = (e) => {
             e.stopPropagation();
             activeBook = book;
+            const cur = currentParts();
+            const same = [book.name, book.short, book.osis, ...(book.abbrevs || [])]
+              .some(n => String(n || '').toLowerCase() === cur.book.toLowerCase());
+            pickerChapter = same ? cur.chapter : 0;
+            pickerVerses = [];
             drawBooks();
             drawChapters();
+            drawVerses();
+            if (pickerChapter) loadVerses(book.osis, pickerChapter);
           };
           host.appendChild(b);
         });
@@ -1152,8 +1326,15 @@ const App = {
         activeBook = pickerBooks.find(b => [b.name, b.short, b.osis, ...(b.abbrevs || [])]
           .some(n => String(n || '').toLowerCase() === current.book.toLowerCase()))
           || pickerBooks[0] || null;
+        const same = activeBook && [activeBook.name, activeBook.short, activeBook.osis,
+          ...(activeBook.abbrevs || [])]
+          .some(n => String(n || '').toLowerCase() === current.book.toLowerCase());
+        pickerChapter = same ? current.chapter : 0;
         drawBooks();
         drawChapters();
+        // The third column is data-driven; a verse the module lacks is never
+        // offered, and an empty chapter says so rather than showing a dead list.
+        await loadVerses(activeBook ? activeBook.osis : '', pickerChapter);
         return true;
       };
       box.onclick = async (e) => {
@@ -1323,6 +1504,7 @@ const App = {
     tools.appendChild(parSel);
     tools.appendChild(vis);
     const ls = el('select', '');
+    ls.setAttribute('aria-label', 'Link set for this pane');
     ls.appendChild(new Option('Link: none', ''));
     const sets = S.linkSets || ['A', 'B', 'C', 'D', 'E', 'F'];
     sets.forEach(L => ls.appendChild(new Option('Link ' + L, L)));

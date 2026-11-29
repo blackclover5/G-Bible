@@ -1,0 +1,47 @@
+name: Build desktop installers
+
+# PyInstaller cannot cross-compile: Windows and macOS bundles are each built
+# on their own runner. Publishing is manual — upload the artifact from the
+# Actions run to a release so the in-app updater and the Store stay in step.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            script: packaging/build_windows.ps1
+            artifact: G-Bible-Windows.zip
+          - os: macos-latest
+            script: packaging/build_macos.sh
+            artifact: G-Bible-macOS.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build
+        shell: bash
+        run: |
+          if [[ "${{ matrix.os }}" == windows-latest ]]; then
+            pwsh -File "${{ matrix.script }}"
+          else
+            chmod +x "${{ matrix.script }}"
+            "./${{ matrix.script }}"
+          fi
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error

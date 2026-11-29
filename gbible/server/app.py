@@ -9,7 +9,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .. import ai, db, errorlog, publish, sync, tts, webresearch
+from .. import ai, audio_remote, db, errorlog, publish, sync, tts, webresearch
 from .routes import (
     CSRF_HEADER, CSRF_TOKEN, FILE_ROUTES, VERSION, _ai_context, route,
 )
@@ -167,6 +167,57 @@ class Handler(BaseHTTPRequestHandler):
         except (json.JSONDecodeError, TypeError):
             ex = {}
         path = ex.get("file", "")
+        if isinstance(path, str) and path.lower().startswith("https://"):
+            # A registered remote recording.  Only URLs actually stored on a
+            # remote-audio unit may be fetched: the request never supplies a
+            # URL, so this is not an open proxy.
+            allowed = False
+            for u in db.connect().execute(
+                    "SELECT extra FROM unit WHERE module_id=? AND key=?",
+                    (mid, key)).fetchall():
+                try:
+                    if (json.loads(u["extra"] or "{}").get("file") == path):
+                        allowed = True
+                        break
+                except (json.JSONDecodeError, TypeError):
+                    continue
+            mod = db.connect().execute(
+                "SELECT folder FROM module WHERE id=?", (mid,)).fetchone()
+            if not allowed or not mod or mod["folder"] != "remote":
+                return self._send(404, b"the recording is not registered",
+                                  "text/plain")
+            try:
+                import urllib.request as _url
+                if not audio_remote.public_https(path):
+                    return self._send(400, b"the recording is not a public https source",
+                                      "text/plain")
+                opener = _url.build_opener(
+                    _url.ProxyHandler({}), webresearch._NoRedirect())
+                req = _url.Request(path, headers={"User-Agent": "G-Bible/1.0"})
+                with opener.open(req, timeout=30) as resp:
+                    host = (urllib.parse.urlsplit(path).hostname or "").lower().rstrip(".")
+                    got_host = (urllib.parse.urlsplit(resp.geturl()).hostname or "").lower().rstrip(".")
+                    if got_host != host:
+                        return self._send(400, b"the recording redirected elsewhere",
+                                          "text/plain")
+                    ctype = (resp.headers.get("Content-Type") or "audio/mpeg").split(";")[0]
+                    if not ctype.startswith("audio/"):
+                        return self._send(415, b"the source is not audio", "text/plain")
+                    body = resp.read(25 * 1024 * 1024)
+            except Exception:                              # noqa: BLE001
+                return self._send(502, b"could not fetch the recording",
+                                  "text/plain")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=300")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
         # Re-check the confinement at serve time, not only at register time.
         # The stored path is trustworthy because we wrote it, but a database
         # restored from a backup, or one written before the confinement existed,

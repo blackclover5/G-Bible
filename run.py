@@ -203,17 +203,21 @@ def main() -> int:
             # Create the tables here, before starting the worker.
             posindex.ensure(db.connect())
             w = posindex.BackgroundIndexer().start()
-            st = posindex.worker_state()
-            # flush=True because the launcher re-execs into the venv, which
-            # drops any -u flag, so a redirected stdout is block-buffered and a
-            # failure here would otherwise be invisible until exit.
-            if st.get("state") == "deferred":
-                print(f"Index: {st.get('modules', 0)} module(s) awaiting a "
-                      f"full build -- python3 tools/build_pos_index.py",
-                      flush=True)
-            else:
-                print("Index: kept current in the background "
+            # worker_state() is persisted, so it can still say "deferred" from
+            # the previous session after the index was rebuilt offline. Ask
+            # the index itself whether it is usable before printing anything.
+            if posindex.available():
+                print("Index: current "
                       "(python3 tools/build_pos_index.py --status)", flush=True)
+            else:
+                st = posindex.worker_state()
+                if st.get("state") == "deferred":
+                    print(f"Index: {st.get('modules', 0)} module(s) awaiting a "
+                          f"full build -- python3 tools/build_pos_index.py",
+                          flush=True)
+                else:
+                    print("Index: kept current in the background "
+                          "(python3 tools/build_pos_index.py --status)", flush=True)
         except Exception as exc:                      # never block startup
             print(f"Positional indexer not started: {exc}", flush=True)
     threading.Thread(target=_indexer, daemon=True).start()

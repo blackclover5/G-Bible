@@ -27,8 +27,17 @@ const Sync = {
     this.st = r;
     host.innerHTML = '';
     host.appendChild(this.stateCard(r));
-    host.appendChild(this.restoreCard(r));
     host.appendChild(this.formCard(r));
+    // The other three ways of moving study data belong on this screen too:
+    // live folder sync, a portable pack, and a one-time import from another
+    // app. They are separate cards, not separate menus.
+    if (typeof SharedFolder !== 'undefined') host.insertAdjacentHTML('beforeend', SharedFolder.panel());
+    if (typeof CommunityPacks !== 'undefined') host.insertAdjacentHTML('beforeend', CommunityPacks.panel());
+    if (typeof PersonalImport !== 'undefined') host.insertAdjacentHTML('beforeend', PersonalImport.panel());
+    host.appendChild(this.restoreCard(r));
+    if (typeof SharedFolder !== 'undefined') SharedFolder.wire(host);
+    if (typeof CommunityPacks !== 'undefined') CommunityPacks.wire(host);
+    if (typeof PersonalImport !== 'undefined') PersonalImport.wire(host);
     $('#sync-summary').innerHTML = this.summaryLine(r);
   },
 
@@ -165,9 +174,10 @@ const Sync = {
     card.appendChild(el('div', 'st-body',
       'One artefact, two ends. Sync writes gbible-backup.gbz to the target you '
       + 'configure — this computer, WebDAV, Nextcloud. Restoring reads it back from '
-      + 'the same place. Nothing is merged from half a backup: if the file is there '
-      + 'and the modules are installed, everything comes back, notes to layouts to '
-      + 'AI settings.'));
+      + 'the same place. Non-conflicting changes from the other install are '
+      + 'merged; only edits to the same field keep your copy and are reported. '
+      + 'If the modules are installed, everything comes back — notes to layouts '
+      + 'to AI settings.'));
     card.appendChild(el('div', 'tiny muted',
       'If you turn on encryption in the target below, the backup is unreadable without '
       + 'the passphrase. Keep it like a password — and off shared folders. Sync passwords '
@@ -193,7 +203,6 @@ const Sync = {
     wrap.style.gap = '.5rem';
     parts.forEach(p => {
       const btn = el('button', 'btn', '');
-      btn.appendChild(el('div', 'tiny muted', ''));
       const title = document.createElement('div');
       title.textContent = p.label;
       btn.appendChild(title);
@@ -296,7 +305,7 @@ const Sync = {
     const applyDeletes = !!($('#bk-apply-deletes') && $('#bk-apply-deletes').checked);
     const what = applyDeletes
       ? ' Records deleted on the other device will also be removed here.'
-      : ' Your current records stay where they differ — this only adds what is missing.';
+      : ' Non-conflicting changes are merged; where you both edited the same field, your copy stays.';
     if (!confirm('Restore from ' + target + '?' + what)) return;
     const result = $('#bk-result'); const preview = $('#bk-preview');
     if (preview) { preview.style.display = 'none'; preview.innerHTML = ''; }
@@ -417,7 +426,7 @@ const Sync = {
             + '" value="theirs"> Take theirs</label></div>';
         });
       } else {
-        h += '<div class="tiny muted" style="margin-top:.5rem">Restoring never deletes and never overwrites what is already on this machine.</div>';
+        h += '<div class="tiny muted" style="margin-top:.5rem">Deletes are never applied; non-conflicting changes are merged and same-field edits keep your copy.</div>';
       }
       h += '<div class="row" style="margin-top:.5rem">'
         + '<button class="btn primary" id="bk-go">Restore</button>'
@@ -494,7 +503,6 @@ const Sync = {
     /* The restore changed settings, keys and records under the running app.
        Hand a short summary to the next boot and reload — a clean page is the
        reliable way to pick it all up.  The boot hook renders the summary. */
-    const missing = r.modules_missing || [];
     this._stashRestore(r);
     result.innerHTML = '<div class="st-body"><b>Restore complete — refreshing…</b></div>';
     toast('Restored — refreshing G-Bible…', 'ok');
@@ -586,6 +594,10 @@ const Sync = {
     const row = (label, input, hint) => {
       const d = el('div', 'sync-field');
       d.appendChild(el('label', 'st-lbl', label));
+      // The label is a sibling, not a wrapper or a `for=` reference, so give
+      // the input a name explicitly.
+      if (input && input.setAttribute && !input.getAttribute('aria-label'))
+        input.setAttribute('aria-label', label);
       d.appendChild(input);
       if (hint) d.appendChild(el('div', 'tiny muted', hint));
       wrap.appendChild(d);
@@ -655,7 +667,7 @@ const Sync = {
     wf.appendChild(el('div', 'tiny muted', r.metered === null
       ? 'Whether this connection is metered cannot be told (NetworkManager was '
         + 'not found), so sync stays paused until it can.'
-      : 'Metered connections — a phone hotspot, say — will be left alone.'));
+      : 'Metered connections — a tethered hotspot, say — will be left alone.'));
     wrap.appendChild(wf);
 
     const ab = el('input', 'st-lbl'); ab.type = 'number'; ab.id = 'sync-autobackup'; ab.min = '0'; ab.max = '168';
@@ -688,6 +700,7 @@ const Sync = {
     wrap.appendChild(encWrap);
 
     const encPw = el('input', 'st-lbl'); encPw.type = 'password'; encPw.id = 'sync-enc-pw';
+    encPw.setAttribute('aria-label', 'Encryption passphrase');
     encPw.placeholder = r.encrypt ? 'saved — leave blank to keep' : '';
     const encPwRow = el('div', 'sync-field');
     encPwRow.appendChild(el('label', 'st-lbl', 'Encryption passphrase'));
@@ -780,9 +793,3 @@ function relTime(t) {
   if (d < 86400) return Math.round(d / 3600) + 'h ago';
   return Math.round(d / 86400) + ' days ago';
 }
-
-/* Everything below this line is definitions: `App.boot()` above runs
-   synchronously as far as its first await, and it calls bind(), which
-   reaches these objects.  A `const` declared after that call is still in
-   its temporal dead zone and throws a ReferenceError, so new sections go
-   ABOVE the boot call, not below it.                                     */

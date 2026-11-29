@@ -28,7 +28,7 @@ from pathlib import Path
 
 from . import native
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 _local = threading.local()
 
@@ -362,6 +362,25 @@ CREATE TABLE IF NOT EXISTS note (
 );
 CREATE INDEX IF NOT EXISTS ix_note_kind ON note(kind, updated_at DESC);
 CREATE INDEX IF NOT EXISTS ix_note_anchor ON note(module_id, unit_key);
+
+-- The version that was current *before* a note was overwritten.  A note is
+-- writing, not a log entry: a reader who edits a verse note or a sermon by hand
+-- needs the earlier words back, so each edit keeps the complete prior row.  The
+-- JSON snapshot is the whole note as notes.get() would have returned it, so a
+-- restore cannot lose fields that did not have a column of their own.
+CREATE TABLE IF NOT EXISTS note_revision (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    note_id    TEXT NOT NULL,
+    title      TEXT,
+    body       TEXT,
+    kind       TEXT,
+    ref        TEXT,                -- ref_label, the human-readable passage
+    module_id  TEXT,
+    saved_at   REAL,                -- when the version was replaced
+    snapshot   TEXT NOT NULL DEFAULT '{}'  -- JSON of the previous note row
+);
+CREATE INDEX IF NOT EXISTS ix_note_revision_note
+    ON note_revision(note_id, saved_at DESC, id DESC);
 
 -- ------------------------------------------------- collections of resources
 -- A named set of modules to search and open together.  Search already scopes to
@@ -920,9 +939,32 @@ def _migrate_to_8(conn: sqlite3.Connection) -> None:
     conn.execute("DROP TABLE IF EXISTS ai_embedding")
 
 
+def _migrate_to_9(conn: sqlite3.Connection) -> None:
+    """Keep the previous version of every note edit.
+
+    Established databases do not re-run SCHEMA, so the table is created here as
+    well as in SCHEMA for fresh ones.  Nothing is back-filled: a revision is a
+    snapshot taken at the moment of an edit, and there is no honest way to
+    reconstruct an earlier version from a single current row.
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS note_revision (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        note_id    TEXT NOT NULL,
+        title      TEXT,
+        body       TEXT,
+        kind       TEXT,
+        ref        TEXT,
+        module_id  TEXT,
+        saved_at   REAL,
+        snapshot   TEXT NOT NULL DEFAULT '{}'
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_note_revision_note "
+                 "ON note_revision(note_id, saved_at DESC, id DESC)")
+
+
 _MIGRATIONS = {2: _migrate_to_2, 3: _migrate_to_3, 4: _migrate_to_4,
                5: _migrate_to_5, 6: _migrate_to_6, 7: _migrate_to_7,
-               8: _migrate_to_8}
+               8: _migrate_to_8, 9: _migrate_to_9}
 
 
 def _run_migrations(conn: sqlite3.Connection) -> None:

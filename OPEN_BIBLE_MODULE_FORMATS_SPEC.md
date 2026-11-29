@@ -789,8 +789,6 @@ Format semantics: `readaloud` = plain text, canon only, one file per chapter. `u
 | `https://ebible.org/Scriptures/eng-web_browserBible.zip` | listed | |
 | `https://eBible.org/epub/eng-web.epub` | listed | |
 | `https://ebible.org/pdf/eng-web/` | listed (PDF file list) | |
-| `https://ebible.org/eng-web/` | mobile HTML | |
-| `https://ebible.org/eng-web/mp3/`, `/eng-web/pwa/`, `/scriptures/org.ebible.engweb.apk` | listed | |
 
 ### The eBible SWORD conf (verbatim, `engweb2025eb.conf`)
 
@@ -1227,10 +1225,10 @@ Verified 404/403:
 ```
 
 Live e-Sword pages (all 200): `/`, `/downloads.html`, `/faq.html`, `/tutorial.html`,
-`/links.html`, `/history.html`, `/changes.html`, `/android/`, `/index.html`.
+`/links.html`, `/history.html`, `/changes.html`, `/index.html`.
 `downloads.html` links only `files/e-sword_1520_setup.exe` and `links/berean.html`.
 
-**Conclusion:** e-Sword's in-app "Download" catalogue is fetched by the Windows/Android
+**Conclusion:** e-Sword's in-app "Download" catalogue is fetched by the e-Sword
 client from an endpoint no longer served from a discoverable public path. The installer EXE
 is an opaque InstallShield blob (no extractable strings; `7z` refuses it), so the URL could
 not be recovered from it either.
@@ -1321,8 +1319,8 @@ EOF
 
 # 4. MySword / MyBible
 
-MySword is Android; **MyBible** is the same format for desktop (`bible.zone`). Authoritative
-spec: **`https://www.mysword.info/modules-format`** (HTTP 200, live, dated 09 April 2015,
+MySword and **MyBible** are the same module family; MyBible is the desktop
+variant (`bible.zone`). Authoritative spec: **`https://www.mysword.info/modules-format`** (HTTP 200, live, dated 09 April 2015,
 ~19,000 chars).
 
 ## 4.1 It is SQLite
@@ -2188,7 +2186,6 @@ Every row was fetched with a browser `User-Agent` on 2026-09-26.
 | `https://www.e-sword.com/tutorial.html` | 200 | `text/html` 16,722 | e-Sword tutorial |
 | `https://www.e-sword.com/history.html` | 200 | `text/html` 20,265 | release history |
 | `https://www.e-sword.com/changes.html` | 200 | `text/html` 6,365 | change log |
-| `https://www.e-sword.com/android/` | 200 | `text/html` 9,919 | e-Sword for Android |
 | `https://www.e-sword.com/download/` | **404** | | `e-Sword | Error 404` |
 | `https://www.e-sword.com/modules/` | **404** | | `e-Sword | Error 404` |
 | `https://www.e-sword.com/esources.xml` | **404** | | `e-Sword | Error 404` |
@@ -2207,7 +2204,7 @@ Every row was fetched with a browser `User-Agent` on 2026-09-26.
 
 | URL | Status | Content-Type / bytes | First bytes |
 |---|---|---|---|
-| `https://www.mysword.info/` | 200 | `text/html` | `MySword - Free Android Bible` |
+| `https://www.mysword.info/` | 200 | `text/html` | `MySword` home page |
 | `https://www.mysword.info/modules-format` | 200 | `text/html` | `MySword Modules' Format` (the spec) |
 | `https://www.mysword.info/download-mysword/bibles` | 200 | `text/html` 144,648 | ~260 `getfile.php?file=*.bbl.mybible[.gz|.zip]` links |
 | `https://mysword-bible.info/download/getfile.php?file=kjvlite.bbl.mybible.gz` | 200 | `application/x-gzip` 1,874,198 | `1f 8b 08 08` (gzip); gunzips to a 5,668,864-byte SQLite DB |

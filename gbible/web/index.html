@@ -5,25 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="__GBIBLE_CSRF_TOKEN__">
 <meta name="gbible-version" content="__GBIBLE_VERSION__">
+<meta name="description" content="Local-first Bible study: read translations side by side, search the whole library, study original languages, and keep notes on your own computer.">
 <title>G-Bible</title>
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=64">
 <link rel="stylesheet" href="/print.css" media="print">
 <link rel="icon" type="image/png" href="icon.png">
 </head>
 <body>
-<a href="#main" class="skip-link">Skip to content</a>
+<a href="#main" class="skip-link" data-i18n="Skip to content">Skip to content</a>
 <div id="app">
 
   <div id="topbar" role="banner">
-    <div class="brand" aria-label="G-Bible">
+    <div class="brand">
       <img src="icon.png" alt="" width="36" height="36">
     </div>
     <nav class="tabs" id="nav" aria-label="Main navigation">
-      <button data-view="today" class="on" aria-label="Home">Home</button>
-      <button data-view="workspace" aria-label="Study workspace">Workspace</button>
-      <button data-view="search" aria-label="Search your library">Search</button>
-      <button data-view="guides" aria-label="Study guides">Guides</button>
-      <button data-view="ai" class="ai-only" aria-label="AI assistant">Assistant<span class="exp-pill" title="Still settling — needs your own provider key">Experimental</span></button>
+      <button data-view="today" class="on" aria-label="Home" data-i18n="Home">Home</button>
+      <button data-view="workspace" aria-label="Study workspace" data-i18n="Workspace">Workspace</button>
+      <button data-view="search" aria-label="Search your library" data-i18n="Search">Search</button>
+      <button data-view="guides" aria-label="Study guides" data-i18n="Guides">Guides</button>
+      <button data-view="ai" class="ai-only">Assistant<span class="exp-pill" title="Still settling — needs your own provider key">Experimental</span></button>
 
       <div class="nav-menu">
         <button class="menu-btn" data-menu="tools" aria-controls="menu-tools" aria-haspopup="true" aria-expanded="false">
@@ -31,97 +32,101 @@
         </button>
         <div class="menu-pop menu-wide" id="menu-tools">
           <div class="menu-group-label">Explore Scripture</div>
-          <button data-view="concordance">Concordance</button>
-          <button data-view="maps">Biblical maps</button>
+          <button data-view="concordance" data-i18n="Concordance">Concordance</button>
+          <button data-view="maps" data-i18n="Biblical maps">Biblical maps</button>
           <button data-view="ntuseot">New Testament use of the Old Testament</button>
-          <button data-view="wordlists">Word lists</button>
-          <button data-view="memorization">Verse memorization</button>
+          <button data-view="wordlists" data-i18n="Word lists">Word lists</button>
+          <button data-view="memorization" data-i18n="Verse memorization">Verse memorization</button>
 
           <div class="menu-divider"></div>
           <div class="menu-group-label">Text tools</div>
-          <button id="tc-copy-bible-verses">Copy Bible verses</button>
-          <button id="tc-text-comparison">Text comparison</button>
-          <button id="vf-visual-filters">Visual filters</button>
-          <button id="tc-info-tool">Information tool</button>
-          <button id="tc-books-search">Books search</button>
-          <button id="tc-search-synopsis">Search synopsis</button>
-          <button id="tc-insights">Insights</button>
+          <button id="tc-copy-bible-verses" data-i18n="Copy Bible verses">Copy Bible verses</button>
+          <button id="tc-text-comparison" data-i18n="Text comparison">Text comparison</button>
+          <button id="vf-visual-filters" data-i18n="Visual filters">Visual filters</button>
+          <button id="tc-info-tool" data-i18n="Information tool">Information tool</button>
+          <button id="tc-streaming-audio" data-i18n="Streaming audio…">Streaming audio…</button>
+          <button id="tc-local-audio" data-i18n="Local audio">Local audio…</button>
+          <button id="tc-books-search" data-i18n="Books search">Books search</button>
+          <button id="tc-search-synopsis" data-i18n="Search synopsis">Search synopsis</button>
+          <button id="tc-insights" data-i18n="Insights">Insights</button>
           <div class="menu-divider"></div>
           <div class="menu-group-label">Research & ministry</div>
-          <button id="tc-bibliography">Bibliography</button>
-          <button id="tc-sermon-import" title="Import a sermon into your sermon library (the same store the Sermon Manager uses)">Sermon import</button>
-          <button id="tc-sermon-documents" title="Browse sermons in your sermon library">Sermon documents</button>
-          <button id="tc-visual-copy">Visual copy</button>
-          <button id="tc-confessional-docs">Confessional documents</button>
-          <button id="tc-catholic-readings">Catholic daily readings</button>
-          <button id="tc-popular-quotes">Popular quotes</button>
+          <button id="tc-bibliography" data-i18n="Bibliography">Bibliography</button>
+          <button id="tc-sermon-import" title="Import a sermon into your sermon library (the same store the Sermon Manager uses)" data-i18n="Sermon import">Sermon import</button>
+          <button id="tc-sermon-documents" title="Browse sermons in your sermon library" data-i18n="Sermon documents">Sermon documents</button>
+          <button id="tc-visual-copy" data-i18n="Visual copy">Visual copy</button>
+          <button id="tc-confessional-docs" data-i18n="Confessional documents">Confessional documents</button>
+          <button id="tc-catholic-readings" data-i18n="Catholic daily readings">Catholic daily readings</button>
+          <button id="tc-popular-quotes" data-i18n="Popular quotes">Popular quotes</button>
         </div>
       </div>
 
       <div class="nav-menu">
-        <button class="menu-btn" data-menu="documents" aria-controls="menu-documents" aria-haspopup="true" aria-expanded="false">
+        <button class="menu-btn" data-menu="documents" aria-controls="menu-documents" aria-haspopup="true" aria-expanded="false" data-i18n="My study">
           My study
         </button>
         <div class="menu-pop" id="menu-documents">
           <div class="menu-group-label">Personal study</div>
-          <button data-view="notes">Notes &amp; highlights</button>
-          <button data-view="favorites">Favorites</button>
-          <button data-view="canvas">Canvas</button>
-          <button data-view="organise">Organise &amp; collections</button>
-          <button data-view="clippings">Clippings</button>
+          <button data-view="notes" data-i18n="Notes &amp; highlights">Notes &amp; highlights</button>
+          <button data-view="favorites" data-i18n="Favorites">Favorites</button>
+          <button data-view="canvas" data-i18n="Canvas">Canvas</button>
+          <button data-view="organise" data-i18n="Organise &amp; collections">Organise &amp; collections</button>
+          <button data-view="clippings" data-i18n="Clippings">Clippings</button>
           <div class="menu-divider"></div>
           <div class="menu-group-label">Growth &amp; preparation</div>
-          <button data-view="workflows">Study workflows</button>
-          <button data-view="sermon-manager">Sermon manager</button>
-          <button data-view="plans">Reading plans</button>
-          <button data-view="devotions">Devotional creator</button>
-          <button data-view="prayer">Prayer lists</button>
+          <button data-view="workflows" data-i18n="Study workflows">Study workflows</button>
+          <button data-view="sermon-manager" data-i18n="Sermon manager">Sermon manager</button>
+          <button data-view="plans" data-i18n="Reading plans">Reading plans</button>
+          <button data-view="devotions" data-i18n="Devotional creator">Devotional creator</button>
+          <button data-view="prayer" data-i18n="Prayer lists">Prayer lists</button>
         </div>
       </div>
 
       <div class="nav-menu">
-        <button class="menu-btn" data-menu="library" aria-controls="menu-library" aria-haspopup="true" aria-expanded="false">
+        <button class="menu-btn" data-menu="library" aria-controls="menu-library" aria-haspopup="true" aria-expanded="false" data-i18n="Library">
           Library
         </button>
         <div class="menu-pop" id="menu-library">
-          <button data-view="library">My library</button>
-          <button data-view="store">Resource store</button>
+          <button data-view="library" data-i18n="My library">My library</button>
+          <button data-view="store" data-i18n="Resource store">Resource store</button>
         </div>
       </div>
 
       <div class="nav-menu">
-        <button class="menu-btn" data-menu="settings" aria-controls="menu-settings" aria-haspopup="true" aria-expanded="false">
+        <button class="menu-btn" data-menu="settings" aria-controls="menu-settings" aria-haspopup="true" aria-expanded="false" data-i18n="Settings">
           Settings
         </button>
         <div class="menu-pop" id="menu-settings">
-          <button data-view="apis">API settings</button>
+          <button data-view="apis" data-i18n="API settings">API settings</button>
           <button data-view="aisettings">AI Assistant<span class="exp-pill" title="Optional — enable it in Settings">Experimental</span></button>
           <button data-view="sync">Synchronization<span class="exp-pill" title="Still settling — sync only folders you trust">Experimental</span></button>
-          <button data-view="logs">Logs</button>
+          <button data-view="logs" data-i18n="Logs">Logs</button>
           <div class="menu-divider"></div>
-          <button id="menu-passage-guide">Passage guide</button>
-          <button id="menu-appearance">Appearance</button>
-          <button id="menu-ra-settings">Read aloud settings</button>
+          <button id="menu-passage-guide" data-i18n="Passage guide">Passage guide</button>
+          <button id="menu-preferences" data-i18n="Preferences">Preferences</button>
+          <button id="menu-a11y">Accessibility check</button>
+          <button id="menu-appearance" data-i18n="Appearance">Appearance</button>
+          <button id="menu-ra-settings" data-i18n="Read aloud settings">Read aloud settings</button>
           <div class="menu-divider"></div>
-          <button id="menu-about" title="About G-Bible">About G-Bible</button>
+          <button id="menu-about" title="About G-Bible" data-i18n="About G-Bible">About G-Bible</button>
         </div>
       </div>
     </nav>
 
     <div class="spacer"></div>
     <div id="install-spinner" class="install-spinner" hidden aria-label="Installing"></div>
-    <button id="top-export" class="btn tiny" title="Export or print what you are looking at">Export…</button>
-    <button id="status-errors" class="status-errors" hidden>Error(s) found</button>
-    <div class="row tiny muted" id="status"></div>
+    <button id="top-export" class="btn tiny" title="Export or print what you are looking at" data-i18n="Export…">Export…</button>
+    <button id="status-errors" class="status-errors" hidden data-i18n="Error(s) found">Error(s) found</button>
+    <div class="row tiny muted" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 
-  <div id="main">
+  <main id="main" tabindex="-1">
 
     <!-- =========================================================== TODAY -->
     <div class="view on" id="v-today">
       <div class="view-head">
         <h2 id="d-title">Today</h2> <span id="d-lib" class="view-sub">Your study day at a glance</span>
-        <button class="btn tiny" id="d-refresh" title="Refresh Home">Refresh</button>
+        <button class="btn tiny" id="d-refresh" title="Refresh Home" data-i18n="Refresh">Refresh</button>
         <button class="btn tiny" id="d-hidden" title="Hidden tiles" aria-label="Hidden tiles"
                 aria-expanded="false" hidden>
           <span aria-hidden="true">⚙</span><span id="d-hidden-count" class="dash-gear-count" hidden></span>
@@ -165,17 +170,17 @@
         <h2>Workspace <span class="view-sub">Multiple resources, side by side — linked together.</span></h2>
       </div>
       <div class="workspace-bar" id="workspace-bar" role="toolbar" aria-label="Workspace tools">
-        <button class="btn tiny" id="ws-layouts" title="Layouts and arrangements">Layouts</button>
-        <button class="btn tiny" id="ws-clearlinks" title="Clear all link sets">Clear links</button>
-        <button class="btn tiny" id="ws-closeall" title="Close every pane (keeps one empty tile)">Close all panes</button>
-        <button class="btn tiny" id="ws-fullscreen" title="Fullscreen reading of the first pane">Fullscreen</button>
-        <button class="btn tiny" id="ws-guidepane" title="Open Passage in a pane">Passage pane</button>
-        <button class="btn tiny" id="ws-wordstudypane" title="Open Word Study in a pane">Word Study pane</button>
-        <button class="btn tiny" id="ws-printpane" title="Print the focused pane">Print pane</button>
-        <button class="btn tiny" id="ws-reopen" title="Reopen the last resource you closed">Reopen last</button>
+        <button class="btn tiny" id="ws-layouts" title="Layouts and arrangements" data-i18n="Layouts">Layouts</button>
+        <button class="btn tiny" id="ws-clearlinks" title="Clear all link sets" data-i18n="Clear links">Clear links</button>
+        <button class="btn tiny" id="ws-closeall" title="Close every pane (keeps one empty tile)" data-i18n="Close all panes">Close all panes</button>
+        <button class="btn tiny" id="ws-fullscreen" title="Fullscreen reading of the first pane" data-i18n="Fullscreen">Fullscreen</button>
+        <button class="btn tiny" id="ws-guidepane" title="Open Passage in a pane" data-i18n="Passage pane">Passage pane</button>
+        <button class="btn tiny" id="ws-wordstudypane" title="Open Word Study in a pane" data-i18n="Word Study pane">Word Study pane</button>
+        <button class="btn tiny" id="ws-printpane" title="Print the focused pane" data-i18n="Print pane">Print pane</button>
+        <button class="btn tiny" id="ws-reopen" title="Reopen the last resource you closed" data-i18n="Reopen last">Reopen last</button>
 
         <span class="spacer"></span>
-        <span class="tiny muted" id="ws-status"></span>
+        <span class="tiny muted" id="ws-status" role="status" aria-live="polite" aria-atomic="true"></span>
       </div>
       <div id="tiles"></div>
     </div>
@@ -186,97 +191,36 @@
         <h2>Search <span class="view-sub">Search across your installed library.</span></h2>
       </div>
       <div class="search-bar">
-        <!-- Search type selector: 8 experiences, each with its own query,
-             filters, and results. Switching preserves each type's query. -->
-        <div class="stype-group">
-          <button class="stype-btn active" data-type="all" title="All Search — combined results from supported sources">All</button>
-          <button class="stype-btn" data-type="bible" title="Bible Search — Bible-specific queries, translation selection, passage restrictions">Bible</button>
-          <button class="stype-btn" data-type="books" title="Books Search — search installed books, collections, and resource filters">Books</button>
-          <button class="stype-btn" data-type="morph" title="Morph Search — Hebrew and Greek lemmas, morphology, grammatical forms">Morph</button>
-          <button class="stype-btn" data-type="topics" title="Topics — people, places, subjects, and related references">Topics</button>
-          <button class="stype-btn" data-type="media" title="Media — search images and visual resources">Media</button>
-          <button class="stype-btn" data-type="documents" title="Documents — search notes, sermons, and personal study documents">Documents</button>
-          <button class="stype-btn" data-type="maps" title="Maps — biblical locations and geographic resources">Maps</button>
-        </div>
-
-        <input type="search" id="sq" placeholder="Search… try: faith AND lord · &quot;exact phrase&quot; · strongs:G2316" spellcheck="false">
-        <input type="search" id="s-morph-word" placeholder="word @ form (e.g. λογος@V-PAI-3S)" style="display:none;flex:1;margin-left:8px">
-
-        <!-- Type-specific filters. Shown/hidden by the active search type. -->
-        <div id="s-filters-all" class="s-filters">
-          <button id="s-scope" title="Which resources to search">All</button>
-          <select id="s-range" title="Limit the search to a range of books">
+        <!-- One query box, one filter strip.  Extra sources are optional chips
+             and are queried alongside the text index, not eight separate modes. -->
+        <input type="search" id="sq" aria-keyshortcuts="Control+F Meta+F" placeholder="Words, passages, strongs:G2316, morph:V-PAI-3S…" spellcheck="false" aria-label="Words, passages, strongs:G2316, morph:V-PAI-3S…">
+        <div class="s-filters" id="s-filters-all">
+          <button id="s-scope" title="Which resources to search" data-i18n="All">All</button>
+          <select id="s-range" title="Limit the search to a range of books" aria-label="Limit the search to a range of books">
             <option value="">Every book</option>
           </select>
-          <button id="s-case" title="Match case">Aa</button>
+          <button id="s-case" title="Match case" data-i18n="Aa">Aa</button>
           <button id="s-forms" title="Match all forms (stemming)">*</button>
-          <button id="s-inferred" title="Include pronoun-resolved role matches">Inferred</button>
-          <button id="s-ctx" title="Show surrounding verses">Context</button>
+          <button id="s-inferred" title="Include pronoun-resolved role matches" data-i18n="Inferred">Inferred</button>
+          <button id="s-ctx" title="Show surrounding verses" data-i18n="Context">Context</button>
         </div>
-
-        <div id="s-filters-bible" class="s-filters" style="display:none">
-          <select id="s-bible-translation" title="Translation to search">
-            <option value="">All translations</option>
-          </select>
-          <input type="search" id="s-bible-passage" placeholder="Passage, e.g. John 3:16" title="Limit to a Bible passage">
+        <div class="s-sources" id="s-sources" title="Other library sources to include">
+          <button class="src-chip on" data-source="topics" data-i18n="Topics">Topics</button>
+          <button class="src-chip on" data-source="places" data-i18n="Places">Places</button>
+          <button class="src-chip" data-source="notes" data-i18n="Notes">Notes</button>
+          <button class="src-chip" data-source="images" data-i18n="Images">Images</button>
+          <button class="src-chip" id="s-original" title="Type a transliteration and pick the original word" data-i18n="Greek / Hebrew">Greek / Hebrew</button>
+          <button class="src-chip" id="s-morph-builder" title="Build a morphology pattern" data-i18n="Morph builder">Morph builder</button>
         </div>
-
-        <div id="s-filters-books" class="s-filters" style="display:none">
-          <select id="s-books-collection" title="Filter by collection">
-            <option value="">All collections</option>
-          </select>
-          <select id="s-books-type" title="Filter by resource type">
-            <option value="">All types</option>
-          </select>
-        </div>
-
-        <div id="s-filters-morph" class="s-filters" style="display:none">
-          <select id="s-morph-resource" title="Tagged resource to search">
-            <option value="">All tagged resources</option>
-          </select>
-          <input type="search" id="s-morph-passage" placeholder="Passage, e.g. John 1" title="Limit to a Bible passage">
-        </div>
-
-        <div id="s-filters-topics" class="s-filters" style="display:none">
-          <select id="s-topics-source" title="Topic source filter">
-            <option value="">All sources</option>
-          </select>
-        </div>
-
-        <div id="s-filters-media" class="s-filters" style="display:none">
-          <select id="s-media-source" title="Image source">
-            <option value="">All sources</option>
-          </select>
-          <select id="s-media-license" title="License filter">
-            <option value="">All licenses</option>
-          </select>
-        </div>
-
-        <div id="s-filters-documents" class="s-filters" style="display:none">
-          <select id="s-docs-kind" title="Document kind">
-            <option value="">All kinds</option>
-            <option value="note">Notes</option>
-            <option value="sermon">Sermons</option>
-            <option value="prayer">Prayers</option>
-            <option value="journal">Journal</option>
-          </select>
-        </div>
-
-        <div id="s-filters-maps" class="s-filters" style="display:none">
-          <select id="s-map-type" title="Place type">
-            <option value="">All places</option>
-          </select>
-        </div>
-
         <select id="s-sort" aria-label="Sort order">
           <option value="relevance">Relevance</option>
           <option value="passage">Passage order</option>
           <option value="resource">By resource</option>
         </select>
-        <button id="s-go" class="btn primary">Search</button>
-        <button id="s-browse" title="Build a search without remembering the syntax">Browse</button>
-        <button id="s-save" title="Keep this search">Save</button>
-        <button id="s-smart" class="ai-only" title="Type a question in plain English; the model turns it into a query for your library">Ask AI</button>
+        <button id="s-go" class="btn primary" data-i18n="Search">Search</button>
+        <button id="s-browse" title="Build a search without remembering the syntax" data-i18n="Browse">Browse</button>
+        <button id="s-save" title="Keep this search" data-i18n="Save">Save</button>
+        <button id="s-smart" class="ai-only" title="Type a question in plain English; the model turns it into a query for your library" data-i18n="Ask AI">Ask AI</button>
       </div>
       <div class="search-body">
         <div class="search-extras">
@@ -284,10 +228,10 @@
             <details class="ct-details">
               <summary>Clause search — where a word stands in the grammar</summary>
               <div class="st-tools" style="gap:6px;flex-wrap:wrap;margin:8px 0">
-                <input type="search" id="cl-a" placeholder="a word" style="width:130px">
-                <input type="search" id="cl-b" placeholder="another word (optional)" style="width:150px">
-                <input type="search" id="cl-book" placeholder="book, e.g. John" style="width:110px">
-                <select id="cl-rel" title="What the two words must be to each other">
+                <input type="search" id="cl-a" placeholder="a word" style="width:130px" aria-label="a word">
+                <input type="search" id="cl-b" placeholder="another word (optional)" style="width:150px" aria-label="another word (optional)">
+                <input type="search" id="cl-book" placeholder="book, e.g. John" style="width:110px" aria-label="book, e.g. John">
+                <select id="cl-rel" title="What the two words must be to each other" aria-label="What the two words must be to each other">
                   <option value="object">is the object of a verb</option>
                   <option value="subject">is the subject of a verb</option>
                   <option value="prepositional">is the object of a preposition</option>
@@ -295,16 +239,16 @@
                   <option value="different">stand in different clauses</option>
                   <option value="sentence">are in one sentence</option>
                 </select>
-                <button class="btn primary" id="cl-go">Find</button>
-                <button class="btn" id="cl-diagram" title="Lay out a verse by clause and part of speech">Sentence diagram</button>
+                <button class="btn primary" id="cl-go" data-i18n="Find">Find</button>
+                <button class="btn" id="cl-diagram" title="Lay out a verse by clause and part of speech" data-i18n="Sentence diagram">Sentence diagram</button>
               </div>
               <div class="st-tools" style="gap:6px;flex-wrap:wrap;margin:0 0 8px">
                 <span class="tiny muted">Build from a verse:</span>
-                <input type="search" id="cl-ref" placeholder="ref, e.g. Jn 3:16" style="width:130px">
-                <button class="btn" id="cl-load">Load words</button>
-                <select id="cl-wa" title="First word, from the verse" style="max-width:130px"></select>
-                <select id="cl-wb" title="Second word, from the verse" style="max-width:130px"></select>
-                <button class="btn" id="cl-use">Use these</button>
+                <input type="search" id="cl-ref" placeholder="ref, e.g. Jn 3:16" style="width:130px" aria-label="ref, e.g. Jn 3:16">
+                <button class="btn" id="cl-load" data-i18n="Load words">Load words</button>
+                <select id="cl-wa" title="First word, from the verse" style="max-width:130px" aria-label="First word, from the verse"></select>
+                <select id="cl-wb" title="Second word, from the verse" style="max-width:130px" aria-label="Second word, from the verse"></select>
+                <button class="btn" id="cl-use" data-i18n="Use these">Use these</button>
               </div>
               <div id="clause-parser" class="tiny muted" style="margin:2px 0 6px"></div>
               <div id="clause-results"></div>
@@ -313,8 +257,8 @@
           <div class="search-tpl" id="search-tpl"></div>
         </div>
         <div class="search-main">
-          <div class="smartnotes" id="search-hint" style="display:none"></div>
-          <div class="search-help" id="search-help"></div>
+          <div class="smartnotes" id="search-hint" role="status" aria-live="polite" aria-atomic="true" style="display:none"></div>
+          <div class="search-help" id="search-help" tabindex="0"></div>
           <div class="search-results" id="search-results">
             <div class="empty">Type a query. Operators: <code>AND OR NOT</code>,
               <code>NEAR</code>, <code>WITHIN n WORDS|CHARS</code>,
@@ -334,8 +278,8 @@
       <div class="view-col">
         <div class="store-head">
           <div class="store-filters">
-            <label>New Testament <select id="ou-nt"></select></label>
-            <label>Old Testament <select id="ou-ot"></select></label>
+            <label>New Testament <select id="ou-nt" aria-label="Search"></select></label>
+            <label>Old Testament <select id="ou-ot" aria-label="Search"></select></label>
             <div class="spacer"></div>
           </div>
         </div>
@@ -354,32 +298,32 @@
       <div class="maps-wrap">
         <aside class="maps-side">
           <div class="maps-find">
-            <input type="search" id="mp-find" placeholder="Find a place… name, also-called, or verse" autocomplete="off">
-            <span id="mp-count" class="tiny muted"></span>
+            <input type="search" id="mp-find" placeholder="Find a place… name, also-called, or verse" autocomplete="off" aria-label="Find a place… name, also-called, or verse">
+            <span id="mp-count" class="tiny muted" role="status" aria-live="polite" aria-atomic="true"></span>
           </div>
           <div class="maps-era" role="group" aria-label="Testament filter">
-            <button class="on" data-era="all">All</button>
-            <button data-era="ot">Old Testament</button>
-            <button data-era="nt">New Testament</button>
-            <button data-era="shared">Both</button>
+            <button class="on" data-era="all" data-i18n="All">All</button>
+            <button data-era="ot" data-i18n="Old Testament">Old Testament</button>
+            <button data-era="nt" data-i18n="New Testament">New Testament</button>
+            <button data-era="shared" data-i18n="Both">Both</button>
           </div>
           <div class="maps-results" id="mp-places"></div>
           <details class="maps-sec" id="mp-sec-scans">
-            <summary>Historical maps (scans)</summary>
+            <summary data-i18n="Historical maps (scans)">Historical maps (scans)</summary>
             <p class="tiny muted maps-sec-note">Flat scans you can
               align with two known places — a scan has no coordinates
               until then.</p>
             <div class="mp-maps" id="mp-maps"></div>
           </details>
           <details class="maps-sec" id="mp-sec-geo">
-            <summary>Modern map lookup</summary>
+            <summary data-i18n="Modern map lookup">Modern map lookup</summary>
             <p class="tiny muted maps-sec-note">Today's OpenStreetMap, for
               the names the Bible gazetteer does not carry.</p>
             <div class="row">
-              <input type="search" id="mp-geo-q" placeholder="e.g. Bethlehem" autocomplete="off">
-              <button class="btn" id="mp-geo-go">Look up</button>
+              <input type="search" id="mp-geo-q" placeholder="e.g. Bethlehem" autocomplete="off" aria-label="e.g. Bethlehem">
+              <button class="btn" id="mp-geo-go" data-i18n="Look up">Look up</button>
             </div>
-            <label class="tiny maps-geo-near"><input type="checkbox" id="mp-geo-near" checked> Near East only</label>
+            <label class="tiny maps-geo-near"><input type="checkbox" id="mp-geo-near" checked aria-label="Search"> Near East only</label>
             <div id="mp-geo-out" class="mp-geo-out"></div>
           </details>
           <div class="maps-foot tiny muted">Place data CC BY 4.0 · OpenBible Geography · Map tiles © Esri</div>
@@ -389,7 +333,7 @@
             <h2 id="mp-title">Bible lands</h2>
             <div class="spacer"></div>
             <span id="mp-badges"></span>
-            <button class="btn tiny" id="mp-back" style="display:none">← Bible map</button>
+            <button class="btn tiny" id="mp-back" style="display:none" data-i18n="← Bible map">← Bible map</button>
           </div>
           <div id="mp-stage" class="mp-stage"></div>
           <div id="mp-mapnote" class="mp-mapnote"></div>
@@ -406,10 +350,10 @@
       <div class="view-col">
         <div class="store-head">
           <div class="store-filters">
-            <label>Resource <select id="cg-mod"></select></label>
-            <label>Chapter <input id="cg-ref" value="John 3" size="10"></label>
-            <input type="search" id="cg-word" placeholder="Look up one word (blank lists all)">
-            <label><input type="checkbox" id="cg-tagged"> tagged words only</label>
+            <label>Resource <select id="cg-mod" aria-label="Search"></select></label>
+            <label>Chapter <input id="cg-ref" value="John 3" size="10" aria-label="Search"></label>
+            <input type="search" id="cg-word" placeholder="Look up one word (blank lists all)" aria-label="Look up one word (blank lists all)">
+            <label><input type="checkbox" id="cg-tagged" aria-label="Search"> tagged words only</label>
             <div class="spacer"></div>
           </div>
         </div>
@@ -428,23 +372,23 @@
       <div class="view-col">
         <div class="store-head">
           <div class="store-filters">
-            <label>Type <select id="l-type"><option value="">All types</option></select></label>
-            <label>Language <select id="l-lang"><option value="">All languages</option></select></label>
-            <label>Repository <select id="l-src"><option value="">All sources</option></select></label>
-            <input type="search" id="l-q" placeholder="Filter installed material">
-            <label><input type="checkbox" id="l-detail"> Details</label>
+            <label>Type <select id="l-type" aria-label="Search"><option value="">All types</option></select></label>
+            <label>Language <select id="l-lang" aria-label="Search"><option value="">All languages</option></select></label>
+            <label>Repository <select id="l-src" aria-label="Search"><option value="">All sources</option></select></label>
+            <input type="search" id="l-q" placeholder="Filter installed material" aria-label="Filter installed material">
+            <label><input type="checkbox" id="l-detail" aria-label="Search"> Details</label>
             <div class="spacer"></div>
-            <button class="btn" id="l-biblio">Bibliography</button>
-            <button class="btn" id="l-cite">Citations</button>
-            <button class="btn" id="l-attr">Attribution</button>
+            <button class="btn" id="l-biblio" data-i18n="Bibliography">Bibliography</button>
+            <button class="btn" id="l-cite" data-i18n="Citations">Citations</button>
+            <button class="btn" id="l-attr" data-i18n="Attribution">Attribution</button>
             <button class="btn" id="l-tags"
-              title="Label your own modules with your own tags">Tags</button>
+              title="Label your own modules with your own tags" data-i18n="Tags">Tags</button>
             <button class="btn" id="l-avail"
-              title="What your library holds, as a grid">Coverage</button>
+              title="What your library holds, as a grid" data-i18n="Coverage">Coverage</button>
             <button class="btn" id="l-prio"
-              title="Decide which commentary leads">Prioritise</button>
+              title="Decide which commentary leads" data-i18n="Prioritise">Prioritise</button>
             <button class="btn" id="l-cat"
-              title="Print or export everything you have installed">Catalogue</button>
+              title="Print or export everything you have installed" data-i18n="Catalogue">Catalogue</button>
           </div>
         </div>
         <div class="store-body">
@@ -464,24 +408,24 @@
           <div class="store-filters">
             <label class="repo-pick">Repository
               <span class="repo-combo">
-                <select id="f-repo"></select>
+                <select id="f-repo" aria-label="Search"></select>
                 <span class="repo-btns" style="display:inline-flex;gap:4px">
                   <button class="btn" id="f-repo-add"
                           title="Add a repository to the browser"
                           aria-label="Add repository">+</button>
                   <button class="btn danger" id="f-repo-del"
                           title="Remove this repository from the browser"
-                          aria-label="Remove repository">&#8722;</button>
+                          aria-label="Remove repository" data-i18n="−">&#8722;</button>
                 </span>
               </span>
             </label>
-            <label>Goes in <select id="f-slot"><option value="">Everything</option></select></label>
-            <label>Language <select id="f-lang"><option value="">All languages</option></select></label>
-            <label>Category <select id="f-cat"><option value="">All categories</option></select></label>
-            <label>Subject <select id="f-subj"><option value="">All subjects</option></select></label>
-            <input type="search" id="f-q" placeholder="Search the catalogue">
-            <label><input type="checkbox" id="f-inst"> Installed only</label>
-            <label>Sort <select id="f-sort">
+            <label>Goes in <select id="f-slot" aria-label="Search"><option value="">Everything</option></select></label>
+            <label>Language <select id="f-lang" aria-label="Search"><option value="">All languages</option></select></label>
+            <label>Category <select id="f-cat" aria-label="Search"><option value="">All categories</option></select></label>
+            <label>Subject <select id="f-subj" aria-label="Search"><option value="">All subjects</option></select></label>
+            <input type="search" id="f-q" placeholder="Search the catalogue" aria-label="Search the catalogue">
+            <label><input type="checkbox" id="f-inst" aria-label="Search"> Installed only</label>
+            <label>Sort <select id="f-sort" aria-label="Search">
               <option value="slot">Where it goes</option>
               <option value="title">Title</option>
               <option value="lang">Language</option>
@@ -491,11 +435,11 @@
               <option value="category">Category</option>
             </select></label>
             <div class="spacer"></div>
-            <button class="btn" id="f-import">Import a file…</button>
-            <button class="btn" id="f-updates">Check updates</button>
-            <button class="btn" id="f-sync">Refresh catalogues</button>
+            <button class="btn" id="f-import" data-i18n="Import a file…">Import a file…</button>
+            <button class="btn" id="f-updates" data-i18n="Check updates">Check updates</button>
+            <button class="btn" id="f-sync" data-i18n="Refresh catalogues">Refresh catalogues</button>
             <button class="btn" id="f-transfers"
-              title="What has been downloaded, imported and changed">Transfers</button>
+              title="What has been downloaded, imported and changed" data-i18n="Transfers">Transfers</button>
           </div>
         </div>
         <div class="store-body">
@@ -516,7 +460,7 @@
     <!-- ====================================================== SYNC -->
     <div class="view" id="v-sync">
       <div class="view-head">
-        <h2>Sync <span class="view-sub">Keep your study data in sync across devices.</span> <span id="sync-summary" class="tiny muted"></span></h2>
+        <h2>Sync <span class="view-sub">Move your study data: between installs, through a shared folder, by pack, or in from another app.</span> <span id="sync-summary" class="tiny muted"></span></h2>
       </div>
       <div class="sync-wrap" id="sync-body"></div>
     </div>
@@ -526,8 +470,8 @@
       <div class="view-head">
         <h2>Logs <span class="view-sub">Errors G-Bible ran into, kept only on this machine.</span></h2>
         <div class="view-actions">
-          <button class="btn" id="logs-clear">Clear logs</button>
-          <button class="btn" id="logs-close">Close</button>
+          <button class="btn" id="logs-clear" data-i18n="Clear logs">Clear logs</button>
+          <button class="btn" id="logs-close" data-i18n="Close">Close</button>
         </div>
       </div>
       <div class="view-body" id="logs-body"></div>
@@ -557,22 +501,22 @@
               <option value="syntax">Syntax</option>
               <option value="counsel">Counseling</option>
             </select>
-            <input type="search" id="g-ref" placeholder="e.g. John 3" style="width:130px">
-            <input type="search" id="g-name" placeholder="e.g. David" style="width:130px;display:none">
+            <input type="search" id="g-ref" placeholder="e.g. John 3" style="width:130px" aria-label="e.g. John 3">
+            <input type="search" id="g-name" placeholder="e.g. David" style="width:130px;display:none" aria-label="e.g. David">
             <span id="g-morph" class="tiny muted" style="display:none"></span>
-            <input type="search" id="g-term" placeholder="a topic, e.g. grief" style="width:150px;display:none">
-            <input type="search" id="g-eusec" placeholder="Ammonian number, e.g. 4.1" style="width:150px;display:none">
+            <input type="search" id="g-term" placeholder="a topic, e.g. grief" style="width:150px;display:none" aria-label="a topic, e.g. grief">
+            <input type="search" id="g-eusec" placeholder="Ammonian number, e.g. 4.1" style="width:150px;display:none" aria-label="Ammonian number, e.g. 4.1">
             <select id="g-eus" style="display:none" aria-label="Choose an Eusebian table">
               <option value="">All ten tables</option>
             </select>
-            <button class="btn" id="g-browser" type="button">Bible Browser</button>
-            <button class="btn" id="g-obrowser" type="button">Outline Browser</button>
-            <button class="btn" id="g-refscan" type="button">Reference Scanner</button>
-            <button class="btn" id="g-namesgod" type="button">Names for God</button>
-            <button class="btn" id="g-sensesearch" type="button">Sense Search</button>
-            <button class="btn" id="g-syntax" type="button" title="Opens clause search in the Search view">Clause search →</button>
+            <button class="btn" id="g-browser" type="button" data-i18n="Bible Browser">Bible Browser</button>
+            <button class="btn" id="g-obrowser" type="button" data-i18n="Outline Browser">Outline Browser</button>
+            <button class="btn" id="g-refscan" type="button" data-i18n="Reference Scanner">Reference Scanner</button>
+            <button class="btn" id="g-namesgod" type="button" data-i18n="Names for God">Names for God</button>
+            <button class="btn" id="g-sensesearch" type="button" data-i18n="Sense Search">Sense Search</button>
+            <button class="btn" id="g-syntax" type="button" title="Opens clause search in the Search view" data-i18n="Clause search →">Clause search →</button>
             <button class="btn" id="g-oexport" style="display:none"
-                    title="Open this outline in Word, Pages, LibreOffice or PowerPoint">Export</button>
+                    title="Open this outline in Word, Pages, LibreOffice or PowerPoint" data-i18n="Export">Export</button>
             <select id="g-trad" aria-label="Choose a canon">
               <option value="66">Protestant 66</option>
               <option value="39">Protestant 39</option>
@@ -582,7 +526,7 @@
             </select>
           </div>
         </div>
-        <div id="g-body" class="guides-body"></div>
+        <div id="g-body" class="guides-body" tabindex="0"></div>
       </div>
     </div>
     <!-- ====================================================== ORGANISE -->
@@ -616,7 +560,7 @@
               <option value="bible">Verses per translation</option>
               <option value="word">A word, by book</option>
             </select>
-            <input type="search" id="o-word" placeholder="G2316" style="display:none;width:90px">
+            <input type="search" id="o-word" placeholder="G2316" style="display:none;width:90px" aria-label="G2316">
           </div>
         </div>
         <div class="store-body">
@@ -634,7 +578,7 @@
       <div class="view-col">
         <div class="store-head">
           <div style="display:flex;gap:6px;align-items:center">
-            <label class="tiny muted" for="sm-tab">Open</label>
+            <label class="tiny muted" for="sm-tab" data-i18n="Open">Open</label>
             <select id="sm-tab">
               <option value="sermon-manager" selected>Sermon Manager</option>
               <option value="sermons">Sermons</option>
@@ -655,20 +599,20 @@
         <div class="store-head">
           <div class="store-filters">
             <input type="search" id="md-q" placeholder="a place, a person, a subject"
-                   style="width:240px">
-            <select id="md-lic" title="Which licences to show">
+                   style="width:240px" aria-label="a place, a person, a subject">
+            <select id="md-lic" title="Which licences to show" aria-label="Which licences to show">
               <option value="">Licences permitting reuse</option>
               <option value="cc0,pdm,by,by-sa">Include share-alike</option>
               <option value="cc0,pdm,by,by-sa,by-nc">Everything</option>
             </select>
-            <select id="md-kind" title="Images or audio">
+            <select id="md-kind" title="Images or audio" aria-label="Images or audio">
               <option value="images">Images</option>
               <option value="audio">Audio</option>
             </select>
-            <select id="md-src" title="Which source to search"><option value="">All sources</option></select>
-            <button class="btn" id="md-go">Search</button>
+            <select id="md-src" title="Which source to search" aria-label="Which source to search"><option value="">All sources</option></select>
+            <button class="btn" id="md-go" data-i18n="Search">Search</button>
             <div class="spacer"></div>
-            <span class="tiny muted" id="md-count"></span>
+            <span class="tiny muted" id="md-count" role="status" aria-live="polite" aria-atomic="true"></span>
           </div>
         </div>
         <div class="store-body" style="flex-direction:column;overflow:auto">
@@ -687,8 +631,8 @@
       <div class="view-col">
        <div class="store-head">
         <div class="store-filters">
-          <input type="search" id="wl-q" placeholder="Filter lists">
-          <label>Show up to <select id="wl-limit">
+          <input type="search" id="wl-q" placeholder="Filter lists" aria-label="Filter lists">
+          <label>Show up to <select id="wl-limit" aria-label="Search">
             <option value="500">500</option>
             <option value="1500" selected>1500</option>
             <option value="5000">5000</option>
@@ -711,9 +655,9 @@
       <div class="view-col">
        <div class="tiny muted" style="margin:0 0 8px 0">Add one from any passage, or type a reference below.</div>
        <div class="row" style="gap:8px;margin:8px 0">
-         <input id="mem-ref" placeholder="Reference, e.g. John 3:16" style="flex:1">
-         <button class="btn primary" id="mem-add">Add card</button>
-         <button class="btn" id="mem-review">Review due now</button>
+         <input id="mem-ref" placeholder="Reference, e.g. John 3:16" style="flex:1" aria-label="Reference, e.g. John 3:16">
+         <button class="btn primary" id="mem-add" data-i18n="Add card">Add card</button>
+         <button class="btn" id="mem-review" data-i18n="Review due now">Review due now</button>
        </div>
        <div id="mem-stats" class="tiny muted" style="margin-bottom:8px"></div>
        <div id="mem-body"></div>
@@ -756,18 +700,18 @@
             <div class="org-card">
               <div class="org-h"><b>1 · Pick your book</b></div>
               <div class="dc-form">
-                <label class="dc-label" for="dc-book">Book</label>
+                <label class="dc-label" for="dc-book" data-i18n="Book">Book</label>
                 <select id="dc-book" class="dc-input"></select>
-                <label class="dc-label" for="dc-scope">Part</label>
+                <label class="dc-label" for="dc-scope" data-i18n="Part">Part</label>
                 <select id="dc-scope" class="dc-input"></select>
               </div>
             </div>
             <div class="org-card">
               <div class="org-h"><b>2 · Pick the dates</b></div>
               <div class="dc-form">
-                <label class="dc-label" for="dc-start">Start</label>
+                <label class="dc-label" for="dc-start" data-i18n="Start">Start</label>
                 <input type="text" id="dc-start" class="dc-input" placeholder="YYYY-MM-DD">
-                <label class="dc-label" for="dc-months">Finish after</label>
+                <label class="dc-label" for="dc-months" data-i18n="Finish after">Finish after</label>
                 <select id="dc-months" class="dc-input">
                   <option value="1">1 month</option>
                   <option value="2">2 months</option>
@@ -782,35 +726,35 @@
                   <option value="11">11 months</option>
                   <option value="12">12 months</option>
                 </select>
-                <label class="dc-label" for="dc-finish">Finish</label>
+                <label class="dc-label" for="dc-finish" data-i18n="Finish">Finish</label>
                 <input type="text" id="dc-finish" class="dc-input" placeholder="YYYY-MM-DD">
               </div>
               <div class="tiny muted" style="margin:6px 2px">Pick a number of months and the finish date follows the start date. You can change the finish by hand instead.</div>
               <div class="dc-days-row">
                 <span class="tiny muted">Read on</span>
                 <div class="dc-days" id="dc-days">
-                  <button class="dc-day on" data-w="1" type="button">Mon</button>
-                  <button class="dc-day on" data-w="2" type="button">Tue</button>
-                  <button class="dc-day on" data-w="3" type="button">Wed</button>
-                  <button class="dc-day on" data-w="4" type="button">Thu</button>
-                  <button class="dc-day on" data-w="5" type="button">Fri</button>
-                  <button class="dc-day on" data-w="6" type="button">Sat</button>
-                  <button class="dc-day on" data-w="0" type="button">Sun</button>
+                  <button class="dc-day on" data-w="1" type="button" data-i18n="Mon">Mon</button>
+                  <button class="dc-day on" data-w="2" type="button" data-i18n="Tue">Tue</button>
+                  <button class="dc-day on" data-w="3" type="button" data-i18n="Wed">Wed</button>
+                  <button class="dc-day on" data-w="4" type="button" data-i18n="Thu">Thu</button>
+                  <button class="dc-day on" data-w="5" type="button" data-i18n="Fri">Fri</button>
+                  <button class="dc-day on" data-w="6" type="button" data-i18n="Sat">Sat</button>
+                  <button class="dc-day on" data-w="0" type="button" data-i18n="Sun">Sun</button>
                 </div>
-                <span class="tiny"><a href="#" data-preset="all">Every day</a> · <a href="#" data-preset="week">Weekdays</a> · <a href="#" data-preset="sun">Sundays</a></span>
+                <span class="tiny"><a href="#" data-preset="all" data-i18n="Every day">Every day</a> · <a href="#" data-preset="week" data-i18n="Weekdays">Weekdays</a> · <a href="#" data-preset="sun" data-i18n="Sundays">Sundays</a></span>
               </div>
             </div>
             <div class="org-card">
               <div class="org-h"><b>3 · Name and create</b></div>
               <div class="dc-form">
-                <label class="dc-label" for="dc-title">Name</label>
+                <label class="dc-label" for="dc-title" data-i18n="Name">Name</label>
                 <input type="text" id="dc-title" class="dc-input" maxlength="80" placeholder="e.g. KJV — Through the Bible">
               </div>
               <div class="dc-estimate" id="dc-estimate">Pick a book and your dates to see the plan.</div>
               <ul class="warn-list" id="dc-warnings"></ul>
               <div id="dc-result"></div>
               <div class="org-new" style="margin-top:10px">
-                <button class="btn primary" id="dc-create">Create devotion</button>
+                <button class="btn primary" id="dc-create" data-i18n="Create devotion">Create devotion</button>
               </div>
             </div>
           </div>
@@ -827,11 +771,11 @@
         <div class="store-head">
           <div class="tiny muted" id="plans-summary-note"></div>
           <div style="display:flex;gap:6px;align-items:center">
-            <button class="btn" id="pl-new">New plan</button>
-            <button class="btn" id="pl-export">Export</button>
-            <button class="btn" id="pl-import">Import</button>
+            <button class="btn" id="pl-new" data-i18n="New plan">New plan</button>
+            <button class="btn" id="pl-export" data-i18n="Export">Export</button>
+            <button class="btn" id="pl-import" data-i18n="Import">Import</button>
             <button class="btn" id="pl-lectionary"
-              title="The built-in weekly selection">Lectionary</button>
+              title="The built-in weekly selection" data-i18n="Lectionary">Lectionary</button>
           </div>
         </div>
         <div class="store-body">
@@ -863,8 +807,8 @@
         <div class="store-head">
           <div class="tiny muted" style="margin:0 0 8px 0">Each clip keeps its source and its licence.</div>
           <div style="display:flex;gap:6px;align-items:center">
-            <input type="search" id="cl-q" placeholder="Find in clips" style="width:170px">
-            <button class="btn primary" id="cl-new">New clip</button>
+            <input type="search" id="cl-q" placeholder="Find in clips" style="width:170px" aria-label="Find in clips">
+            <button class="btn primary" id="cl-new" data-i18n="New clip">New clip</button>
           </div>
         </div>
         <div class="store-body">
@@ -881,17 +825,17 @@
       </div>
       <div class="canvas-toolbar" id="cv-toolbar">
         <select id="cv-board" style="min-width:150px" aria-label="Select canvas board"></select>
-        <button class="btn" id="cv-newboard" title="New board">+ Board</button>
-        <button class="btn" id="cv-renameboard" title="Rename this board">Rename</button>
-        <button class="btn danger" id="cv-delboard" title="Delete this board">Delete</button>
+        <button class="btn" id="cv-newboard" title="New board" data-i18n="+ Board">+ Board</button>
+        <button class="btn" id="cv-renameboard" title="Rename this board" data-i18n="Rename">Rename</button>
+        <button class="btn danger" id="cv-delboard" title="Delete this board" data-i18n="Delete">Delete</button>
         <span class="spacer"></span>
-        <button class="btn" id="cv-addtext" title="Add a text card">+ Text</button>
-        <button class="btn" id="cv-addheading" title="Add a heading card">+ Heading</button>
-        <button class="btn" id="cv-addverse" title="Add a verse card">+ Verse</button>
-        <button class="btn" id="cv-color" title="Cycle card color">Color</button>
-        <button class="btn" id="cv-link" title="Connect two cards" aria-pressed="false">Link cards</button>
-        <button class="btn danger" id="cv-delcard" title="Delete selected card">Delete card</button>
-        <button class="btn" id="cv-print" title="Print this board">Print</button>
+        <button class="btn" id="cv-addtext" title="Add a text card" data-i18n="+ Text">+ Text</button>
+        <button class="btn" id="cv-addheading" title="Add a heading card" data-i18n="+ Heading">+ Heading</button>
+        <button class="btn" id="cv-addverse" title="Add a verse card" data-i18n="+ Verse">+ Verse</button>
+        <button class="btn" id="cv-color" title="Cycle card color" data-i18n="Color">Color</button>
+        <button class="btn" id="cv-link" title="Connect two cards" aria-pressed="false" data-i18n="Link cards">Link cards</button>
+        <button class="btn danger" id="cv-delcard" title="Delete selected card" data-i18n="Delete card">Delete card</button>
+        <button class="btn" id="cv-print" title="Print this board" data-i18n="Print">Print</button>
       </div>
       <div class="canvas-stage" id="cv-stage">
         <div class="canvas-plane" id="cv-plane">
@@ -910,8 +854,8 @@
       <div class="view-col">
         <div class="store-head">
           <div style="display:flex;gap:6px;align-items:center">
-            <input type="search" id="fv-q" placeholder="Filter favorites" style="width:200px">
-            <button class="btn" id="fv-clear">Unfavorite all</button>
+            <input type="search" id="fv-q" placeholder="Filter favorites" style="width:200px" aria-label="Filter favorites">
+            <button class="btn" id="fv-clear" data-i18n="Unfavorite all">Unfavorite all</button>
           </div>
           <div class="tiny muted" id="fv-count" style="margin-top:6px">0 favorites</div>
         </div>
@@ -941,10 +885,10 @@
               <option value="answered">Answered prayers</option>
               <option value="unanswered">Unanswered prayers</option>
             </select>
-            <input type="search" id="n-q" placeholder="Search notes" style="width:150px">
-            <button class="btn" id="n-new">New</button>
-            <button class="btn" id="n-export">Export</button>
-            <button class="btn danger" id="n-clear">Clear all</button>
+            <input type="search" id="n-q" placeholder="Search notes" style="width:150px" aria-label="Search notes">
+            <button class="btn" id="n-new" data-i18n="New">New</button>
+            <button class="btn" id="n-export" data-i18n="Export">Export</button>
+            <button class="btn danger" id="n-clear" data-i18n="Clear all">Clear all</button>
           </div>
         </div>
         <div class="notes-wrap">
@@ -966,29 +910,29 @@
           <div style="display:flex;gap:6px;align-items:center">
             <div class="tiny muted" style="flex:1"></div>
             <label class="tiny muted" title="Retrieve passages from your installed library and cite them">
-              <input type="checkbox" id="ai-use-library"> Use my library</label>
+              <input type="checkbox" id="ai-use-library" aria-label="Search"> Use my library</label>
             <label class="tiny muted" title="Retrieve your own notes, highlights and clips, and cite them as yours">
-              <input type="checkbox" id="ai-use-mine"> My own material</label>
+              <input type="checkbox" id="ai-use-mine" aria-label="Search"> My own material</label>
             <label class="tiny muted" title="Read more sources and always take the second retrieval pass">
-              <input type="checkbox" id="ai-deep-research"> Deep research</label>
-            <select id="ai-scope" title="Which part of your library the assistant may read"></select>
-            <select id="ai-model" title="Model"></select>
+              <input type="checkbox" id="ai-deep-research" aria-label="Search"> Deep research</label>
+            <select id="ai-scope" title="Which part of your library the assistant may read" aria-label="Which part of your library the assistant may read"></select>
+            <select id="ai-model" title="Model" aria-label="Model"></select>
             <button class="btn" id="ai-plus" title="Put the text you are reading in front of the assistant">+</button>
-            <button class="btn" id="ai-settings" title="Providers and API keys">Providers</button>
-            <button class="btn" id="ai-recent" title="Earlier conversations">Recent</button>
-            <button class="btn" id="ai-export" title="Save this conversation as a Markdown file">Export</button>
-            <button class="btn" id="ai-clear">New chat</button>
+            <button class="btn" id="ai-settings" title="Providers and API keys" data-i18n="Providers">Providers</button>
+            <button class="btn" id="ai-recent" title="Earlier conversations" data-i18n="Recent">Recent</button>
+            <button class="btn" id="ai-export" title="Save this conversation as a Markdown file" data-i18n="Export">Export</button>
+            <button class="btn" id="ai-clear" data-i18n="New chat">New chat</button>
           </div>
         </div>
         <div class="ai-chat" id="ai-chat"></div>
         <div class="ai-context" id="ai-context" style="display:none"></div>
         <div class="ai-compose">
-          <textarea id="ai-input" rows="2" placeholder="Ask about a passage, a theme, a word…"></textarea>
+          <textarea id="ai-input" rows="2" placeholder="Ask about a passage, a theme, a word…" aria-label="Ask about a passage, a theme, a word…"></textarea>
           <div class="ai-compose-side">
-            <button class="btn primary" id="ai-send" title="Send your question">Send</button>
+            <button class="btn primary" id="ai-send" title="Send your question" data-i18n="Send">Send</button>
           </div>
         </div>
-        <div class="tiny muted" id="ai-note" style="margin-top:4px"></div>
+        <div class="tiny muted" id="ai-note" role="status" aria-live="polite" aria-atomic="true" style="margin-top:4px"></div>
       </div>
     </div>
 
@@ -1008,55 +952,67 @@
 
 
 
-  <div class="modal-bg" id="modal-bg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal"><h3 id="modal-title"></h3><div class="body" id="modal-body"></div>
-    <div class="foot" id="modal-foot"></div></div>
-  </div>
-
   <div id="popup"></div>
   <div class="refsugg" id="refsugg" style="display:none"></div>
 
-  <script src="core.js?v=43"></script>
-  <script src="app-core.js?v=21"></script>
-  <script src="print.js?v=2"></script>
-  <script src="datepicker.js?v=2"></script>
-  <script src="reader.js?v=13"></script>
-  <script src="cite.js?v=3"></script>
-  <script src="study-pre.js?v=1"></script>
-  <script src="study.js?v=25"></script>
-  <script src="panes.js?v=8"></script>
-  <script src="speech.js?v=3"></script>
-  <script src="appearance.js?v=2"></script>
-  <script src="popup.js?v=5"></script>
-  <script src="workspace.js?v=19"></script>
-  <script src="library.js?v=18"></script>
-  <script src="tools-misc.js?v=5"></script>
-  <script src="tools-sermon.js?v=9"></script>
-  <script src="tools-plans.js?v=5"></script>
-  <script src="tools-devotion.js?v=5"></script>
-  <script src="devotional-context.js?v=1"></script>
-  <script src="tools-prayer.js?v=4"></script>
-  <script src="tools-clippings.js?v=3"></script>
-  <script src="tools-diagram.js?v=4"></script>
-  <script src="tools-bind.js?v=23"></script>
-  <script src="tools-preach.js?v=4"></script>
-  <script src="tools-selcard.js?v=6"></script>
-  <script src="tools-flashcards.js?v=3"></script>
-  <script src="tools-wordlists.js?v=5"></script>
-  <script src="tools-outlines.js?v=6"></script>
-  <script src="tools-flows.js?v=5"></script>
-  <script src="tools-translate.js?v=2"></script>
-  <script src="tools-catalogue.js?v=5"></script>
-  <script src="tools-sync.js?v=8"></script>
-  <script src="tools-logs.js?v=3"></script>
-  <script src="import-wizard.js?v=4"></script>
-  <script src="favorites.js?v=1"></script>
-  <script src="canvas.js?v=5"></script>
-  <script src="webresearch.js?v=5"></script>
-  <script src="ai.js?v=15"></script>
-  <script src="tour.js?v=1"></script>
-  <script src="tools-boot.js?v=1"></script>
+  <script src="core.js?v=78"></script>
+  <script src="i18n.js?v=33"></script>
+  <script src="app-core.js?v=59"></script>
+  <script src="print.js?v=34"></script>
+  <script src="datepicker.js?v=34"></script>
+  <script src="reader.js?v=46"></script>
+  <script src="cite.js?v=35"></script>
+  <script src="study-pre.js?v=33"></script>
+  <script src="study.js?v=58"></script>
+  <script src="panes.js?v=41"></script>
+  <script src="speech.js?v=35"></script>
+  <script src="appearance.js?v=36"></script>
+  <script src="popup.js?v=37"></script>
+  <script src="workspace.js?v=54"></script>
+  <script src="library.js?v=50"></script>
+  <script src="tools-misc.js?v=37"></script>
+  <script src="tools-sermon.js?v=41"></script>
+  <script src="tools-plans.js?v=37"></script>
+  <script src="tools-devotion.js?v=37"></script>
+  <script src="devotional-context.js?v=33"></script>
+  <script src="tools-prayer.js?v=36"></script>
+  <script src="tools-clippings.js?v=35"></script>
+  <script src="tools-diagram.js?v=36"></script>
+  <script src="tools-bind.js?v=58"></script>
+  <script src="tools-preach.js?v=36"></script>
+  <script src="tools-selcard.js?v=38"></script>
+  <script src="tools-flashcards.js?v=35"></script>
+  <script src="tools-wordlists.js?v=37"></script>
+  <script src="tools-outlines.js?v=38"></script>
+  <script src="tools-flows.js?v=37"></script>
+  <script src="tools-translate.js?v=34"></script>
+  <script src="tools-catalogue.js?v=37"></script>
+  <script src="tools-sync.js?v=40"></script>
+  <script src="tools-logs.js?v=35"></script>
+  <script src="import-wizard.js?v=36"></script>
+  <script src="favorites.js?v=33"></script>
+  <script src="canvas.js?v=37"></script>
+  <script src="webresearch.js?v=37"></script>
+  <script src="ai.js?v=47"></script>
+  <script src="tour.js?v=33"></script>
+  <script src="notifications.js?v=34"></script>
+  <script src="original.js?v=33"></script>
+  <script src="streaming-audio.js?v=33"></script>
+  <script src="collab.js?v=33"></script>
+  <script src="local-audio.js?v=31"></script>
+  <script src="community-packs.js?v=31"></script>
+  <script src="personal-import.js?v=31"></script>
+  <script src="preferences.js?v=31"></script>
+  <script src="a11y.js?v=31"></script>
+  <script src="keys.js?v=8"></script>
+  <script src="tools-boot.js?v=33"></script>
+</main>
 </div>
-</div>
+
+  <div class="modal-bg" id="modal-bg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal"><h3 id="modal-title" aria-live="polite"></h3><div class="body" id="modal-body"></div>
+    <div class="foot" id="modal-foot"></div></div>
+  </div>
+
 </body>
 </html>

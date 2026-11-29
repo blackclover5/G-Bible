@@ -209,12 +209,8 @@ const ClickSearch = {
         } catch (err) { word = ''; }
         word = (word || '').trim();
         if (word.length < 2) return;
-        // A word click is always a plain library search.  Without resetting
-        // the type, a Morph/Books selection would run its own query instead.
-        if (Search.type !== 'all') {
-          const all = document.querySelector('.stype-btn[data-type="all"]');
-          if (all) all.click();
-        }
+        // A word click is always a plain library query in the one search box.
+        Search.type = 'all';
         $('#sq').value = word;
         App.show('search');
         Search.go();

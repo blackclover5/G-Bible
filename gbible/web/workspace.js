@@ -1,3 +1,121 @@
+/* ------------------------------------------------- passage navigation history
+ * Back/forward is a per-session stack of {ref, module_id}.  Only the last 20
+ * references are written to localStorage: that list is a device-local
+ * convenience (like Search's recent searches), never part of synced study
+ * data.  The two functions below are pure so the stack rules can be tested
+ * without a DOM; NavHistory is the small stateful wrapper around them. */
+
+/* Pure: fold one navigation into a back/forward stack.  A repeated consecutive
+ * entry (a re-render of the same passage) is ignored; navigating after going
+ * back drops the stale forward entries; the stack is capped at `limit`. */
+function navStackPush(stack, index, entry, limit) {
+  const max = Math.max(2, Number(limit) || 100);
+  const entries = Array.isArray(stack) ? stack.slice() : [];
+  const at = Math.min(Math.max(Number(index) || 0, 0), entries.length - 1);
+  const head = entries.slice(0, at + 1);
+  const next = { ref: String((entry && entry.ref) || ''), module_id: String((entry && entry.module_id) || '') };
+  const last = head[head.length - 1];
+  if (last && last.ref === next.ref && last.module_id === next.module_id) {
+    return { stack: head, index: head.length - 1, added: false };
+  }
+  head.push(next);
+  const start = Math.max(0, head.length - max);
+  return { stack: head.slice(start), index: head.length - start - 1, added: true };
+}
+
+/* Pure: fold a freshly opened reference into the device-local recent list,
+ * newest first, with duplicates merged into the front and a hard size cap. */
+function recentRefsPush(rows, ref, moduleId, at, limit) {
+  const max = Math.max(1, Number(limit) || 20);
+  const r = String(ref || '').trim();
+  const mid = String(moduleId || '').trim();
+  if (!r || !mid) return [];
+  const out = [{ ref: r, module_id: mid, at: Number(at) || 0 }];
+  for (const row of (Array.isArray(rows) ? rows : [])) {
+    if (!row) continue;
+    const rr = String(row.ref || '').trim();
+    const rm = String(row.module_id || '').trim();
+    if (!rr || !rm || (rr === r && rm === mid)) continue;
+    out.push({ ref: rr, module_id: rm, at: Number(row.at) || 0 });
+    if (out.length >= max) break;
+  }
+  return out.slice(0, max);
+}
+
+const NavHistory = {
+  key: 'gbible:recent-refs',
+  limit: 100,        // depth of the in-memory back/forward stack
+  recentLimit: 20,   // how many references survive a restart, on this device
+  stack: [],
+  index: -1,
+  depth: 0,          // >0 while a history-driven open is in flight
+
+  /* Recent references are read straight from localStorage every time the
+   * palette opens, so a second tab's entries are picked up on the next open. */
+  recent() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(this.key) || '[]');
+      if (!Array.isArray(rows)) return [];
+      return rows.filter(r => r && r.ref && r.module_id).slice(0, this.recentLimit);
+    } catch (e) { return []; }
+  },
+
+  note(ref, moduleId) {
+    if (this.depth) return;   // back/forward must not rewrite the stack
+    const r = String(ref || '').trim();
+    const mid = String(moduleId || '').trim();
+    if (!r || !mid) return;
+    const next = navStackPush(this.stack, this.index,
+      { ref: r, module_id: mid }, this.limit);
+    this.stack = next.stack;
+    this.index = next.index;
+    if (!next.added) return;  // a re-render of the current passage
+    const rows = recentRefsPush(this.recent(), r, mid, Date.now(),
+      this.recentLimit);
+    try { localStorage.setItem(this.key, JSON.stringify(rows)); } catch (e) {}
+  },
+
+  /* Open a recorded passage.  Prefer the pane already showing that module, so
+   * back/forward keeps the reader's layout instead of piling up new panes. */
+  async open(entry) {
+    if (!entry || !entry.ref) return false;
+    let m = entry.module_id ? modById(entry.module_id) : null;
+    if (!m) {
+      m = (S.modules || []).find(x => x.is_bible && x.reader === 'verse')
+        || (S.modules || []).find(x => x.is_bible) || null;
+      if (!m) { toast('Open a Bible first.', 'warn'); return false; }
+    }
+    const panes = (S.layout && S.layout.panes) || [];
+    const p = panes.find(x => x.module_id === m.id && x.is_focus)
+      || panes.find(x => x.module_id === m.id);
+    this.depth++;
+    try {
+      if (p && document.querySelector('.pane[data-pane="' + p.id + '"]')) {
+        p.cursor = Object.assign({}, p.cursor, { ref: entry.ref, span: 'chapter' });
+        await Reader.reload(p, m);
+        Reader.save(p);
+        await Workspace.propagate(p);
+      } else {
+        await Workspace.openModule(m.id, { ref: entry.ref, span: 'chapter' });
+      }
+    } finally { this.depth--; }
+    App.show('workspace');
+    return true;
+  },
+
+  async step(dir) {
+    const at = this.index + dir;
+    if (at < 0 || at >= this.stack.length) {
+      toast(dir < 0 ? 'No earlier passage.' : 'No later passage.', 'warn');
+      return null;
+    }
+    this.index = at;
+    const entry = this.stack[at];
+    await this.open(entry);
+    return entry;
+  },
+};
+
 const Workspace = {
   async openModule(moduleId, cursor, opts) {
     const lay = S.layout;
@@ -98,6 +216,14 @@ const Workspace = {
   async pickModule(tile) {
     const list = S.modules.slice().sort((a, b) =>
       (a.type + a.name).localeCompare(b.type + b.name));
+    // The preference is a default, not a lock: it only puts the chosen Bible
+    // first in the list, so the reader can still open anything else.
+    const preferred = typeof Preferences !== 'undefined'
+      && Preferences.values ? Preferences.values.default_bible : '';
+    if (preferred) {
+      const i = list.findIndex(m => m.id === preferred);
+      if (i > 0) list.unshift(list.splice(i, 1)[0]);
+    }
     if (!list.length) { toast('Install something from the Store first.'); return; }
     const types = [...new Set(list.map(m => m.type_label || m.type))].sort();
     const langs = [...new Set(list.map(m => m.lang_name || m.lang).filter(Boolean))].sort();
@@ -740,20 +866,14 @@ const Search = {
   analysisDir: 'desc',
   analysisToken: 0,
 
-  /* Which search experience is active: all | bible | books | morph | topics
-   * | media | documents | maps. Each has its own query, filters, and results. */
+  /* One query for the whole library.  `type` is kept for callers that still
+   * set it (word clicks, templates); only 'morph' changes how the query is
+   * read, and it is expressed as the documented `morph:` operator. */
   type: 'all',
 
-  /* Each search type keeps its own query so switching categories never loses
-   * what you were typing. Keys match the data-type values of .stype-btn. */
-  queries: {
-    all: '', bible: '', books: '', morph: '', topics: '', media: '',
-    documents: '', maps: ''
-  },
+  /* Optional extra sources, queried in parallel with the text index. */
+  sources: new Set(['topics', 'places']),
 
-  /* morphMode is kept for API compatibility; the search bar uses
-   * Search.type === 'morph' instead. */
-  morphMode: false,
 
   /* Keep the hits as a passage list -- the verses, in passage order.
    *
@@ -780,92 +900,6 @@ const Search = {
       + (skipped ? ' · ' + skipped + ' skipped (a different translation)' : '')
       + '.');
     App.show('organise');
-  },
-
-  /* Save the current type's query from its input(s) into Search.queries[type]. */
-  saveTypeQuery(t) {
-    const sq = $('#sq');
-    const mw = $('#s-morph-word');
-    if (t === 'morph') {
-      this.queries.morph = (mw && mw.value) || '';
-      this.queries.morph_resource = ($('#s-morph-resource') || {}).value || '';
-      this.queries.morph_passage = ($('#s-morph-passage') || {}).value || '';
-    } else if (t === 'bible') {
-      this.queries.bible = (sq && sq.value) || '';
-      this.queries.bible_passage = ($('#s-bible-passage') || {}).value || '';
-      this.queries.bible_translation = ($('#s-bible-translation') || {}).value || '';
-    } else if (t === 'books') {
-      this.queries.books = (sq && sq.value) || '';
-      this.queries.books_collection = ($('#s-books-collection') || {}).value || '';
-      this.queries.books_type = ($('#s-books-type') || {}).value || '';
-    } else if (t === 'topics') {
-      this.queries.topics = (sq && sq.value) || '';
-      this.queries.topics_source = ($('#s-topics-source') || {}).value || '';
-    } else if (t === 'media') {
-      this.queries.media = (sq && sq.value) || '';
-      this.queries.media_source = ($('#s-media-source') || {}).value || '';
-      this.queries.media_license = ($('#s-media-license') || {}).value || '';
-    } else if (t === 'documents') {
-      this.queries.documents = (sq && sq.value) || '';
-      this.queries.documents_kind = ($('#s-docs-kind') || {}).value || '';
-    } else if (t === 'maps') {
-      this.queries.maps = (sq && sq.value) || '';
-      this.queries.maps_type = ($('#s-map-type') || {}).value || '';
-    } else {
-      /* 'all' — the default text search. */
-      this.queries.all = (sq && sq.value) || '';
-    }
-  },
-
-  /* Restore the saved query for type t into its input(s). */
-  restoreTypeQuery(t) {
-    const sq = $('#sq');
-    const mw = $('#s-morph-word');
-    if (t === 'morph') {
-      /* Morph search uses its own input; hide the main one. */
-      if (sq) { sq.value = ''; sq.style.display = 'none'; }
-      if (mw) { mw.value = this.queries.morph || ''; mw.style.display = ''; }
-      const mr = $('#s-morph-resource'); if (mr) mr.value = this.queries.morph_resource || '';
-      const mp = $('#s-morph-passage'); if (mp) mp.value = this.queries.morph_passage || '';
-    } else if (t === 'bible') {
-      if (sq) { sq.value = this.queries.bible || ''; sq.style.display = ''; }
-      const p = $('#s-bible-passage'); if (p) p.value = this.queries.bible_passage || '';
-      const tr = $('#s-bible-translation'); if (tr) tr.value = this.queries.bible_translation || '';
-      if (mw) mw.style.display = 'none';
-    } else if (t === 'books') {
-      if (sq) { sq.value = this.queries.books || ''; sq.style.display = ''; }
-      const c = $('#s-books-collection'); if (c) c.value = this.queries.books_collection || '';
-      const ty = $('#s-books-type'); if (ty) ty.value = this.queries.books_type || '';
-      if (mw) mw.style.display = 'none';
-    } else if (t === 'topics') {
-      if (sq) { sq.value = this.queries.topics || ''; sq.style.display = ''; }
-      const s = $('#s-topics-source'); if (s) s.value = this.queries.topics_source || '';
-      if (mw) mw.style.display = 'none';
-    } else if (t === 'media') {
-      if (sq) { sq.value = this.queries.media || ''; sq.style.display = ''; }
-      const ms = $('#s-media-source'); if (ms) ms.value = this.queries.media_source || '';
-      const ml = $('#s-media-license'); if (ml) ml.value = this.queries.media_license || '';
-      if (mw) mw.style.display = 'none';
-    } else if (t === 'documents') {
-      if (sq) { sq.value = this.queries.documents || ''; sq.style.display = ''; }
-      const k = $('#s-docs-kind'); if (k) k.value = this.queries.documents_kind || '';
-      if (mw) mw.style.display = 'none';
-    } else if (t === 'maps') {
-      if (sq) { sq.value = this.queries.maps || ''; sq.style.display = ''; }
-      const mt = $('#s-map-type'); if (mt) mt.value = this.queries.maps_type || '';
-      if (mw) mw.style.display = 'none';
-    } else {
-      /* 'all' — the default text search. */
-      if (sq) { sq.value = this.queries.all || ''; sq.style.display = ''; }
-      if (mw) mw.style.display = 'none';
-    }
-  },
-
-  /* Show the filter div for the active type, hide all others. */
-  showTypeFilters(t) {
-    $$('.s-filters').forEach(f => {
-      f.style.display = f.id === 's-filters-' + t ? '' : 'none';
-    });
   },
 
   /* The saved searches, as chips above the results. */
@@ -1225,10 +1259,6 @@ const Search = {
         if (term) {
           chip.title = 'Add ' + term + ' to the search';
           chip.onclick = () => {
-            if (Search.type !== 'all' && Search.type !== 'bible') {
-              const all = document.querySelector('.stype-btn[data-type="all"]');
-              if (all) all.click();
-            }
             const box = $('#sq');
             const base = (box.value || '').trim();
             box.value = base ? base + ' ' + term : term;
@@ -1324,306 +1354,148 @@ const Search = {
   },
 
   setType(type) {
-    const b = document.querySelector('.stype-btn[data-type="' + type + '"]');
-    if (b && b.onclick) b.onclick({ currentTarget: b });
+    this.type = type || 'all';
+    if (($('#sq').value || '').trim()) this.go();
+  },
+
+  /* Recent searches are a device-local convenience, not study data: they
+   * are not synced and carry no private content beyond what the reader
+   * already typed into this box. */
+  recentKey: 'gbible:recent-searches',
+  recent() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(this.recentKey) || '[]');
+      return Array.isArray(rows) ? rows.filter(r => r && r.q).slice(0, 12) : [];
+    } catch (e) { return []; }
+  },
+  remember(q) {
+    const text = String(q || '').trim();
+    if (!text) return;
+    const rows = this.recent().filter(r => r.q !== text);
+    rows.unshift({ q: text, at: Date.now() });
+    try {
+      localStorage.setItem(this.recentKey, JSON.stringify(rows.slice(0, 12)));
+    } catch (e) { /* private mode or full storage: recents are optional */ }
+  },
+  renderRecent(host) {
+    const rows = this.recent();
+    if (!rows.length) return;
+    const line = el('div', 'tiny muted recent-searches');
+    line.appendChild(document.createTextNode('Recent: '));
+    rows.slice(0, 8).forEach(r => {
+      const b = el('button', 'btn tiny', r.q.length > 32 ? r.q.slice(0, 31) + '…' : r.q);
+      b.title = r.q;
+      b.onclick = () => { $('#sq').value = r.q; Search.go(); };
+      line.appendChild(b);
+    });
+    const clear = el('button', 'btn tiny', 'clear');
+    clear.title = 'Clear recent searches';
+    clear.onclick = (e) => {
+      e.preventDefault();
+      try { localStorage.removeItem(Search.recentKey); } catch (err) {}
+      const box = host.querySelector('.recent-searches');
+      if (box) box.remove();
+    };
+    line.appendChild(clear);
+    host.appendChild(line);
   },
 
   async go() {
-    // Templates, the Browse gallery and workflows inject a query into #sq.
-    // In Morph that box is not read, so the injected query silently did
-    // nothing. If the morph word box is empty, switch to All first.
-    if (this.type === 'morph'
-        && !(($('#s-morph-word') || {}).value || '').trim()
-        && (($('#sq') || {}).value || '').trim()) {
-      this.setType('all');
-      return;                 // setType's click already called go()
-    }
-    // The dispatch below awaits a network call.  A newer query may finish
-    // first; without a token the older reply would repaint the pane and then
-    // trigger an analysis of a query nobody is looking at.
+    /* One query, one box.  Templates, the gallery, word clicks and the
+     * morphology picker all write to #sq; a `word@form` from the picker is
+     * the documented `morph:` operator, not a second hidden input. */
     const token = ++this.goToken;
-    ++this.analysisToken;   // never let an older analysis repaint this search
-    /* Save the active type's query before we possibly overwrite the input. */
-    this.saveTypeQuery(this.type);
-
-    let q = '';
-    // A new query starts from the first page; "Show more" is the only thing
-    // that grows the limit.
-    const queryKey = this.type + '|' + ($('#sq').value || '');
-    if (queryKey !== this._lastQueryKey) { this.limit = 400; this._lastQueryKey = queryKey; }
-    let r;
-    // Filters live in the per-type strip above the query box.  They used to be
-    // saved and restored but never sent to the server, so changing them did
-    // nothing; these two carry the Bible translation and passage into search.
-    let scopedModules = null;
-    let scopedPassage = '';
-    /* Only the main text endpoint can be re-run as an analysis.  The morph,
-     * topic, media and map paths build their own hit shapes. */
-    let usedMain = false;
+    ++this.analysisToken;
     const host = $('#search-results');
-    const t = this.type;
-
-    /* ---- Read the query from the right input for each type ---------------- */
-    if (t === 'morph') {
-      const mw = $('#s-morph-word');
-      const w = (mw && mw.value ? mw.value : '').trim();
-      if (!w) {
-        host.innerHTML = '<div class="empty">Type a word, then @ to pick a '
-          + 'grammatical form (e.g. λογος@VF), or enter a morphology code '
-          + '(e.g. HNcmsa, V-PAI-3S).</div>';
-        return;
-      }
-      const m = w.match(/^(.+?)\s*@\s*(.+)$/);
-      q = m ? ('morph:' + m[2]) : ('morph:' + w);
-      $('#sq').value = q;
-      S.search.q = q;
-    } else if (t === 'bible') {
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type a Bible search query.</div>';
-        return;
-      }
-      S.search.q = q;
-      const tr = ($('#s-bible-translation') || {}).value || '';
-      if (tr) scopedModules = [tr];
-      scopedPassage = (($('#s-bible-passage') || {}).value || '').trim();
-    } else if (t === 'books') {
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type something to search books for.</div>';
-        return;
-      }
-    } else if (t === 'topics') {
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type a topic, person, place, or subject.</div>';
-        return;
-      }
-    } else if (t === 'media') {
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type something to search images for.</div>';
-        return;
-      }
-    } else if (t === 'documents') {
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type something to search notes and documents for.</div>';
-        return;
-      }
-    } else if (t === 'maps') {
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type a place name or Bible reference.</div>';
-        return;
-      }
-    } else {
-      /* 'all' — combined text search across the library. */
-      q = ($('#sq').value || '').trim();
-      if (!q) {
-        host.innerHTML = '<div class="empty">Type something to search for.</div>';
-        return;
-      }
-      S.search.q = q;
+    let q = ($('#sq').value || '').trim();
+    const at = q.match(/^(.+?)@\s*([A-Za-z0-9:-]+)\s*$/);
+    if (at) q = 'morph:' + at[2];
+    if (!q) {
+      host.innerHTML = '<div class="empty">Type a word, a passage, '
+        + '<code>strongs:G2316</code> or <code>morph:V-PAI-3S</code>.</div>';
+      this.renderRecent(host);
+      return;
     }
-
+    S.search.q = q;
+    this.remember(q);
+    const queryKey = q;
+    if (queryKey !== this._lastQueryKey) { this.limit = 400; this._lastQueryKey = queryKey; }
     host.innerHTML = '<div class="loading">Searching…</div>';
 
-    /* ---- Dispatch to the right API per search type ---------------------- */
-    if (t === 'morph') {
-      /* Morph search goes to the dedicated study/morph endpoint. */
-      const mid = ($('#s-morph-resource') || {}).value || '';
-      const ref = (($('#s-morph-passage') || {}).value || '').trim();
-      r = await api('study/morph', { code: q.replace(/^morph:/, ''), module_id: mid,
-                                    ref, limit: 300 });
-      if (!r.ok) {
+    const mods = S.search.mods || [];
+    const range = ($('#s-range').value || '').trim();
+    // A range search is answered by a different endpoint; Analysis re-runs
+    // the main endpoint, so it must not be offered for a range result set.
+    const usedMain = !range;
+    this.lastQuery = { q, mods };
+    let r;
+    if (range) {
+      // A book range is a server-side scope, not a query operator: the whole
+      // Bible range is larger than SQLite's bound-parameter ceiling.
+      r = await api('search/ranges', {
+        action: 'search', q, range,
+        opts: { scope: S.search.opts.scope, modules: mods,
+                match_case: S.search.opts.match_case,
+                match_all_forms: S.search.opts.match_all_forms,
+                sort: S.search.opts.sort, limit: 400 } });
+      if (!r || r.ok === false) {
         host.innerHTML = '';
-        host.appendChild(el('div', 'warn', esc(r.error || 'search failed')));
+        host.appendChild(el('div', 'warn', esc((r && r.error) || 'search failed')));
         return;
       }
-      /* Normalize morph results into the common hit shape. */
-      const hits = (r.hits || []).map(x => ({
-        module_id: x.module_id,
-        key: x.key,
-        label: x.ref ? (x.ref.label || x.ref.book + ' ' + x.ref.chapter + ':' + x.ref.verse) : x.key,
-        module_name: (S.modules || []).find(m => m.id === x.module_id)?.name || x.module_id,
-        snippet_html: '<span class="tiny muted">' + esc(x.surface || x.code) + '</span>',
-        matched: [x.code],
-        rank: 1
-      }));
-      r = { ok: true, hits, total: r.total || hits.length, ms: null, warnings: [],
-            smart: [], operators: [], groups: {}, group_meta: {} };
-    } else if (t === 'books') {
-      const collection = ($('#s-books-collection') || {}).value || '';
-      const btype = ($('#s-books-type') || {}).value || '';
-      const module_ids = collection ? [collection] : [];
-      const raw = await api('books-search', { q, module_ids, type: btype, limit: 400 });
-      if (!raw.ok) {
-        host.innerHTML = '';
-        host.appendChild(el('div', 'warn', esc(raw.error || 'search failed')));
-        return;
-      }
-      const hits = (raw.results || []).map(x => ({
-        module_id: x.module_id || '',
-        key: x.key || x.ref || '',
-        label: x.ref || x.title || x.key || '',
-        module_name: x.module || '',
-        snippet_html: '<span class="tiny muted">' + esc((x.text || '').slice(0, 160)) + '</span>',
-        matched: [],
-        rank: 1
-      }));
-      r = { ok: true, hits, total: raw.count || hits.length, more: !!raw.more,
-            ms: null, warnings: [], smart: [], operators: [], groups: {}, group_meta: {} };
-    } else if (t === 'topics') {
-      const source = ($('#s-topics-source') || {}).value || '';
-      /* Topics is the FactBook: search the books' headings for the entry a
-       * reader means, and open the Topics guide when a hit is clicked.
-       * (This used to dispatch a text LIKE match across every module, which
-       * counted Bible verses as "results" and never surfaced the entries.) */
-      const raw = await api('factbook-search', { q, module_ids: source ? [source] : [],
-                                                 limit: 400 });
-      if (!raw.ok) {
-        host.innerHTML = '';
-        host.appendChild(el('div', 'warn', esc(raw.error || 'search failed')));
-        return;
-      }
-      const hits = (raw.results || []).map(x => ({
-        module_id: x.module_id || '',
-        key: x.key || '',
-        label: x.title || x.key || '',
-        module_name: x.module || '',
-        snippet_html: '<span class="tiny muted">' + esc((x.text || '').slice(0, 200)) + '</span>'
-          + (x.length && x.length > 1500
-            ? ' <span class="tiny">(full entry, ' + esc(x.length) + ' chars)</span>'
-            : ''),
-        matched: [],
-        rank: 1
-      }));
-      r = { ok: true, hits, total: raw.count || hits.length, more: !!raw.more,
-            ms: null, warnings: [], smart: [], operators: [], groups: {}, group_meta: {} };
-    } else if (t === 'media') {
-      const source = ($('#s-media-source') || {}).value || '';
-      const license = ($('#s-media-license') || {}).value || '';
-      const raw = await api('media/images', { q, source, license: license, limit: 48 });
-      if (!raw.ok) {
-        host.innerHTML = '';
-        host.appendChild(el('div', 'warn', esc(raw.error || 'search failed')));
-        return;
-      }
-      const hits = (raw.results || []).map(x => ({
-        module_id: 'media',
-        key: x.id || '',
-        label: x.title || x.id || '',
-        module_name: 'Media',
-        snippet_html: '<span class="tiny muted">' + esc(x.source || '') + '</span>'
-          + ' <span class="tiny">' + esc((x.license || '')) + '</span>',
-        matched: [],
-        rank: 1,
-        media_url: x.url || '',
-        media_thumb: x.thumbnail || ''
-      }));
-      r = { ok: true, hits, total: raw.count || hits.length, ms: null, warnings: [],
-            smart: [], operators: [], groups: {}, group_meta: {} };
-    } else if (t === 'documents') {
-      const kind = ($('#s-docs-kind') || {}).value || '';
-      const raw = await api('notes/list', { q, kind, limit: 400 });
-      if (!raw.ok) {
-        host.innerHTML = '';
-        host.appendChild(el('div', 'warn', esc(raw.error || 'search failed')));
-        return;
-      }
-      const hits = (raw.notes || []).map(x => ({
-        module_id: 'documents',
-        key: x.id || '',
-        label: x.title || x.key || '',
-        module_name: 'Documents',
-        snippet_html: '<span class="tiny muted">' + esc(x.kind || '') + '</span>'
-          + ' <span class="tiny">' + esc((x.body || x.preview || x.text || '').slice(0, 160)) + '</span>',
-        matched: [],
-        rank: 1
-      }));
-      r = { ok: true, hits, total: raw.total || hits.length,
-            more: !!raw.more, ms: null, warnings: [],
-            smart: [], operators: [], groups: {}, group_meta: {} };
-    } else if (t === 'maps') {
-      const raw = await api('maps/places', { q, limit: 400 });
-      if (!raw.ok) {
-        host.innerHTML = '';
-        host.appendChild(el('div', 'warn', esc(raw.error || 'search failed')));
-        return;
-      }
-      const mapTypeFilter = ($('#s-map-type') || {}).value || '';
-      const places = (raw.places || []).filter(p => !mapTypeFilter || p.type === mapTypeFilter);
-      const hits = places.map(x => ({
-        module_id: 'maps',
-        key: x.key || '',
-        label: x.label || x.name || '',
-        module_name: 'Maps',
-        snippet_html: '<span class="tiny muted">' + esc((x.book || '') + ' ' + (x.chapter || '') + ':' + (x.verse || '')).trim() + '</span>',
-        matched: [],
-        rank: 1
-      }));
-      r = { ok: true, hits, total: hits.length, ms: null, warnings: [],
-            smart: [], operators: [], groups: {}, group_meta: {} };
+      r.rangeNote = r.truncated
+        ? 'More matched outside the ' + range + ' window than were searched, '
+          + 'so this may be short of the whole range.' : '';
     } else {
-      /* 'all' / 'bible' — combined text search via the main endpoint.  A
-       * passage filter is resolved to a canonical ref and added as a search
-       * scope, which the query engine already understands. */
-      let finalQ = q;
-      if (scopedPassage) {
-        const rr = await api('reference', { ref: scopedPassage });
-        if (token !== this.goToken) return;
-        // Use the OSIS key, not the display label: "John 3:16" would tokenise
-        // as "ref:John" plus "3:16" and match nothing.
-        if (rr && rr.ok && rr.key) finalQ = q + ' ref:' + rr.key;
-        else toast('Passage not recognised: ' + scopedPassage, 'warn');
+      r = await api('search', {
+        q, scope: S.search.opts.scope, match_case: S.search.opts.match_case,
+        modules: mods, match_all_forms: S.search.opts.match_all_forms,
+        include_resolved: S.search.opts.include_resolved ? 1 : 0,
+        context: S.search.opts.context, sort: S.search.opts.sort,
+        limit: this.limit });
+    }
+
+    /* Extra sources are optional chips.  They run alongside the single text
+     * query and are merged below, so a person, place or note that matches the
+     * same words shows in the same result set instead of behind another tab.
+     * They are bounded: the text index is the answer, the rest is context. */
+    this._extras = [];
+    if (r && r.ok) {
+      const jobs = [];
+      if (this.sources.has('topics')) {
+        jobs.push(['Topics', api('factbook-search', { q, limit: 12 }),
+          x => (x.results || []).map(y => ({ label: y.title || y.key,
+            sub: y.module || '', key: y.key || '', module_id: y.module_id || '',
+            text: y.text || '' }))]);
       }
-      const mods = scopedModules || S.search.mods || [];
-      const range = scopedPassage ? '' : ($('#s-range').value || '');
-      if (range) {
-        const raw = await api('search/ranges', { action: 'search', q: finalQ,
-          range, opts: { scope: S.search.opts.scope,
-                         modules: mods,
-                         match_case: S.search.opts.match_case,
-                         match_all_forms: S.search.opts.match_all_forms,
-                         sort: S.search.opts.sort, limit: 400 } });
-        if (!raw.ok) {
-          host.innerHTML = '';
-          host.appendChild(el('div', 'warn', esc(raw.error || 'search failed')));
-          return;
-        }
-        const hits = raw.hits || [];
-        const byMod = new Map();
-        hits.forEach(h => {
-          if (!byMod.has(h.module_id)) byMod.set(h.module_id, []);
-          byMod.get(h.module_id).push(h);
-        });
-        const gmeta = {};
-        byMod.forEach((v, k) => {
-          const m = modById(k);
-          gmeta[k] = { name: (m && m.name) || k, type: (m && m.type) || '',
-                       count: v.length };
-        });
-        r = { ok: true, hits, total: hits.length, ms: null, warnings: [],
-              smart: [], operators: [], groups: {}, group_meta: gmeta };
-        r.rangeNote = raw.truncated
-          ? 'More matched outside the ' + raw.range + ' window than were '
-            + 'searched, so this may be short of the whole range.'
-          : '';
-      } else {
-        usedMain = true;
-        this.lastQuery = { q: finalQ, mods };
-        r = await api('search', {
-          q: finalQ, scope: S.search.opts.scope, match_case: S.search.opts.match_case,
-          modules: mods,
-          match_all_forms: S.search.opts.match_all_forms,
-          include_resolved: S.search.opts.include_resolved ? 1 : 0,
-          context: S.search.opts.context, sort: S.search.opts.sort,
-          limit: this.limit });
+      if (this.sources.has('places')) {
+        jobs.push(['Places', api('maps/places', { q, limit: 30 }),
+          x => (x.places || []).slice(0, 12).map(y => ({ label: y.label || y.name,
+            sub: (y.type || '') + (y.ref ? ' · ' + y.ref : ''), key: y.key || '',
+            module_id: '', text: '' }))]);
       }
+      if (this.sources.has('notes')) {
+        jobs.push(['Notes', api('notes/list', { q, limit: 12 }),
+          x => (x.notes || []).map(y => ({ label: y.title || y.key,
+            sub: y.kind || '', key: y.id || y.key || '', module_id: 'documents',
+            text: y.body || y.preview || y.text || '' }))]);
+      }
+      if (this.sources.has('images')) {
+        jobs.push(['Images', api('media/images', { q, limit: 8 }),
+          x => (x.results || []).map(y => ({ label: y.title || y.id,
+            sub: [y.source, y.license].filter(Boolean).join(' · '),
+            key: '', module_id: '', text: '', url: y.url || '' }))]);
+      }
+      const done = await Promise.allSettled(jobs.map(j => j[1]));
+      done.forEach((d, i) => {
+        if (d.status !== 'fulfilled' || !d.value || d.value.ok === false) return;
+        const rows = jobs[i][2](d.value) || [];
+        if (rows.length) this._extras.push({ title: jobs[i][0], rows });
+      });
     }
     if (token !== this.goToken) return;
     host.innerHTML = '';
+    this.renderRecent(host);
     if (!r.ok) {
       this.view = 'results';   // an error must not leave a later search in Analysis
       host.appendChild(el('div', 'warn', esc(r.error)));
@@ -1683,6 +1555,38 @@ const Search = {
        * here would be a figure for a different piece of work. */
       + (r.ms === null || r.ms === undefined ? '' : ' · ' + r.ms + ' ms')
       + (r.operators && r.operators.length ? ' · operators: ' + r.operators.join(', ') : '')));
+
+    /* Typed sections from the optional sources.  They live in the same result
+     * set as the text hits, so the reader does not have to guess which tab a
+     * person, place or note was filed under.  A section with no rows is not
+     * rendered at all. */
+    (this._extras || []).forEach(sec => {
+      const box = el('div', 'src-section');
+      box.appendChild(el('h4', '', sec.title + ' · ' + sec.rows.length));
+      sec.rows.slice(0, 8).forEach(row => {
+        const line = el('div', 'src-row');
+        line.innerHTML = '<b>' + esc(row.label) + '</b>'
+          + (row.sub ? '<span class="muted">' + esc(row.sub) + '</span>' : '')
+          + (row.text ? '<div class="tiny muted">' + esc(String(row.text).slice(0, 140)) + '</div>' : '');
+        line.onclick = () => {
+          // Only open a real installed resource or an http(s) image.  A
+          // missing/fake module id or a local file path must never be handed
+          // to the browser: an http page may not navigate to file:// URLs.
+          if (row.url) {
+            if (/^https?:\/\//i.test(row.url)) {
+              window.open(row.url, '_blank', 'noopener');
+            }
+            return;
+          }
+          if (row.module_id && modById(row.module_id)) {
+            Workspace.openModule(row.module_id, row.key ? { key: row.key } : {});
+          }
+        };
+        box.appendChild(line);
+      });
+      host.appendChild(box);
+    });
+
      /* Search synopsis: a compact by-book tally so a big result set reads as a
       * map of where the hits are, not just a count. */
      if (r.hits && r.hits.length > 1) {
@@ -1740,6 +1644,12 @@ const Search = {
 
     const makeHit = (h) => {
       const n = el('div', 'hit');
+      n.tabIndex = 0;
+      n.setAttribute('role', 'button');
+      n.setAttribute('aria-keyshortcuts', 'Enter Space');
+      n.setAttribute('aria-label',
+        'Open ' + (h.label || h.key || 'result') + ' in '
+        + (h.module_name || h.module_id || 'its resource'));
       n.innerHTML = '<div class="h"><span class="ref">' + esc(h.label) + '</span>'
         + '<span class="mod">' + esc(h.module_name) + '</span>'
         + (h.strongs && h.strongs.length
@@ -1763,7 +1673,7 @@ const Search = {
         ev.preventDefault(); ev.stopPropagation();
         Search.sendTo(h, ev.clientX, ev.clientY);
       };
-      n.onclick = () => {
+      const openHit = () => {
         const m = modById(h.module_id);
         if (m) {
           const p = S.layout.panes.find(x => x.module_id === h.module_id);
@@ -1774,6 +1684,11 @@ const Search = {
             m.reader === 'verse' ? { ref: h.label, span: 'chapter' } : { key: h.key });
           App.show('workspace');
         }
+      };
+      n.onclick = openHit;
+      n.onkeydown = (e) => {
+        if (e.target !== n) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHit(); }
       };
       return n;
     };
@@ -1813,7 +1728,7 @@ const Search = {
     /* Add Versions -- show the same search side by side across
      * translations.  Offer the other tagged resources and render each
      * selection as its own column of verse hits. */
-    if (this.type === 'morph') {
+    if (q.startsWith('morph:')) {
       const tagged = (S.modules || []).filter(m => m.has_morph);
       const others = tagged.filter(m => !byModule.has(m.id));
       if (others.length) {
@@ -1959,7 +1874,7 @@ const Search = {
     const r = await api('search/help', { q });
     const h = $('#search-help');
     if (!h) return;
-    h.innerHTML = '<h4>Query language</h4>';
+    h.innerHTML = '<h3>Query language</h3>';
     if (!r || r.ok === false) {
       h.appendChild(el('div', 'note', esc((r && r.error) || 'Could not load the query help.')));
       return;
@@ -1969,7 +1884,6 @@ const Search = {
       h.appendChild(el('div', 'note', esc(o.note)));
       const c = el('code', '', esc(o.syntax));
       c.onclick = () => {
-        if (this.type !== 'all') this.setType('all');
         $('#sq').value = o.syntax; $('#sq').focus();
       };
       h.appendChild(c);
@@ -2087,3 +2001,29 @@ function attachMorphAtPopup(input, resourceGetter, passageGetter) {
     }
   });
 }
+
+/* Every passage navigation funnels through one of these three helpers: the ref
+ * box and step buttons call Reader.go -> Reader.reload, verse/hit links call
+ * Reader.focusRef (which may in turn call Workspace.openModule), and results
+ * that need a new pane call Workspace.openModule directly.  Wrapping them here
+ * records each move once without duplicating the navigation logic. */
+const _navOpenModule = Workspace.openModule;
+Workspace.openModule = async function (moduleId, cursor, opts) {
+  const p = await _navOpenModule.call(this, moduleId, cursor, opts);
+  if (p) NavHistory.note(cursor && cursor.ref, moduleId);
+  return p;
+};
+const _navReload = Reader.reload;
+Reader.reload = async function (p, m) {
+  if (p && p.cursor) {
+    const ref = p.cursor.ref || p.cursor.date || p.cursor.key;
+    if (ref) NavHistory.note(ref, (m && m.id) || p.module_id);
+  }
+  return _navReload.call(this, p, m);
+};
+const _navFocusRef = Reader.focusRef;
+Reader.focusRef = async function (m, ref) {
+  const out = await _navFocusRef.call(this, m, ref);
+  if (ref && m) NavHistory.note(ref, m.id);
+  return out;
+};

@@ -970,8 +970,8 @@ def availability() -> list[dict]:
 
 
 # ------------------------------------------------------- print-book catalog
-# Books you own on paper. No barcode camera here — decoding needs native or
-# mobile code this project does not ship — so the path is: read the ISBN off
+# Books you own on paper. No barcode camera here — so the path is: read the
+# ISBN off
 # the book (or its barcode digits), type it, and the checksum says whether
 # you typed it right. Catalogue entries are searchable alongside the digital
 # library through library_query.

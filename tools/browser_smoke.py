@@ -1,4 +1,4 @@
-"""Browser-level smoke test for startup, search, and opening a passage."""
+"""Browser smoke test: startup, search, passage, and keyboard-first navigation."""
 
 from __future__ import annotations
 
@@ -113,6 +113,84 @@ def main() -> int:
                     raise AssertionError(
                         f"passage did not open; browser errors={errors}; state={state}"
                     )
+                # ---- keyboard-first navigation (the Ctrl-held selector) ----
+                # Ctrl+Arrow moves a visual selector, never the typing focus.
+                page.locator('#nav button[data-view="today"]').focus()
+                page.keyboard.down("Control")
+                page.keyboard.press("ArrowRight")
+                moved = page.evaluate("""() => ({
+                    held: Keyboard.held,
+                    highlights: document.querySelectorAll('.kb-nav-focus').length,
+                    selected: !!Keyboard.selected,
+                    focusIsSeparate: document.activeElement !== Keyboard.selected,
+                })""")
+                assert moved == {"held": True, "highlights": 1, "selected": True,
+                                 "focusIsSeparate": True}, moved
+                page.keyboard.up("Control")
+                released = page.evaluate("""() => ({
+                    held: Keyboard.held,
+                    highlights: document.querySelectorAll('.kb-nav-focus').length,
+                    quiet: document.body.classList.contains('kb-quiet'),
+                })""")
+                assert released == {"held": False, "highlights": 0, "quiet": True}, released
+
+                # Selecting a text box must not make it typable until Ctrl+Enter.
+                page.locator('#nav button[data-view="search"]').click()
+                box = page.locator("#sq")
+                box.fill("marker")
+                box.focus()
+                page.keyboard.down("Control")
+                selected = page.evaluate("""() => ({
+                    blurred: document.activeElement !== document.querySelector('#sq'),
+                    selected: Keyboard.selected === document.querySelector('#sq'),
+                })""")
+                assert selected == {"blurred": True, "selected": True}, selected
+                page.keyboard.press("x")          # Ctrl+X must not cut the blurred field
+                assert box.input_value() == "marker"
+                page.keyboard.press("Enter")      # Ctrl+Enter activates the selection
+                assert page.evaluate(
+                    "document.activeElement === document.querySelector('#sq')")
+                page.keyboard.up("Control")
+                page.keyboard.type("!")
+                assert box.input_value() == "marker!"
+
+                # Ctrl+Alt is the real right-click menu.
+                page.locator('#nav button[data-view="today"]').click()
+                page.keyboard.press("Control+Alt")
+                menu = page.locator("#ctxmenu")
+                menu.wait_for(state="visible")
+                assert "Keyboard shortcuts" in menu.inner_text()
+                menu.get_by_role(
+                    "button", name="Search your library"
+                ).focus()
+                page.keyboard.press("Enter")
+                page.locator("#v-search.on").wait_for(state="visible")
+                menu.wait_for(state="hidden")
+
+                # Arrows navigate a verse menu even while Ctrl+Alt stay held.
+                page.locator('#nav button[data-view="workspace"]').click()
+                verse = page.locator('#v-workspace.on .verse').filter(
+                    has_text="Browserfixture creation passage."
+                ).first
+                verse.wait_for()
+                verse.focus()
+                page.keyboard.press("Control+Alt")
+                menu = page.locator("#ctxmenu")
+                menu.wait_for(state="visible")
+                assert "Cross-references" in menu.inner_text(), menu.inner_text()
+                first = page.evaluate(
+                    "document.activeElement && document.activeElement.textContent.trim()")
+                page.keyboard.down("Control")
+                page.keyboard.down("Alt")
+                page.keyboard.press("ArrowDown")
+                page.keyboard.up("Alt")
+                page.keyboard.up("Control")
+                second = page.evaluate(
+                    "document.activeElement && document.activeElement.textContent.trim()")
+                assert second != first, (first, second)
+                page.keyboard.press("Escape")
+                menu.wait_for(state="hidden")
+
                 assert not errors, "browser uncaught errors: " + "; ".join(errors)
                 browser.close()
         finally:
@@ -120,7 +198,7 @@ def main() -> int:
             server.server_close()
             thread.join(timeout=5)
 
-    print("browser startup, search, and open-passage smoke test passed")
+    print("browser startup, search, open-passage, and keyboard smoke test passed")
     return 0
 
 

@@ -1,0 +1,108 @@
+"""Static accessibility checks for the bundled web UI.
+
+These are cheap contract tests: they catch a control losing its accessible
+name, a live region being removed, or focus styling being turned off again.
+They do not replace a screen-reader pass, but they stop the common regressions.
+"""
+
+import re
+from pathlib import Path
+import unittest
+
+WEB = Path(__file__).resolve().parents[1] / "web"
+
+
+class MarkupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.html = (WEB / "index.html").read_text(encoding="utf-8")
+
+    def test_main_landmark_and_skip_target(self):
+        self.assertIn('<main id="main" tabindex="-1">', self.html)
+        self.assertIn('href="#main"', self.html)
+
+    def test_no_duplicate_ids(self):
+        ids = re.findall(r'\bid="([^"]+)"', self.html)
+        dupes = {i for i in ids if ids.count(i) > 1}
+        self.assertEqual(dupes, set(), f"duplicate ids: {sorted(dupes)}")
+
+    def test_named_form_controls(self):
+        labelled = set(re.findall(r'<label[^>]*\bfor="([^"]+)"', self.html))
+        nameless = []
+        for tag in re.findall(r'<(?:input|select|textarea)\b[^>]*>', self.html):
+            if "aria-label=" in tag or "aria-labelledby=" in tag:
+                continue
+            if re.search(r'type=["\']hidden', tag):
+                continue
+            idm = re.search(r'\bid="([^"]+)"', tag)
+            if idm and idm.group(1) in labelled:
+                continue
+            nameless.append(tag[:90])
+        self.assertEqual(nameless, [], f"controls without a name: {nameless}")
+
+    def test_live_regions_on_status_nodes(self):
+        for node in ("status", "ws-status", "search-hint", "mp-count",
+                     "md-count", "ai-note", "modal-title"):
+            match = re.search(r'<[^>]*\bid="' + node + r'"[^>]*>', self.html)
+            self.assertIsNotNone(match, node)
+            self.assertIn("aria-live", match.group(0), node)
+
+    def test_dialog_is_labelled(self):
+        self.assertIn('role="dialog"', self.html)
+        self.assertIn('aria-modal="true"', self.html)
+        self.assertIn('aria-labelledby="modal-title"', self.html)
+
+
+class StyleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.css = (WEB / "style.css").read_text(encoding="utf-8")
+
+    def test_focus_outline_is_not_suppressed(self):
+        # The only outline suppression is the temporary Ctrl-release quiet
+        # state; normal focus must keep a visible ring.
+        suppressed = [line for line in self.css.splitlines()
+                      if "outline" in line and "none" in line
+                      and "kb-quiet" not in line]
+        self.assertEqual(suppressed, [])
+        self.assertIn(":focus-visible", self.css)
+
+    def test_on_accent_token_in_every_theme(self):
+        self.assertEqual(self.css.count("--on-accent:"), 4)
+
+    def test_muted_text_uses_readable_token(self):
+        self.assertIn(".muted { color: var(--fg-2); }", self.css)
+
+
+class ScriptTests(unittest.TestCase):
+    def test_modal_traps_and_restores_focus(self):
+        core = (WEB / "core.js").read_text(encoding="utf-8")
+        self.assertIn("_modalTrigger", core)
+        self.assertIn("_modalTrap", core)
+        self.assertIn("_modalInert", core)
+        self.assertIn("aria-live", core)          # toasts
+
+    def test_generated_controls_get_names(self):
+        core = (WEB / "core.js").read_text(encoding="utf-8")
+        self.assertIn("function a11yNames", core)
+        self.assertIn("function a11yWireFolds", core)
+
+    def test_verse_and_pane_tabs_are_keyboard_reachable(self):
+        reader = (WEB / "reader.js").read_text(encoding="utf-8")
+        # One keyboard target per verse: the number is pointer-only, and
+        # Ctrl/Cmd+Enter on the verse opens the reference popup.
+        self.assertIn('tabindex="-1" aria-hidden="true"', reader)
+        self.assertIn("e.key === 'Enter' && (e.ctrlKey || e.metaKey)", reader)
+        self.assertIn("sp.tabIndex = 0", reader)
+        core = (WEB / "app-core.js").read_text(encoding="utf-8")
+        self.assertIn("setAttribute('role', 'tab')", core)
+        self.assertIn("Add a pane", core)
+
+    def test_search_hits_are_buttons(self):
+        workspace = (WEB / "workspace.js").read_text(encoding="utf-8")
+        self.assertIn("n.setAttribute('role', 'button')", workspace)
+        self.assertIn("n.onkeydown", workspace)
+
+
+if __name__ == "__main__":
+    unittest.main()

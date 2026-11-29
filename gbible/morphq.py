@@ -31,244 +31,24 @@ import re
 from . import db
 
 # ---------------------------------------------------------------- vocabulary
-# The codes are a closed vocabulary, so the options can be offered as a list
-# rather than as free text.  These are the values that actually occur in the
-# installed text; `facets()` reports counts so the UI can show what is there.
+# The tag schemas and their published sources now live in `morphs.py`.  This
+# module owns the search/query layer; decoding is delegated so search, grammar,
+# filters and the UI all see exactly the same canonical features.  The old
+# module-level names remain as aliases for callers that import them.
+from . import morphs
 
-NOUNS_GENDER = {"m": "masculine", "f": "feminine", "b": "common (both)"}
-NOUNS_NUMBER = {"s": "singular", "p": "plural", "d": "dual"}
-NOUNS_STATE = {"a": "absolute", "c": "construct", "e": "emphatic"}
-
-# Verb codes are V + conjugation + tense + [person] + gender + number [+ state].
-# The person digit is *optional*: HVqp3ms is "perfect, third, masculine
-# singular" and HVqrmsa is the same tense with no person, which means third.
-VERBS_CONJ = {
-    "q": "qal", "Q": "qutal", "n": "niphal", "N": "naqal", "p": "piel",
-    "P": "pual", "h": "hithpael", "H": "hithpael", "m": "maqqef", "M": "maqqef",
-    "f": "polal", "F": "polal", "C": "Hithpael", "T": "Tirasha",
-}
-# Tense, by the letter that carries it.  Recorded as the *category* rather than
-# the exact stem form: hatta and yiqtol are both imperfect, and a filter that
-# only matched one of them would silently miss half the imperfect verbs.  The
-# letter detail is still available as `stem_class`.
-VERBS_TENSE = {}
-_CATEGORY = {
-    "perfect": "pznoqQOiPmM",
-    "wayyiqtol": "vrawuRSVWUDN",
-    "imperfect": "iytegj xXBGIEhcdklmsbKLAJCTFHYQPf",
-}
-for _cat, _letters in _CATEGORY.items():
-    for _ch in _letters.strip():
-        VERBS_TENSE[_ch] = _cat
-VERBS_TENSE["T"] = "infinitive (absolute)"
-VERBS_TENSE["x"] = "imperfect"
-# letter meanings, kept so the letter is not lost, just not used as the category
+parse_code = morphs.decode
+PARTS_OF_SPEECH = morphs.PARTS_OF_SPEECH
+NOUNS_GENDER = dict(morphs.OSHB_GENDER)
+NOUNS_NUMBER = dict(morphs.OSHB_NUMBER)
+NOUNS_STATE = dict(morphs.OSHB_STATE)
+VERBS_CONJ = dict(morphs.OSHB_HEBREW_STEM)
+VERBS_TENSE = {k: v[0] for k, v in morphs.OSHB_VERB_TYPE.items()}
 VERB_LETTERS = dict(VERBS_TENSE)
+PARTICIPLE_STEM = {k: "participle" for k in morphs.OSHB_HEBREW_STEM}
 
-# Participles carry their own stem marker: Sp1cs is a piel participle, Hncfsa a
-# niphal one, Hcbsa a hithpael one.
-PARTICIPLE_STEM = {
-    "S": "piel participle", "H": "hithpael participle", "C": "polal participle",
-    "N": "niphal participle", "M": "hithpael participle", "T": "Tirasha participle",
-    "P": "pual participle", "F": "polal participle", "X": "participle",
-}
-
-PARTS_OF_SPEECH = {
-    "N": "noun", "V": "verb", "T": "article", "R": "preposition",
-    "C": "conjunction", "K": "conjunctive particle", "D": "demonstrative",
-    "S": "possessive pronoun", "P": "indefinite article", "M": "interrogative",
-    "A": "indefinite pronoun", "F": "definite article", "X": "verb prefix",
-    "H": "relative particle", "Z": "relative particle", "Y": "relative particle",
-    "O": "direct object marker", "Q": "relative particle", "B": "conjunction",
-    "L": "relative particle", "W": "relative particle",
-}
-
-
-def parse_code(code: str) -> dict:
-    """Decode one morphology code into its grammatical features.
-
-    Anything not recognised comes back as None rather than a guess, so a filter
-    on a feature a code does not carry excludes it instead of matching it.
-
-    Two things this gets right that a positional guess does not:
-
-    * The letter after N in a noun is a constant marker, not "common".  הַשָּׁמַיִם
-      (heavens) is HNcmpa -- masculine plural absolute -- and רֵאשִׁית
-      (beginning) is HR/Ncfsa, feminine singular absolute.  Reading the c as a
-      gender left both with no number or state at all.
-    * A verb's person digit is optional: HVqp3ms carries one and HVqrmsa does
-      not, the second meaning third person.
-    """
-    original = (code or "").strip()
-    raw = original
-    # Strip the scheme prefix FIRST.  A KJV Greek tag is stored as
-    # `robinson:V-PAI-3S` and a Hebrew one as `strongMorph:TH8804`; leaving the
-    # prefix on made the Greek regex below fail and handed both to the OSHB
-    # letter parser, which read them as an article with a stray stem.  The
-    # prefixed Robinson codes are exactly the ones the real KJV module uses.
-    scheme = ""
-    for prefix, name in (("robinson:", "Robinson"),
-                         ("strongmorph:", "strongMorph"),
-                         ("macula:", "MACULA"),
-                         ("proiel:", "PROIEL")):
-        if raw.lower().startswith(prefix):
-            scheme, raw = name, raw[len(prefix):]
-            break
-    # MACULA/PROIEL Greek tags use a compact, explicit POS + feature code
-    # (for example N-NSM, V-AAI-3S, V-PAP-NSM). Decode these before the
-    # Hebrew/Robinson parser; treating them as OSHB codes loses every feature.
-    gm = re.fullmatch(r"([A-Z]+)(?:-([A-Z0-9-]+))?", raw.upper())
-    if gm and gm.group(1) in {"N", "V", "A", "C", "D", "I", "P", "RA", "RD", "RI", "RP", "RR", "X", "T"}:
-        pos, codepart = gm.group(1), gm.group(2) or ""
-        f = {"raw": original,
-             "scheme": scheme or "MACULA", "pos": {
-            "N":"noun", "V":"verb", "A":"adjective", "C":"conjunction",
-            "D":"adverb", "I":"interjection", "P":"preposition",
-            "RA":"article", "RD":"demonstrative pronoun", "RI":"interrogative pronoun",
-            "RP":"personal pronoun", "RR":"relative pronoun", "X":"particle", "T":"particle"}.get(pos, pos),
-            "pos_label":"", "gender":None, "number":None, "case":None,
-            "degree":None, "state":None, "conjugation":None, "tense":None,
-            "voice":None, "mood":None, "person":None, "participle":None,
-            "particles":[], "stem":None}
-        names = {"N":"nominative", "G":"genitive", "D":"dative", "A":"accusative", "V":"vocative"}
-        gnames = {"M":"masculine", "F":"feminine", "N":"neuter"}
-        nums = {"S":"singular", "P":"plural", "D":"dual"}
-        if pos in ("N", "A", "RA", "RD", "RI", "RP", "RR"):
-            if codepart and codepart[0] in names: f["case"] = names[codepart[0]]
-            if len(codepart)>1 and codepart[1] in nums: f["number"] = nums[codepart[1]]
-            if len(codepart)>2 and codepart[2] in gnames: f["gender"] = gnames[codepart[2]]
-            if pos == "A" and len(codepart)>0 and codepart[0] in {"C","S"}:
-                f["degree"] = {"C":"comparative", "S":"superlative"}[codepart[0]]
-        elif pos == "V":
-            parts = codepart.split("-")
-            vm = parts[0] if parts else ""
-            f["tense"] = {"P":"present", "I":"imperfect", "F":"future", "A":"aorist", "X":"perfect", "Y":"pluperfect"}.get(vm[:1])
-            f["voice"] = {"A":"active", "M":"middle", "P":"passive", "E":"middle/passive"}.get(vm[1:2])
-            f["mood"] = {"I":"indicative", "S":"subjunctive", "O":"optative", "M":"imperative", "N":"infinitive", "P":"participle"}.get(vm[2:3])
-            tail = parts[-1] if len(parts)>1 else ""
-            if f["mood"] == "participle":
-                if tail and tail[0] in names: f["case"] = names[tail[0]]
-                if len(tail)>1 and tail[1] in nums: f["number"] = nums[tail[1]]
-                if len(tail)>2 and tail[2] in gnames: f["gender"] = gnames[tail[2]]
-                f["participle"] = "participle"
-            else:
-                pm = re.match(r"([123])([SDP])", tail)
-                if pm:
-                    f["person"] = {"1":"first", "2":"second", "3":"third"}[pm.group(1)]
-                    f["number"] = nums[pm.group(2)]
-        return f
-    f: dict = {"raw": original,
-               "scheme": scheme or "OSHB", "pos": None, "pos_label": "",
-               "gender": None, "number": None, "case": None, "degree": None,
-               "voice": None, "mood": None, "state": None,
-               "conjugation": None, "tense": None, "person": None,
-               "participle": None, "particles": [], "stem": None}
-    if not raw:
-        return f
-    body = raw[1:] if raw[:1].upper() == "H" else raw
-
-    parts = [p for p in body.split("/") if p]
-    if not parts:
-        return f
-
-    # Which component is the head?  The one that is a noun or a verb.  In
-    # HNcmsc/Sp3ms the noun comes first and the participle modifies it, so
-    # taking the last component made a noun look like a possessive pronoun; in
-    # HR/Ncfsa the noun is last.  Nouns and verbs claim the head, and anything
-    # before it is a leading particle.
-    head_at = 0
-    for i, p in enumerate(parts):
-        if p[:1].upper() in ("N", "V"):
-            head_at = i
-            break
-    head = parts[head_at]
-
-    for p in parts[:head_at]:
-        if p and p[0].upper() in PARTS_OF_SPEECH and p[0].upper() not in ("N", "V"):
-            f["particles"].append(PARTS_OF_SPEECH[p[0].upper()])
-
-    # A component after the head is a participle modifying it, but only if it
-    # actually parses as one: HNcmsc/Sp3ms is a noun with a piel participle,
-    # while HR/Ncfsa's trailing component is just the head's own tail.
-    for p in parts[head_at + 1:]:
-        if p[:1] not in PARTICIPLE_STEM:
-            continue
-        rest = p[1:]
-        if rest[:1] not in VERBS_TENSE:
-            continue                      # not a participle after all
-        f["participle"] = PARTICIPLE_STEM[p[0]]
-        f["tense"] = VERBS_TENSE[rest[0]]
-        rest = rest[1:]
-        if rest[:1] in ("1", "2", "3"):
-            f["person"] = {"1": "first", "2": "second", "3": "third"}[rest[0]]
-            rest = rest[1:]
-        elif rest[:1].lower() in NOUNS_GENDER:
-            f["person"] = "third"
-        if rest[:1].lower() in NOUNS_GENDER:
-            f["gender"] = NOUNS_GENDER[rest[0].lower()]
-            rest = rest[1:]
-        if rest[:1].lower() in NOUNS_NUMBER:
-            f["number"] = NOUNS_NUMBER[rest[0].lower()]
-        break
-
-    kind = head[:1].upper()
-
-    if kind == "N":
-        f["pos"] = "noun"
-        rest = head[1:]
-        if rest[:1].lower() == "c":        # the constant marker, not a gender
-            rest = rest[1:]
-        if rest[:1].lower() in NOUNS_GENDER:
-            f["gender"] = NOUNS_GENDER[rest[0].lower()]
-            rest = rest[1:]
-        if rest[:1].lower() in NOUNS_NUMBER:
-            f["number"] = NOUNS_NUMBER[rest[0].lower()]
-            rest = rest[1:]
-        if rest[:1].lower() in NOUNS_STATE:
-            f["state"] = NOUNS_STATE[rest[0].lower()]
-            rest = rest[1:]
-        f["stem"] = rest or None
-
-    elif kind == "V":
-        f["pos"] = "verb"
-        rest = head[1:]
-        if rest[:1] in VERBS_CONJ:
-            f["conjugation"] = VERBS_CONJ[rest[0]]
-            rest = rest[1:]
-        if rest[:1] in PARTICIPLE_STEM:
-            f["participle"] = PARTICIPLE_STEM[rest[0]]
-            rest = rest[1:]
-        else:
-            if rest[:1] in VERBS_TENSE:
-                f["tense"] = VERBS_TENSE[rest[0]]
-                rest = rest[1:]
-            if rest[:1] in ("1", "2", "3"):
-                f["person"] = {"1": "first", "2": "second", "3": "third"}[rest[0]]
-                rest = rest[1:]
-            elif f["tense"] and rest[:1] in NOUNS_GENDER:
-                # no person digit: HVqrmsa is a wayyiqtol with an understood third
-                f["person"] = "third"
-        if rest[:1].lower() in NOUNS_GENDER:
-            f["gender"] = NOUNS_GENDER[rest[0].lower()]
-            rest = rest[1:]
-        if rest[:1].lower() in NOUNS_NUMBER:
-            f["number"] = NOUNS_NUMBER[rest[0].lower()]
-            rest = rest[1:]
-        if rest[:1].lower() in NOUNS_STATE:
-            f["state"] = NOUNS_STATE[rest[0].lower()]
-            rest = rest[1:]
-        f["stem"] = rest or None
-
-    elif kind in PARTS_OF_SPEECH:
-        f["pos"] = PARTS_OF_SPEECH[kind]
-        f["stem"] = head[1:] or None
-    else:
-        f["stem"] = head or None
-    return f
-
-
-_FILTERS = ("pos", "gender", "number", "case", "degree", "state", "conjugation", "tense",
-            "voice", "mood", "person", "participle", "scheme", "pos_particle", "stem")
+#: The authoritative filter vocabulary (canonical, Logos-style feature names).
+_FILTERS = morphs.FILTER_KEYS
 
 # ---------------------------------------------------------------- search ---
 # `search.py` used to resolve `morph:...` with `value LIKE '%code%'`.  That is a
@@ -276,7 +56,8 @@ _FILTERS = ("pos", "gender", "number", "case", "degree", "state", "conjugation",
 # grammatical feature.  `parse_code` already decodes every tag into features, so
 # resolve the request to the concrete tag values first and let the search engine
 # look those up exactly.  A reader can then ask for "third person" without
-# knowing that Hebrew writes it `3ms` and Greek writes it `-3S`.
+# knowing that Hebrew writes it `3ms` and Greek writes it `-3S`.  Because the
+# decoders are now table-driven, the same request also works across schemes.
 
 #: Distinct codes are a closed vocabulary (~4,300 here) and decoding all of them
 #: on every keystroke is wasteful.  The key includes the database path as well as
@@ -286,19 +67,7 @@ _MORPH_VOCAB: dict[tuple, dict[str, dict]] = {}
 
 #: Common short spellings, accepted alongside the full feature names that
 #: `parse_code` returns.  `not:` negation is preserved by the caller.
-_ALIASES = {
-    "person": {"1": "first", "2": "second", "3": "third"},
-    "number": {"s": "singular", "p": "plural", "d": "dual"},
-    "gender": {"m": "masculine", "f": "feminine", "b": "common (both)",
-               "c": "common (both)"},
-    "case": {"n": "nominative", "g": "genitive", "d": "dative",
-             "a": "accusative", "v": "vocative"},
-    "voice": {"a": "active", "m": "middle", "p": "passive", "e": "middle/passive"},
-    "mood": {"i": "indicative", "s": "subjunctive", "o": "optative",
-             "m": "imperative", "n": "infinitive", "p": "participle"},
-    "pos": {"n": "noun", "v": "verb", "a": "adjective", "c": "conjunction",
-            "d": "adverb", "p": "preposition", "t": "article"},
-}
+_ALIASES = morphs.ALIASES
 
 
 def _all_codes(conn=None) -> dict[str, dict]:
@@ -356,12 +125,12 @@ def _matches(filters: dict[str, str], features: dict, code: str) -> bool:
         if key == "pos_particle":
             hit = want.lower() in [str(x).lower() for x in (features.get("particles") or [])]
         elif key == "scheme":
-            # `OSHB` is the decoder's name for an unprefixed Hebrew tag, so no
-            # stored value literally starts with it.  Match the decoded scheme
-            # as well as a literal prefix, which covers `robinson:` and the
-            # other explicitly prefixed codes.
-            hit = (str(features.get("scheme") or "").lower() == want.lower()
-                   or code.lower().startswith(want.lower()))
+            # The decoded scheme is canonical (one function in `morphs`), so
+            # match that first.  A literal prefix is accepted too, for callers
+            # filtering on a spelling the decoder has not seen before.
+            target = morphs.normalise("scheme", want).lower()
+            hit = (str(features.get("scheme") or "").lower() == target
+                   or code.lower().startswith(target))
         elif key == "stem":
             hit = str(features.get("stem") or "").lower() == want.lower()
         else:
@@ -467,40 +236,24 @@ def resolve_lemma(value: str, *, conn=None) -> dict:
 def query(*, limit: int = 300, offset: int = 0, order: str = "count",
           **filters) -> dict:
     """Morph query: filter the tagging by its grammatical features."""
+    # One normalisation and one matcher for both entry points.  Previously
+    # `query()` compared raw strings to literal prefixes while `resolve_query()`
+    # compared decoded features, so `scheme=OSHB` worked in one and silently
+    # returned nothing in the other.
     want = {}
     for k, v in filters.items():
         if k in _FILTERS and v not in (None, "", "any"):
-            want[k] = str(v)
+            want[k] = _normalise_filter_value(k, str(v))
     conn = db.connect()
 
-    scheme_want = want.pop("scheme", None)
     rows = conn.execute(
         "SELECT value AS v, count(*) AS n FROM marker WHERE kind='morph' "
         "GROUP BY value").fetchall()
     codes = []
     for r in rows:
         code = r["v"]
-        if scheme_want and not code.lower().startswith(scheme_want.lower()):
-            continue
         f = parse_code(code)
-        ok = True
-        for key, val in want.items():
-            if key == "pos_particle":
-                if val not in f["particles"]:
-                    ok = False
-                    break
-                continue
-            got = f.get(key)
-            # "not X" is written as "not:X"
-            if val.startswith("not:"):
-                if got == val[4:]:
-                    ok = False
-                    break
-                continue
-            if got != val:
-                ok = False
-                break
-        if ok:
+        if _matches(want, f, code):
             codes.append((code, f, r["n"]))
 
     if order == "code":
@@ -546,7 +299,9 @@ def query(*, limit: int = 300, offset: int = 0, order: str = "count",
 
 
 def _plain(f: dict) -> dict:
-    return {k: v for k, v in f.items() if k != "raw"}
+    out = {k: v for k, v in f.items() if k != "raw"}
+    out["scheme_label"] = morphs.scheme_label(f.get("scheme") or "")
+    return out
 
 
 def morph_decode(code: str) -> dict:
@@ -564,7 +319,12 @@ def morph_decode(code: str) -> dict:
     if f.get("participle") and f.get("mood") != "participle":
         push(f.get("participle"))
     label = ", ".join(parts)
-    return {"ok": True, "code": code, "label": label}
+    return {
+        "ok": True, "code": code, "label": label,
+        "scheme": f.get("scheme") or "",
+        "scheme_label": morphs.scheme_label(f.get("scheme") or ""),
+        "features": _plain(f),
+    }
 
 
 def facets(module_id: str = "") -> dict:

@@ -16,6 +16,33 @@ const CommandPalette = {
       const group = (trigger && trigger.textContent || 'Tools').trim();
       out.push({ label, group, run: () => b.click() });
     });
+    out.push({
+      label: 'Go to reference…',
+      group: 'Passage',
+      run: async () => {
+        const text = (prompt('Go to reference (e.g. John 3:16):', '') || '').trim();
+        if (!text) return;
+        let r = null;
+        try { r = await api('reference', { ref: text }); } catch (e) {}
+        if (!r || r.ok === false) {
+          toast((r && r.error) || 'Not a scripture reference.', 'warn');
+          return;
+        }
+        await NavHistory.open({ ref: r.ref || text, module_id: '' });
+      },
+    });
+    /* Recent references are device-local, so read them on each palette open.
+     * Entries open in the module they were read in, not a random first pane. */
+    if (typeof NavHistory !== 'undefined') {
+      NavHistory.recent().forEach(row => {
+        const mod = modById(row.module_id);
+        out.push({
+          label: row.ref + ' — ' + (mod ? mod.name : row.module_id),
+          group: 'Recent references',
+          run: () => NavHistory.open({ ref: row.ref, module_id: row.module_id }),
+        });
+      });
+    }
     return out;
   },
   open() {
@@ -31,12 +58,21 @@ const CommandPalette = {
       const term = (($('#cmd-q').value || '') + '').trim().toLowerCase();
       shown = all.filter(c => (c.label + ' ' + c.group).toLowerCase().includes(term)).slice(0, 60);
       if (idx >= shown.length) idx = 0;
+      list.setAttribute('role', 'listbox');
       list.innerHTML = shown.map((c, i) =>
-        '<button class="btn" data-cmd="' + i + '" style="display:block;width:100%;'
+        '<button class="btn" id="cmd-opt-' + i + '" role="option" '
+        + 'aria-selected="' + (i === idx ? 'true' : 'false') + '" '
+        + 'data-cmd="' + i + '" style="display:block;width:100%;'
         + 'text-align:left;margin-bottom:3px' + (i === idx
           ? ';outline:2px solid var(--accent)' : '') + '">'
         + '<span class="tiny muted">' + esc(c.group) + ' · </span>' + esc(c.label) + '</button>').join('')
         || '<div class="empty">No commands match.</div>';
+      const box = document.querySelector('#cmd-q');
+      if (box) {
+        box.setAttribute('aria-controls', 'cmd-list');
+        box.setAttribute('aria-activedescendant',
+          shown.length ? 'cmd-opt-' + idx : '');
+      }
       list.querySelectorAll('[data-cmd]').forEach(b => {
         b.onmouseenter = () => { idx = +b.dataset.cmd; };
         b.onclick = () => {
@@ -141,6 +177,17 @@ App.bind = function () {
     About.show();
   };
   document.addEventListener('keydown', (e) => {
+    /* Alt+Left/Right walk the passage history.  They sit next to the palette
+     * shortcuts so all navigation keys live in one listener; modifier checks
+     * keep Ctrl/⌘+K/F and the plain-key shortcuts untouched. */
+    if (e.altKey && !e.ctrlKey && !e.metaKey
+        && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      if (typeof NavHistory !== 'undefined') {
+        NavHistory.step(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+      return;
+    }
     // The palette works even while typing in another field.
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault(); CommandPalette.open(); return;
@@ -199,133 +246,25 @@ App.bind = function () {
   $('#s-range').onchange = () => {
     if (($('#sq').value || '').trim()) Search.go();
   };
-  /* ---- Search type selector: 8 experiences, each with its own query,
-       filters, and results. Switching preserves each type's query. ---------- */
-  $$('.stype-btn').forEach(b => {
-    b.onclick = (e) => {
-      const btn = e.currentTarget;
-      const nt = btn.dataset.type;
-      if (nt === Search.type) return;
-      /* Save the active type's query. */
-      const ot = Search.type || 'all';
-      Search.saveTypeQuery(ot);
-      /* Switch active button. */
-      $$('.stype-btn').forEach(x => {
-        x.classList.toggle('active', x === btn);
-      });
-      Search.type = nt;
-      /* Show/hide type-specific filters.  Restore the saved query *after*
-       * populating the selects: restoring into an empty <select> silently
-       * dropped the previous choice. */
-      Search.showTypeFilters(nt);
-
-      /* Bible search: offer the installed translations and let a passage
-       * narrow the query.  These selects used to be saved and restored but
-       * never read, so changing them had no effect at all. */
-      if (nt === 'bible') {
-        const sb = $('#s-bible-translation');
-        if (sb && !sb._populated) {
-          const bibles = (S.modules || []).filter(m => m.is_bible);
-          sb.innerHTML = '<option value="">All translations</option>'
-            + bibles.map(m => '<option value="' + esc(m.id) + '">'
-              + esc(m.name) + '</option>').join('');
-          sb._populated = true;
-        }
-      }
-
-      /* Books search: a collection is a module and a type is its taxonomy id. */
-      if (nt === 'books') {
-        const bc = $('#s-books-collection');
-        if (bc && !bc._populated) {
-          const books = (S.modules || []).filter(m => !m.is_bible);
-          bc.innerHTML = '<option value="">All collections</option>'
-            + books.map(m => '<option value="' + esc(m.id) + '">'
-              + esc(m.name) + '</option>').join('');
-          bc._populated = true;
-        }
-        const bt = $('#s-books-type');
-        if (bt && !bt._populated) {
-          const types = Array.from(new Set(
-            (S.modules || []).map(m => m.type).filter(Boolean))).sort();
-          bt.innerHTML = '<option value="">All types</option>'
-            + types.map(x => '<option value="' + esc(x) + '">'
-              + esc(x) + '</option>').join('');
-          bt._populated = true;
-        }
-      }
-
-      /* Media: the service publishes the sources it will answer for and the
-       * licences it allows.  Both selects were permanently empty otherwise. */
-      if (nt === 'media') {
-        const ms = $('#s-media-source'), ml = $('#s-media-license');
-        if (ms && !ms._populated) {
-          api('media/status').then(r => {
-            if (!r || r.ok === false) return;
-            const opts = xs => xs.map(x => '<option value="' + esc(x) + '">'
-                                        + esc(x) + '</option>').join('');
-            ms.innerHTML = '<option value="">All sources</option>'
-              + opts(r.sources || []);
-            ml.innerHTML = '<option value="">All licenses</option>'
-              + opts(r.reusable || []);
-            ms._populated = ml._populated = true;
-            if (Search.type === 'media') Search.restoreTypeQuery('media');
-          }).catch(() => {});
-        }
-      }
-
-      /* The Maps "type" filter had one static option and no data behind it. */
-      if (nt === 'maps') {
-        const mt = $('#s-map-type');
-        if (mt && !mt._populated) {
-          api('maps/places', { limit: 1000 }).then(r => {
-            if (!r || r.ok === false) return;
-            const types = Array.from(new Set((r.places || [])
-              .map(p => p.type).filter(Boolean))).sort();
-            mt.innerHTML = '<option value="">All places</option>'
-              + types.map(t => '<option value="' + esc(t) + '">' + esc(t)
-                + '</option>').join('');
-            mt._populated = true;
-          }).catch(() => {});
-        }
-      }
-
-      /* Populate the Topics source dropdown with the installed fact books. */
-      if (nt === 'topics') {
-        const sts = $('#s-topics-source');
-        if (sts && !sts._populated) {
-          const facts = (S.modules || []).filter(m => m.type === 'FactBook');
-          sts.innerHTML = '<option value="">All sources</option>'
-            + facts.map(m => '<option value="' + esc(m.id) + '">'
-              + esc(m.name) + ' (' + esc(m.lang || '') + ')</option>').join('');
-          sts._populated = true;
-        }
-      }
-
-      /* Attach the @ popup for morph search inputs when switching to morph. */
-      if (nt === 'morph') {
-        const smr = $('#s-morph-resource');
-        if (smr && !smr._populated) {
-          const tagged = (S.modules || []).filter(m => m.has_morph);
-          smr.innerHTML = '<option value="">All tagged resources</option>'
-            + tagged.map(m => '<option value="' + esc(m.id) + '">'
-              + esc(m.name) + ' (' + esc(m.lang || '') + ')</option>').join('');
-          smr._populated = true;
-        }
-        const input = $('#s-morph-word');
-        if (input && !input._atPopupAttached) {
-          attachMorphAtPopup(input, () => ($('#s-morph-resource') || {}).value || '',
-                                     () => (($('#s-morph-passage') || {}).value || '').trim());
-          input._atPopupAttached = true;
-        }
-      }
-
-      Search.restoreTypeQuery(nt);
-      Search.go();
+  /* ---- Optional sources for the one universal query box ---------------- */
+  $$('#s-sources [data-source]').forEach(b => {
+    const name = b.dataset.source;
+    b.classList.toggle('on', Search.sources.has(name));
+    b.onclick = () => {
+      if (Search.sources.has(name)) Search.sources.delete(name);
+      else Search.sources.add(name);
+      b.classList.toggle('on', Search.sources.has(name));
+      if (($('#sq').value || '').trim()) Search.go();
     };
   });
-
-  /* The morph word input is only relevant for the Morph type. */
-  $('#s-morph-word').onkeydown = (e) => { if (e.key === 'Enter') Search.go(); };
+  const originalButton = $('#s-original');
+  if (originalButton) originalButton.onclick = () => OriginalWords.open();
+  const morphBuilder = $('#s-morph-builder');
+  if (morphBuilder) morphBuilder.onclick = () => {
+    if (Study && Study.openMorphBuilder) Study.openMorphBuilder();
+  };
+  /* `word@` in the same box opens the grammatical-form picker. */
+  attachMorphAtPopup($('#sq'), () => '', () => '');
   $('#s-scope').onclick = (e) => {
     const opts = [['', 'All resources'], ['bible', 'Bibles only'], ['books', 'Books only']];
     const cur = opts.findIndex(o => o[0] === S.search.opts.scope);
@@ -341,8 +280,7 @@ App.bind = function () {
   plb.id = 's-panelink';
   plb.title = 'Word clicks search from link set… (none off)';
   plb.textContent = 'Click: off';
-  // The type filters are hidden when their type is not active. Putting this
-  // global control after #s-scope made it disappear in seven of eight types.
+  // Global control: keep it next to the search filters, not inside a mode.
   (document.querySelector('.search-bar') || $('#s-filters-all')).appendChild(plb);
   const paintPl = () => {
     plb.textContent = ClickSearch.linkSet ? 'Click: ' + ClickSearch.linkSet : 'Click: off';
@@ -435,6 +373,14 @@ App.bind = function () {
   };
 
   /* ---- New tools menu items ------------------------------------------------ */
+  const pref = document.querySelector('#menu-preferences');
+  if (pref) pref.onclick = () => Preferences.show();
+  const a11y = document.querySelector('#menu-a11y');
+  if (a11y) a11y.onclick = () => AccessibilityAudit.run();
+  const la = document.querySelector('#tc-local-audio');
+  if (la) la.onclick = () => LocalAudio.open();
+  const saButton = $('#tc-streaming-audio');
+  if (saButton) saButton.onclick = () => StreamingAudio.open();
   $('#tc-info-tool').onclick = async () => {
     const ref = (prompt('Reference to look up:', Export.ref() || 'John 3:16') || '').trim();
     if (!ref) return;
@@ -1023,8 +969,8 @@ App.bind = function () {
       return;
     }
     await App.loadWorkspace();
-    toast('Layout: Bible and commentary linked (set A); lexicon and FactBook '
-      + 'look up on click, because they share no verse milestone with a Bible.');
+    toast('Study layout ready: Bible and commentary are linked (set A); '
+      + 'lexicon and FactBook look up on click.');
   };
 
   /* Place the layout / study / preach buttons in the workspace bar, next to
