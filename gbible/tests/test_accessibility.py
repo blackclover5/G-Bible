@@ -102,6 +102,9 @@ class ScriptTests(unittest.TestCase):
         # Ctrl/Cmd+Enter on the verse opens the reference popup.
         # A span with no tabindex is not even programmatically focusable.
         self.assertIn("'<span class=\"vnum\" data-k=\"'", reader)
+        block = reader.split("'<span class=\"vnum\" data-k=\"'", 1)[1][:240]
+        self.assertIn("</span>' + it.html", block)
+        self.assertNotIn("</a>' + it.html", block)
         self.assertIn('aria-hidden="true"', reader)
         self.assertIn("e.key === 'Enter' && (e.ctrlKey || e.metaKey)", reader)
         self.assertIn("sp.tabIndex = 0", reader)

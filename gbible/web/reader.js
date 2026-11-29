@@ -283,7 +283,7 @@ const Reader = {
         // screen readers with duplicate buttons for the same verse.
         sp.innerHTML = '<span class="vnum" data-k="' + esc(it.key) + '" '
           + 'aria-hidden="true">'
-          + esc(it.label.split(' ').pop()) + '</a>' + it.html;
+          + esc(it.label.split(' ').pop()) + '</span>' + it.html;
         const vnum = sp.querySelector('.vnum');
         vnum.onclick = (e) => {
           e.preventDefault();

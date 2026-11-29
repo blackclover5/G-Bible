@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — verse text fix
+
+- Fixed a regression that made every word in Bible panes look like a link: changing the verse-number anchor to a span left a stray `</a>`, so the span wrapped the whole verse and inherited its accent colour and pointer cursor. The verse number is now properly closed and only it is highlighted; verse text is normal foreground colour again. Added a regression test.
+
 ## Unreleased — clarity and captioning
 
 - Appearance now shows a live contrast ratio for chosen body and header colours and asks before saving a combination below 4.5:1.
