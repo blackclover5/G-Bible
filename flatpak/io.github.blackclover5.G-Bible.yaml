@@ -23,6 +23,7 @@ finish-args:
   # location is known in advance.
   - --filesystem=home
   - --env=GBIBLE_FLATPAK=1
+  - --env=GBIBLE_PACKAGED=1
 
 modules:
   # Only encrypted backups need a third-party package at build time; everything

@@ -29,16 +29,7 @@ flatpak run --user io.github.blackclover5.G-Bible
 It also appears in the GNOME app grid. To build the bundle yourself, see
 [flatpak/README.md](flatpak/README.md).
 
-### Installers for Windows and macOS
-
-Download `G-Bible-Windows.zip` or `G-Bible-macOS.dmg` from the
-[releases page](https://github.com/blackclover5/G-Bible/releases). Unzip the
-Windows archive and run `G-Bible.exe`; on macOS open the disk image and drag
-G-Bible into Applications. No Python installation is needed. Your library,
-notes and backups live in a per-user data folder and survive upgrades. See
-[packaging/README.md](packaging/README.md) to build an installer yourself.
-
-### From source (Windows, macOS, Linux)
+### From source
 
 You need **Python 3.10 or newer**. The app itself uses only the standard
 library; a virtual environment beside the app is used automatically when it

@@ -1,10 +1,10 @@
 # Installation and First Launch
 
-## Linux AppImage
+## Linux Flatpak
 
-Download the current AppImage from [GitHub Releases](https://github.com/blackclover5/G-Bible/releases), make it executable, and launch it. The AppImage is the simplest path for Linux users.
+Download the Flatpak bundle from [GitHub Releases](https://github.com/blackclover5/G-Bible/releases), install it with `flatpak install --user ./G-Bible.flatpak`, and launch it from the app grid. See [flatpak/README.md](../flatpak/README.md) to build it.
 
-## Run from source (Linux, Windows, macOS)
+## Run from source
 
 Install Python 3.10 or newer, then:
 

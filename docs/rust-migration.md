@@ -39,24 +39,6 @@ python run.py
 On Debian/Ubuntu, the Python headers are usually provided by
 `python3-dev`; a C toolchain may also be required by native Python dependencies.
 
-## Windows build
-
-Install the stable Rust toolchain from <https://rustup.rs/> and the Microsoft
-C++ Build Tools (MSVC workload). Then, in PowerShell from the project root:
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip maturin
-maturin develop --release
-python tools\test_rust.py
-python run.py
-```
-
-To build a distributable wheel instead of installing into the active virtual
-environment, run `maturin build --release`. The wheel is written under
-`target/wheels/` and can be installed with `python -m pip install <wheel>`.
-
 ## Build without Rust
 
 No Rust toolchain is required to run the current source tree. Simply run

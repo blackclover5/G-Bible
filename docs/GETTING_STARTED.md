@@ -5,8 +5,8 @@ to [Your first five minutes](#4-your-first-five-minutes).
 
 ## 1. Launch G-Bible
 
-- **Linux, easiest:** download the AppImage, make it executable, double-click it.
-- **Windows / macOS / Linux (portable):** unzip the project and run:
+- **Linux, easiest:** install the Flatpak bundle from the releases page.
+- **From source:** clone the project and run:
 
   ```bash
   python3 run.py

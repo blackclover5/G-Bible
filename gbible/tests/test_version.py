@@ -14,7 +14,7 @@ class VersionTests(unittest.TestCase):
 
     def test_every_declaration_matches(self):
         for name in ("pyproject.toml", "flatpak/gbible-gtk.py",
-                     "packaging/g-bible.spec", "docs/GETTING_STARTED.md",
+                     "docs/GETTING_STARTED.md",
                      "SECURITY.md", "RELEASE_NOTES.md",
                      "flatpak/io.github.blackclover5.G-Bible.metainfo.xml"):
             text = (ROOT / name).read_text(encoding="utf-8")

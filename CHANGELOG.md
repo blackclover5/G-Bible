@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed the Windows and macOS installer scripts, PyInstaller spec and their CI workflow. The packaged build is now the Linux Flatpak; running from source remains available everywhere.
+
 - Fixed a duplicate-ID accessibility error: footnote anchors reused one module-level note ID across every footnote in a pane. They now carry only `data-note`, and clicking one no longer jumps the page.
 - Gave accessible names to the API-key fields, full-backup passphrase fields, sync folder, study-pack fields and personal-import textarea. The in-app checker now reports zero problems against the real library.
 - The in-app checker waits a little longer for views to render, avoiding a false "unnamed input" during loading.
@@ -164,12 +166,6 @@
 - **Freely licensed audio catalogue.** **Study tools → Streaming audio…** could search Wikimedia Commons for recordings and showed only items whose declared licence is public domain, CC0 or CC BY*. Adding one created a streaming resource with its licence and author intact. G-Bible hosts and copies nothing. (feature removed in "one audio doorway").
 - **Accessibility follow-through.** Keyboard shortcuts now include Enter/Space on verses, tabs, results and folds, Shift+F10 for context menus, and tab containment in dialogs; `aria-keyshortcuts` marks those controls. A real screen-reader walkthrough is still the one check that cannot be automated here.
 - Added platform tests; the HTTP smoke test for the live Commons catalogue was removed with that feature.
-
-## Unreleased — Windows and macOS installers
-- **Packaged desktop builds.** `packaging/desktop_main.py` points `GBIBLE_HOME` at `%LOCALAPPDATA%\G-Bible` (Windows) or `~/Library/Application Support/G-Bible` (macOS), keeps a startup log beside the database for windowed builds, and reuses the launcher's existing `--desktop` window mode (pywebview with a browser fallback).
-- **Build scripts and CI.** A PyInstaller spec bundles the web UI, static data, Store catalogues and tools; `build_windows.ps1` produces `G-Bible-Windows.zip`, `build_macos.sh` produces `G-Bible-macOS.dmg`, and `.github/workflows/build-desktop.yml` builds both on tagged releases. PyInstaller cannot cross-compile, so each installer is built on its own OS.
-- **In-place updates disabled in packaged builds.** A packaged app cannot rewrite its read-only tree; `appupdate.check()` now reports `packaged: true` and the About dialog opens the releases page instead of offering an install that could not work.
-- Added 5 packaging tests; 332 tests pass; workflow YAML and the spec parse; HTTP smoke test of `app/update/check` in packaged mode is clean.
 
 ## Unreleased — Accessibility pass
 - **Focus is visible again.** Form-field rules removed the outline on focus and a higher-specificity rule beat the global `:focus-visible` ring; those rules now keep only the border change and let the ring show. Added `--on-accent` to all four themes so text on accent buttons stays readable in light, sepia and high-contrast, and switched `.muted` to `--fg-2`.
@@ -442,7 +438,7 @@
 ### Optional Rust performance core
 - Optional PyO3/maturin Rust extension for Unicode tokenization, normalization, conservative stemming, HTML/XML entity decoding, whitespace normalization, positional-index varints, and spelling-distance calculations.
 - The Python search, indexing, and markup hot paths use the native code when installed; Python implementations remain as automatic fallbacks.
-- Linux/Windows build instructions and a Rust CI build job; `python run.py --rust-status` reports what's active.
+- Linux build instructions; `python run.py --rust-status` reports what's active.
 - Database schema and resource formats unchanged.
 
 ### Interface redesign

@@ -72,7 +72,7 @@ All four themes (dark, light, sepia and high contrast) keep every text token at
 ### Manual screen-reader pass
 
 Automated checks cannot replace a real screen reader. On each platform, walk
-this short list with NVDA (Windows) or VoiceOver (macOS):
+this short list with a screen reader such as NVDA or VoiceOver:
 
 1. From Home, Tab through the top navigation: every button announces a name
    and the selected view announces its state.
