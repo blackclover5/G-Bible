@@ -167,6 +167,27 @@ class DataScreenTests(unittest.TestCase):
         self.assertFalse((Path(__file__).resolve().parents[1] / "collab.py").exists())
 
 
+class ToolProfileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.core = (WEB / "app-core.js").read_text(encoding="utf-8")
+        cls.speech = (WEB / "speech.js").read_text(encoding="utf-8")
+
+    def test_pane_tools_are_profiled_by_reader(self):
+        self.assertIn("const passagePane = kind === 'verse' || kind === 'date';",
+                      self.core)
+        self.assertIn("if (passagePane) {\n      const ls = el('select', '');", self.core)
+        self.assertIn("if (passagePane) {\n      const mem", self.core)
+        self.assertIn("if (kind !== 'audio')", self.core)
+        self.assertIn("say.setAttribute('aria-label', 'Read this aloud')", self.core)
+
+    def test_read_aloud_falls_back_cleanly(self):
+        self.assertIn("parts.slice(i)", self.speech)
+        self.assertIn("_browserFallback(", self.speech)
+        self.assertIn("if (!blob) blob = await this._fetch(parts[at]", self.speech)
+        self.assertIn("browser if it fails", self.speech)
+
+
 class FirstRunCopyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -174,9 +195,10 @@ class FirstRunCopyTests(unittest.TestCase):
         cls.rec = (WEB / "app-core.js").read_text(encoding="utf-8")
 
     def test_tour_matches_current_menus(self):
+        html = (WEB / "index.html").read_text(encoding="utf-8")
         self.assertIn("pane tab", self.tour)
-        self.assertIn('#nav button[data-view="maps"]', self.tour)
-        self.assertIn("Every named Bible place", self.tour)
+        self.assertIn('data-view="maps"', html)
+        self.assertIn('id="maps-timeline"', html)
         self.assertIn("Data (backup, restore, sync and import)", self.tour)
         self.assertIn("AI provider settings", self.tour)
         self.assertNotIn("topic guide", self.tour.lower())

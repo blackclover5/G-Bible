@@ -852,6 +852,8 @@ const App = {
   async fillPane(pane, p) {
     pane.innerHTML = '';
     const m = modById(p.module_id);
+    const kind = (m && m.reader) || '';
+    const passagePane = kind === 'verse' || kind === 'date';
     const tools = el('div', 'pane-tools');
     const body = el('div', 'pane-body');
     pane.appendChild(tools); pane.appendChild(body);
@@ -1044,12 +1046,11 @@ const App = {
     }
 
     /* -- reader-specific controls -- */
-    /* One suite of controls for every reader: a Bible pane and a devotional
-     * pane differ only in the picker (a calendar instead of books and
-     * chapters); parallax stepping, edition toggle, filters, multiple display,
-     * Visual, the study suite, copy and read-aloud behave the same on both.
-     * `anchor()` is what the study suite reads: a verse on a Bible pane, the
-     * day's first span on a devotional. */
+    /* Verse and date panes share the passage suite: the picker differs (books
+     * and chapters versus a calendar), but stepping, edition, filters, Visual,
+     * multiple display and the study buttons work the same. `anchor()` is what
+     * those buttons read. Article/topic panes get only the controls that work
+     * without a passage, defined further down. */
     const anchor = () => {
       if (m.reader === 'verse') {
         const v = here();
@@ -1069,6 +1070,7 @@ const App = {
       }
       return null;
     };
+    if (passagePane) {
     /* Parallel resources: Bibles cycle Bibles, devotionals cycle devotionals —
      * the server filters by type, so the same two buttons serve both. */
     const parP = el('button', '', '‹‖'); parP.title = 'Previous parallel resource';
@@ -1149,6 +1151,8 @@ const App = {
       await post('workspace/pane', { pane: p.id, options: p.options });
       if (S.layout) App.loadWorkspace();
     };
+      tools.append(parP, parN, ed, vf, parSel, vis);
+    }
     const mkNavBtn = (label, title, fn) => { const b = el('button', '', label); b.title = title; b.onclick = fn; return b; };
 
     if (m.reader === 'verse') {
@@ -1508,20 +1512,19 @@ const App = {
      * and get the full study suite. Articles, dictionaries and topics have no
      * verse to anchor to, so the passage-only controls are hidden rather than
      * producing a toast when clicked. Read aloud and text size still apply. */
-    const kind = (m && m.reader) || '';
-    const passagePane = kind === 'verse' || kind === 'date';
-    if (passagePane) tools.append(parP, parN, ed, vf, parSel, vis);
-    const ls = el('select', '');
-    ls.setAttribute('aria-label', 'Link set for this pane');
-    ls.appendChild(new Option('Link: none', ''));
-    const sets = S.linkSets || ['A', 'B', 'C', 'D', 'E', 'F'];
-    sets.forEach(L => ls.appendChild(new Option('Link ' + L, L)));
-    ls.value = p.link_set || '';
-    ls.onchange = async () => {
-      await post('workspace/pane', { pane: p.id, link_set: ls.value });
-      await App.loadWorkspace();
-    };
-    if (passagePane) tools.appendChild(ls);
+    if (passagePane) {
+      const ls = el('select', '');
+      ls.setAttribute('aria-label', 'Link set for this pane');
+      ls.appendChild(new Option('Link: none', ''));
+      const sets = S.linkSets || ['A', 'B', 'C', 'D', 'E', 'F'];
+      sets.forEach(L => ls.appendChild(new Option('Link ' + L, L)));
+      ls.value = p.link_set || '';
+      ls.onchange = async () => {
+        await post('workspace/pane', { pane: p.id, link_set: ls.value });
+        await App.loadWorkspace();
+      };
+      tools.appendChild(ls);
+    }
 
     // Find within this pane.  Ctrl+F while reading uses this rather than the
     // library search, so looking up a word does not leave the passage.
@@ -1562,24 +1565,26 @@ const App = {
       h.onclick = () => { Reader.toggle(p, body, 'show_headings', h); };
       tools.appendChild(h);
     }
-    const mem = el('button', '', 'Mem'); mem.title = 'Memorise this passage';
-    mem.onclick = () => {
-      const c = p._content;
-      const text = (c && c.items) ? c.items.map(it => it.text || '').join('\n\n').trim() : '';
-      if (!text) { toast('Nothing to memorise yet.', 'warn'); return; }
-      Memorise.open(text, (c && c.section_title) || (m ? m.name : ''));
-    };
-    if (passagePane) tools.appendChild(mem);
-    const srs = el('button', '', 'SRS'); srs.title = 'Spaced repetition — add this passage';
-    srs.onclick = async () => {
-      const c = p._content;
-      const ref = (c && c.section_title) ? c.section_title
-        : ((c && c.ref_label) ? c.ref_label : ((p.cursor && p.cursor.ref) || ''));
-      if (!ref) { toast('No reference to add.', 'warn'); return; }
-      const r = await api('srs/add', { ref: ref, id: m.id, key: (c && c.items && c.items[0] ? c.items[0].key : '') });
-      toast(r.ok ? ('Added to SRS: ' + ref + (r.already ? ' (already there)' : '')) : (r.error || 'failed'));
-    };
-    if (passagePane) tools.appendChild(srs);
+    if (passagePane) {
+      const mem = el('button', '', 'Mem'); mem.title = 'Memorise this passage';
+      mem.onclick = () => {
+        const c = p._content;
+        const text = (c && c.items) ? c.items.map(it => it.text || '').join('\n\n').trim() : '';
+        if (!text) { toast('Nothing to memorise yet.', 'warn'); return; }
+        Memorise.open(text, (c && c.section_title) || (m ? m.name : ''));
+      };
+      tools.appendChild(mem);
+      const srs = el('button', '', 'SRS'); srs.title = 'Spaced repetition — add this passage';
+      srs.onclick = async () => {
+        const c = p._content;
+        const ref = (c && c.section_title) ? c.section_title
+          : ((c && c.ref_label) ? c.ref_label : ((p.cursor && p.cursor.ref) || ''));
+        if (!ref) { toast('No reference to add.', 'warn'); return; }
+        const r = await api('srs/add', { ref: ref, id: m.id, key: (c && c.items && c.items[0] ? c.items[0].key : '') });
+        toast(r.ok ? ('Added to SRS: ' + ref + (r.already ? ' (already there)' : '')) : (r.error || 'failed'));
+      };
+      tools.appendChild(srs);
+    }
     if (m.reader === 'verse') {
       const v = el('button', '', '1/line'); v.title = 'One verse per line';
       v.onclick = () => { Reader.toggle(p, body, 'verse_per_line', v); };
@@ -1595,6 +1600,7 @@ const App = {
     if (kind !== 'audio') {
       const say = el('button', '', '\u25B6\uFE0E');
       say.title = 'Read this aloud';
+      say.setAttribute('aria-label', 'Read this aloud');
       say.onclick = () => Speech.speak(p, say);
       tools.appendChild(say);
     }

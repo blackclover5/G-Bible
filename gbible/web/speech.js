@@ -23,7 +23,7 @@ const Speech = {
 
   defaults() {
     /* Auto is the default: use the installed voice when there is one, fall
-     * back to the browser's own voice otherwise.  Browser/local choice is here
+     * back to the browser's own voice if it fails. Browser/local choice is here
      * because an app should not ask the user which one they want before the
      * content loads at all. */
     return { engine: 'auto', speed: this.rate, localVoice: '', browserVoice: '' };
@@ -328,17 +328,14 @@ const Speech = {
     this.on = true;
     if (btn) { btn.classList.add('speaking'); btn.textContent = '\u25A0'; }
 
-    // Nothing has been said yet, so if the first request fails the whole
-    // reading can still go to the browser rather than stopping at verse one
-    // with silence.  Past the first verse there is no such second chance.
+    // A local-voice failure at any point hands the remaining text to the
+    // browser voice, so the reader is never left in silence.
     let ahead;
     try {
       ahead = await this._fetch(parts[0], ctrl.signal);
     } catch (e) {
       if (seq !== this._seq) return;                    // stopped while loading
-      this._mode = 'browser';                           // and stop asking
-      toast('Falling back to the browser voice: ' + (e.message || e), 'warn');
-      this._playBrowser(parts, btn, startIdx);
+      this._browserFallback(parts, btn, startIdx, (e && e.message) || e);
       return;
     }
 
@@ -347,8 +344,11 @@ const Speech = {
     try {
       while (this.on && seq === this._seq && i < parts.length) {
         const at = i;
-        const blob = ahead ? await ahead : await this._fetch(parts[at], ctrl.signal);
+        let blob = ahead ? await ahead : await this._fetch(parts[at], ctrl.signal);
         ahead = null;
+        // A failed prefetch resolves to null; re-read this verse locally rather
+        // than handing null to the audio player.
+        if (!blob) blob = await this._fetch(parts[at], ctrl.signal);
         this._markVerse(at + startIdx);
         if (at + 1 < parts.length) {
           ahead = this._fetch(parts[at + 1], ctrl.signal).catch(() => null);
@@ -362,9 +362,8 @@ const Speech = {
       // still unread goes to the browser voice, not just a failure on verse 1.
       if (this.on && e && e.name !== 'AbortError' && i < parts.length) {
         fallback = true;
-        this._mode = 'browser';
-        toast('Falling back to the browser voice: ' + (e.message || e), 'warn');
-        this._playBrowser(parts.slice(i), btn, startIdx + i);
+        this._browserFallback(parts.slice(i), btn, startIdx + i,
+                              (e && e.message) || e);
         return;
       }
       toast('Read aloud stopped: ' + (e.message || e), 'warn');
@@ -468,6 +467,29 @@ const Speech = {
       a.src = this._blob;
       a.play().catch(e => finish(e));
     });
+  },
+
+  /* Hand the remaining text to the browser voice, but only when it can
+   * actually speak. An early return here must still reset the UI state —
+   * otherwise the pane stays marked as reading with a stop button. */
+  _browserFallback(parts, btn, startIdx, reason) {
+    if (!('speechSynthesis' in window)) {
+      this._off();
+      toast('The browser cannot read aloud here. '
+            + 'Install the read-aloud voice in Settings.', 'warn');
+      return;
+    }
+    const voices = speechSynthesis.getVoices ? speechSynthesis.getVoices() : [];
+    if (!voices.length) {
+      this._off();
+      toast('No browser voice is available. '
+            + 'Install the read-aloud voice in Settings.', 'warn');
+      return;
+    }
+    this._mode = 'browser';
+    toast('Falling back to the browser voice: ' + (reason || 'local voice failed'),
+          'warn');
+    this._playBrowser(parts, btn, startIdx);
   },
 
   /* --------------------------------------------------------------- browser
