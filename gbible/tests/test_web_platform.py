@@ -32,6 +32,13 @@ class PlatformBehaviourTests(unittest.TestCase):
         self.assertIn("'Browser event: ' + value.type", core)
         self.assertIn("esc(messageText(msg))", core)
 
+    def test_sync_preview_route_does_not_pass_settings_flag(self):
+        routes = (Path(__file__).resolve().parents[1] / "server" / "routes"
+                  / "sync.py").read_text(encoding="utf-8")
+        block = routes.split('@endpoint("sync/preview")', 1)[1].split("@endpoint", 1)[0]
+        self.assertIn("gbz.preview_gbz(", block)
+        self.assertNotIn("include_settings", block)
+
     def test_no_stale_url_helper(self):
         remote = (Path(__file__).resolve().parents[1] / "audio_remote.py")
         self.assertNotIn("not _https(", remote.read_text(encoding="utf-8"))
@@ -149,14 +156,15 @@ class DataScreenTests(unittest.TestCase):
         self.assertIn("bk-restore-settings", self.js)
         self.assertIn("include_settings", self.js)
         gbz = (Path(__file__).resolve().parents[1] / "gbz.py").read_text(encoding="utf-8")
-        self.assertIn("include_settings: bool = True", gbz)
+        self.assertIn("include_settings: bool = False", gbz)
 
     def test_collab_service_is_gone(self):
         self.assertFalse((WEB / "collab.js").exists())
         self.assertNotIn("SharedFolder", self.js)
-        self.assertNotIn("from ... import collab",
-                         (Path(__file__).resolve().parents[1] / "server"
-                          / "routes" / "sync.py").read_text(encoding="utf-8"))
+        routes = (Path(__file__).resolve().parents[1] / "server"
+                  / "routes" / "sync.py").read_text(encoding="utf-8")
+        self.assertNotIn('@endpoint("collab/', routes)
+        self.assertFalse((Path(__file__).resolve().parents[1] / "collab.py").exists())
 
 
 if __name__ == "__main__":

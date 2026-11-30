@@ -51,7 +51,7 @@ class InterfaceWiringTests(unittest.TestCase):
             self.assertIn(script, binds)
         for script in ("audio-sources.js", "streaming-audio.js", "local-audio.js"):
             self.assertIn(script, html)
-        # Shared folder, study pack and personal import live in Sync now,
+        # Shared folder, study pack and personal import live in the Data screen,
         # not as extra menu items.
         for gone in ("nav-collab", "tc-community-pack", "tc-import-personal"):
             self.assertNotIn(gone, html)

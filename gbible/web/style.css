@@ -2616,7 +2616,7 @@ a.vnum { display: inline; }
 .audio-row .transcript-line.on { background: var(--mark); color: #241c00; }
 .audio-row .transcript-edit { margin-top: 6px; }
 
-/* Data screen: Backup / Restore / Sync / Import / Export tabs. */
+/* Data screen: Backup / Restore / Sync / Import tabs. */
 .sync-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px;
   border-bottom: 1px solid var(--line); }
 .sync-tab { background: transparent; border: 1px solid transparent;

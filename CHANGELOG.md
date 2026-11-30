@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — data audit fixes
+
+- Fixed two runtime regressions in the consolidated Data screen: `sync/run` no longer throws `ReferenceError` when the watch-folder timer calls it without a button, and `sync/preview` no longer passes an unsupported `include_settings` argument (the "What will change?" preview works again).
+- Closed a real security hole: ordinary sync no longer restores AI settings or the sync destination from a peer archive. A crafted archive on a shared target could previously repoint future backups at an attacker's server. Settings are now opt-in only, via the explicit **Restore settings** checkbox, and the default is off everywhere.
+- The **Watch this folder** checkbox now actually persists through `sync/configure`; previously it was never saved and the poll never started.
+- Removed dead code (`gbz_as_base64`, `Export.moduleIds`, `sync/metered`) and stale references to the removed shared-folder service, `GBIBLE_AUTO_BACKUP` launcher and old "Sync now" label. Added the missing "Data" and "Export…" translations.
+- Added regression tests for the preview route, watch persistence, button-less sync and the settings gate.
+
 ## Unreleased — remove misleading export tab
 
 - Removed the **Export** tab from the Data screen. Its buttons only navigated to other views instead of exporting, and every one of those views already has its own Export action. The global **Export…** button remains the quick doorway; study packs stay in Import.
@@ -168,7 +176,7 @@
 ## Unreleased — broader languages, audio catalogue
 
 - **Translations extended.** Spanish and French now cover 137 interface strings — navigation, search controls, settings and the common dialogs — up from the original chrome-only table. Untranslated labels still fall back to English.
-- **Near-live collaboration.** Shared-folder polling is now every 10 seconds and also runs when the tab regains visibility; the UI says "within about ten seconds" rather than a minute.
+- **Near-live collaboration.** Shared-folder polling was every 10 seconds and also ran when the tab regained visibility; the UI said "within about ten seconds" rather than a minute. This separate service was later folded into the Data screen as a watched sync folder.
 - **Freely licensed audio catalogue.** **Study tools → Streaming audio…** could search Wikimedia Commons for recordings and showed only items whose declared licence is public domain, CC0 or CC BY*. Adding one created a streaming resource with its licence and author intact. G-Bible hosts and copies nothing. (feature removed in "one audio doorway").
 - **Accessibility follow-through.** Keyboard shortcuts now include Enter/Space on verses, tabs, results and folds, Shift+F10 for context menus, and tab containment in dialogs; `aria-keyshortcuts` marks those controls. A real screen-reader walkthrough is still the one check that cannot be automated here.
 - Added platform tests; the HTTP smoke test for the live Commons catalogue was removed with that feature.

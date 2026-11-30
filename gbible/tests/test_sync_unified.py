@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 
@@ -66,11 +67,31 @@ class SyncEngineTests(unittest.TestCase):
             "SELECT COUNT(*) FROM sync_meta").fetchone()[0], meta_before)
         self.assertEqual(db.get_setting(key), "edited since the backup")
 
+    def test_sync_never_restores_settings_from_a_peer(self):
+        from gbible import sync
+        src = Path(sync.__file__).read_text(encoding="utf-8")
+        block = src.split("def synchronize(", 1)[1].split("def run(", 1)[0]
+        self.assertIn("include_settings=False", block)
+
+    def test_sync_preview_route_calls_preview_cleanly(self):
+        from gbible.server.routes.sync import _sync_preview
+        with mock.patch("gbible.sync.config", return_value={"kind": "filesystem"}), \
+             mock.patch("gbible.synctargets.from_config") as target, \
+             mock.patch("gbible.gbz.is_encrypted", return_value=False), \
+             mock.patch("gbible.gbz.preview_gbz",
+                        return_value={"ok": True, "changes": []}) as preview:
+            target.return_value.read.return_value = b"archive"
+            out = _sync_preview(None, {})
+        self.assertTrue(out["ok"], out)
+        preview.assert_called_once_with(b"archive", passphrase="",
+                                        apply_deletes=False)
+
     def test_watch_flag_is_saved_and_reported(self):
         from gbible import sync
-        cfg = sync.save_config({"kind": "filesystem", "path": self.home,
-                                "watch": True, "interval": 0})
-        self.assertTrue(cfg["watch"])
+        from gbible.server.routes.sync import _sync_configure
+        cfg = _sync_configure(None, {"kind": "filesystem", "path": self.home,
+                                     "watch": 1, "interval": 0})
+        self.assertNotIn("error", cfg)
         self.assertTrue(sync.status()["watch"])
 
 

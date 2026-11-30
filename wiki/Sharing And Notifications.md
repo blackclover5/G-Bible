@@ -72,7 +72,7 @@ shared drive, a mounted cloud folder, a USB stick). Each install:
 Edits to different fields of the same note are combined; edits to the same
 field keep your local value and are counted as a conflict in the Sync log.
 Deletions are never applied automatically. Contributions carry the device id
-of the last writer. This is asynchronous collaboration — changes appear on the
+of the last writer. This is asynchronous sharing through your sync folder — changes appear on the
 other install within about ten seconds, not instantly.
 
 In the Flatpak build, `finish-args` grants `--filesystem=home` so a shared

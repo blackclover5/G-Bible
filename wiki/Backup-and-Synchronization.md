@@ -6,16 +6,16 @@ G-Bible can write a `.gbz` backup to a local folder or a configured WebDAV/Nextc
 
 The archive contains supported study records such as notes, highlights, plans, tags, layouts, workflows, word lists, citations, reading progress, saved searches and sermon material, plus AI *settings* (provider and model). It does not include installed Bibles, commentaries, or other module content; reinstall those from the Store on another machine. Appearance is carried only by an explicit export that includes it, not by ordinary sync. Large attachments, images, and audio are not synchronized. A **Data → Backup → What travels?** button lists the exact scope from the same code that builds the archive.
 
-Ordinary backups do not include AI credentials, conversations or usage history. Choose **Export with AI data…** on the Backup card to include them; that requires a passphrase of at least 12 characters and the resulting archive is always encrypted. A standard backup without that option is not encrypted, so treat it as sensitive and store it privately.
+Ordinary backups do not include AI credentials, conversations or usage history. Choose **Create full backup** on the Backup card to include them; that requires a passphrase of at least 12 characters and the resulting archive is always encrypted. A standard backup without that option is not encrypted, so treat it as sensitive and store it privately.
 
 ## Create a backup
 
 1. Open **Settings → Data**.
 2. Select a folder or configure a WebDAV/Nextcloud destination.
-3. Choose manual or scheduled behavior and use **Sync now** to write `gbible-backup.gbz`.
+3. Choose manual or scheduled behavior and use **Back up & merge now** to write `gbible-backup.gbz`.
 4. Keep a second copy somewhere separate from the computer being backed up.
 
-For a local backup, you can also set `GBIBLE_AUTO_BACKUP=1`; optionally set `GBIBLE_AUTO_BACKUP_HOURS=24`. Automatic backups are written under `data/backups`.
+Automatic backups are controlled from **Settings → Data → Sync → Auto-backup (hours)**; they are written under `data/backups` and are no longer started by an environment variable.
 
 ## Restore
 

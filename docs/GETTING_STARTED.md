@@ -66,12 +66,12 @@ sermon material, along with your AI *settings* (provider and model). A standard
 sync backup is **not encrypted** and does **not** include appearance, AI
 conversations, AI usage history or API keys; keep it like a password, and note
 that the sync password never travels in it. To move those private items, use
-**Export with AI data…** on the Backup card — it asks for a passphrase and is
+**Create full backup** on the Backup card — it asks for a passphrase and is
 always encrypted. See [Backup and Synchronization](../wiki/Backup-and-Synchronization.md).
 Modules themselves are not copied — a fresh install reinstalls them from the
 Store. The **What travels?** button in Sync lists the exact scope.
 
-Choose a target, press **Sync now** (or leave the interval to do it for you),
+Choose a target, press **Back up & merge now** (or leave the interval to do it for you),
 and `gbible-backup.gbz` lands wherever you said. To restore, pick where the
 backup lives: **From this computer…** (any `.gbz` on disk), **From WebDAV**
 and **From Nextcloud** (available when that target is configured — they pull

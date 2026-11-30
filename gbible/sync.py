@@ -14,7 +14,7 @@ merges differing records field by field against the last common state, and
 writes the merged library back to the target.  Non-conflicting edits from both
 devices are combined; edits to the same field keep the local value and are
 reported as conflicts.  Deletions are opt-in.  ``run()`` is the manual wrapper
-around the same engine; shared-folder collaboration calls it on a short poll.
+around the same engine; a watched sync folder calls it on a short poll.
 
 The archive carries a manifest with each record's hash and revision, and a
 hybrid logical clock stamp so a restored record can be ordered against a local
@@ -136,7 +136,7 @@ SETTINGS_ALLOWLIST = (
 )
 
 #: Interval choices in minutes; 0 is manual, -1 is "when the app quits".
-INTERVALS = ((0, "Only when I press Sync now"), (5, "Every 5 minutes"),
+INTERVALS = ((0, "Only when I press Back up & merge now"), (5, "Every 5 minutes"),
              (15, "Every 15 minutes"), (60, "Hourly"), (-1, "When the app closes"))
 
 # ------------------------------------------------------------------ settings
@@ -1168,7 +1168,7 @@ def synchronize(target, *, apply_deletes: bool = False, encrypt: bool = False,
                 passphrase: str = "", when: float = 0) -> dict:
     """One sync model: pull the peer's archive, merge, then push ours.
 
-    Both the scheduled sync and shared-folder collaboration use this function,
+    Both scheduled sync and a watched sync folder use this function,
     so there is no longer a snapshot path and a separate merge path that can
     disagree about what a sync means. Deletes remain opt-in.
     """
@@ -1181,7 +1181,10 @@ def synchronize(target, *, apply_deletes: bool = False, encrypt: bool = False,
             if not passphrase:
                 raise SyncError("The peer's archive is encrypted; no passphrase is set.")
             data = _gbz.decrypt_gbz(data, passphrase)
-        got = _gbz.restore_gbz(data, apply_deletes=apply_deletes)
+        # A sync target may be writable by other people. Settings are only
+        # changed by an explicit restore with the settings checkbox.
+        got = _gbz.restore_gbz(data, apply_deletes=apply_deletes,
+                              include_settings=False)
         if got.get("ok") is False:
             raise SyncError(got.get("error") or "Could not read the peer's archive.")
         pulled.update({"incoming": True,
@@ -1401,7 +1404,7 @@ def start_worker() -> None:
     """Start the interval worker.  Idempotent, and never a reason to fail boot.
 
     Sync is optional: if it cannot start, the app opens and reads exactly as
-    before, and the Settings screen offers Sync now.
+    before, and the Data screen offers Back up & merge now.
     """
     global _worker, _stop, _atexit_registered
     if _worker and _worker.is_alive():
@@ -1427,12 +1430,11 @@ def _loop() -> None:
             return
         cfg = config()
         # The in-app auto-backup setting is independent of the sync interval;
-        # run it even when no remote target is configured.  The launcher's
-        # environment variable already starts its own thread, so skip it here
-        # when both would otherwise write a backup at the same time.
+        # run it even when no remote target is configured. The worker is the
+        # only scheduler now, so there is no second writer to avoid.
         hours = int(cfg.get("auto_backup_hours") or
                     db.get_setting("auto_backup_hours", 0) or 0)
-        if hours > 0 and not os.environ.get("GBIBLE_AUTO_BACKUP"):
+        if hours > 0:
             last = float(db.get_setting("auto_backup_last", 0) or 0)
             if _now() - last >= hours * 3600:
                 try:

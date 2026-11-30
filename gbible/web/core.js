@@ -381,9 +381,6 @@ const Export = {
       || (first && first.cursor && first.cursor.ref)
       || '';
   },
-  moduleIds() {
-    return (S.layout && S.layout.panes || []).map(p => p.module_id).filter(Boolean);
-  },
   /* One export button per open pane, each named after the resource the reader
    * already sees on that pane's tab.  Printing a pane means printing only it. */
   paneById(id) {

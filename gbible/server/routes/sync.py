@@ -1,8 +1,8 @@
 from .common import *
 
 def _settings_flag(q: dict) -> bool:
-    """Restore settings only when the reader explicitly asked for them."""
-    return str(q.get("include_settings", "1")).lower() not in ("0", "false", "no")
+    """Restore settings only when the reader explicitly opted in."""
+    return str(q.get("include_settings", "0")).lower() not in ("0", "false", "no")
 
 
 @endpoint("sync/status")
@@ -45,6 +45,7 @@ def _sync_configure(parts, q):
             "password": q.get("password") or "",
             "interval": q.get("interval") or 0,
             "wifi_only": q.get("wifi_only") in (1, "1", True, "true"),
+            "watch": q.get("watch") in (1, "1", True, "true"),
             "encrypt": q.get("encrypt") in (1, "1", True, "true"),
             "passphrase": q.get("passphrase") or "",
             "auto_backup_hours": q.get("auto_backup_hours") or 0,
@@ -69,17 +70,6 @@ def _sync_run(parts, q):
     except Exception as e:
         return _ok(ok=False, error=str(e))
     return _ok(**summary, **sync.status())
-
-
-@endpoint("sync/metered")
-def _sync_metered(parts, q):
-    """Whether the connection can be told to be metered, and what it says."""
-    m = sync.metered()
-    return _ok(metered=m,
-               known=m is not None,
-               note="" if m is not None else
-               "NetworkManager is not available, so this connection cannot be "
-               "checked. Turn 'only over Wi-Fi' off to sync anyway.")
 
 
 @endpoint("sync/missing_modules")
@@ -175,7 +165,7 @@ def _sync_restore(parts, q):
         data = target.read(gbz.GBZ_NAME)
         if data is None:
             return _ok(ok=False,
-                       error="No backup on the target yet — press Sync now first.")
+                       error="No backup on the target yet — press Back up & merge now first.")
         pw = q.get("passphrase") or (sync.encryption_passphrase(cfg) if cfg.get("encrypt") else "")
         if gbz.is_encrypted(data) and not pw:
             return _ok(ok=False,
@@ -202,7 +192,7 @@ def _sync_preview(parts, q):
         data = target.read(gbz.GBZ_NAME)
         if data is None:
             return _ok(ok=False,
-                       error="No backup on the target yet — press Sync now first.")
+                       error="No backup on the target yet — press Back up & merge now first.")
         pw = q.get("passphrase") or (sync.encryption_passphrase(cfg) if cfg.get("encrypt") else "")
         if gbz.is_encrypted(data) and not pw:
             return _ok(ok=False,
@@ -210,7 +200,6 @@ def _sync_preview(parts, q):
                              "to preview it.")
         apply_deletes = str(q.get("apply_deletes", "")).lower() in ("1", "true", "yes")
         return _ok(**gbz.preview_gbz(data, passphrase=pw,
-                                     apply_deletes=apply_deletes,
-                                   include_settings=_settings_flag(q)))
+                                     apply_deletes=apply_deletes))
     except Exception as e:
         return _ok(ok=False, error=str(e))

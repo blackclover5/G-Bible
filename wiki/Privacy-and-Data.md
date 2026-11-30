@@ -32,7 +32,7 @@ AI requests may include the question and retrieved passages. If enabled, relevan
 
 ## Backups and sync
 
-A regular `.gbz` backup may contain private study records and AI conversation/history data. Treat it as sensitive. Encryption is available for sync/backups where configured. API credentials are handled separately and are not ordinary backup payloads. See [[Backup and Synchronization]].
+A regular `.gbz` backup contains private study records but never AI conversations or usage; only the encrypted full backup carries those. Treat it as sensitive. Encryption is available for sync/backups where configured. API credentials are handled separately and are not ordinary backup payloads. See [[Backup and Synchronization]].
 
 ## Remove data
 

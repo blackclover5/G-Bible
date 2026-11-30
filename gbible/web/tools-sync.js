@@ -219,7 +219,7 @@ const Sync = {
     if (!r.configured) {
       card.appendChild(el('div', 'st-body',
         'One button does the backup: pick a target below (this computer, '
-        + 'WebDAV or Nextcloud), press Sync now, and G-Bible writes '
+        + 'WebDAV or Nextcloud), press Back up & merge now, and G-Bible writes '
         + 'gbible-backup.gbz there. Restoring pulls the same file back.'));
       const bar = el('div', 'row', '');
       bar.style.marginTop = '10px';
@@ -399,7 +399,7 @@ const Sync = {
     // Confirm before touching this machine's data, using a fresh snapshot:
     // the cached one may be from a failed load and misname the destination.
     const fresh = await api('sync/status');
-    const r = (fresh && fresh.ok !== false && fresh.status) || this.st;
+    const r = (fresh && fresh.ok !== false) || this.st;
     const target = r && r.kind === 'nextcloud'
       ? 'Nextcloud (' + (r.user || '') + ')'
       : 'the WebDAV server';
@@ -681,7 +681,7 @@ const Sync = {
     const card = el('div', 'dash-card');
     card.appendChild(el('div', 'dash-h', r.configured ? 'Change target' : 'From this computer · WebDAV · Nextcloud'));
     card.appendChild(el('div', 'st-body',
-      'Pressing Sync now writes one file — gbible-backup.gbz — to the target below. '
+      'Pressing Back up & merge now writes one file — gbible-backup.gbz — to the target below. '
       + 'Restoring pulls the same file back. Everything you need travels; modules never do, '
       + 'so your notes stay yours.'));
     const kind = r.kind || '';
@@ -868,6 +868,7 @@ const Sync = {
 
   async runNow(btn) {
     const hadButton = !!(btn && btn.disabled !== undefined);
+    const old = hadButton ? btn.textContent : '';
     if (hadButton) { btn.disabled = true; btn.textContent = 'Syncing…'; }
     let r;
     // Honour the saved network policy on a manual press too. Only an explicit

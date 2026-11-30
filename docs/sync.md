@@ -439,7 +439,7 @@ Mirrors what the reader asked for, in the terms the codebase already has:
   registry, a status line.
 - **Backoff** on failure — successive failures double the wait, capped, and the
   last error is surfaced in the UI ("sync failing since 14:02: 401").
-- **Manual "Sync now"** always available, and the status strip shows the last
+- **Manual "Back up & merge now"** always available, and the status strip shows the last
   successful time.
 
 ---

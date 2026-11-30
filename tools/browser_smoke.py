@@ -237,6 +237,9 @@ def main() -> int:
                 toast_text = page.locator('.warn', has_text="Browser event: oops")
                 toast_text.wait_for(state="visible")
 
+                # The watch-folder timer calls runNow with no button.
+                page.evaluate("async () => { await Sync.runNow(); return true; }")
+
                 labels = page.evaluate("CommandPalette.commands().map(c => c.label)")
                 assert len(labels) == len(set(labels)), "duplicate command palette entry"
 

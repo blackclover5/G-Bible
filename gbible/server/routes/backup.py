@@ -35,8 +35,8 @@ def _read_path(q):
 
 
 def _settings_flag(q: dict) -> bool:
-    """Restore settings only when the reader explicitly asked for them."""
-    return str(q.get("include_settings", "1")).lower() not in ("0", "false", "no")
+    """Restore settings only when the reader explicitly opted in."""
+    return str(q.get("include_settings", "0")).lower() not in ("0", "false", "no")
 
 
 @endpoint("backup/export")

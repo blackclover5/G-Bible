@@ -726,7 +726,7 @@ def merge_payload(base, mine, theirs, base_hash: str = ""):
 
 
 def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
-                apply_deletes: bool = False, include_settings: bool = True) -> dict:
+                apply_deletes: bool = False, include_settings: bool = False) -> dict:
     """Merge a .gbz backup into the live library.
 
     Additive by default: records are added, differing ones are reported and
@@ -1022,5 +1022,3 @@ def apply_chosen(data: bytes, decisions: list[dict], *,
 
 # -------------------------------------------------------------- base64 out
 
-def gbz_as_base64(payload: dict) -> str:
-    return base64.b64encode(payload["data"]).decode("ascii")

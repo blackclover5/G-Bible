@@ -32,7 +32,7 @@ self-test passes with zero failures.
 - Each entry can be reported as a pre-filled GitHub issue (you review and submit — nothing is sent without you pressing the button). **Clear logs** empties the list and hides the pill.
 
 ### Personal backups, the G-Bible way (.gbz)
-- Sync and backup are one mechanism. **Settings → Synchronization** holds a single artefact — `gbible-backup.gbz` — written to the target you select (this computer, WebDAV, Nextcloud) and pulled back from the same place. One button, one file, one restore.
+- Sync and backup are one mechanism. **Settings → Data → Sync** holds a single artefact — `gbible-backup.gbz` — written to the target you select (this computer, WebDAV, Nextcloud) and pulled back from the same place. One button, one file, one restore.
 - The `.gbz` carries notes, highlights, plans, tags, layouts, workflows, word lists, citations, reading progress, sermon material (not appearance, which stays on the device). AI settings travel; conversations, keys and usage need an explicit encrypted AI-inclusive export. A standard backup is unencrypted, so keep it like a password; sync passwords never travel.
 - Restore is additive: nothing is deleted, nothing is overwritten — identical records are skipped, differing records keep yours. Restore offers three sources (this computer / WebDAV / Nextcloud) — the network ones GET the file sync wrote. Usage history is only restored onto a machine with no usage history, because usage counters cannot be summed without double counting.
 - Modules are not copied by design; G-Bible tells you which ones the backup expects so the Store can reinstall them.

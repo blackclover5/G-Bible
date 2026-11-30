@@ -16,7 +16,7 @@ G-Bible is a free, open-source Bible study app that runs on your computer. Read 
 - [[Privacy and Data]] — where your library and personal study data live.
 - [[Accessibility]] — keyboard controls, screen-reader support, themes and contrast.
 - [[Backup and Synchronization]] — make backups and optionally move study data between devices.
-- [[Sharing And Notifications]] — reminders, recent searches, original-word entry, interface languages, audio sources and shared-folder collaboration.
+- [[Sharing And Notifications]] — reminders, recent searches, original-word entry, interface languages, audio sources and watched sync folders.
 - [[AI Assistant]] — setup, provider choices, data sent, and limitations.
 - [[Read Aloud]] — speech options and voice installation.
 
