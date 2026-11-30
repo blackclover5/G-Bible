@@ -10,6 +10,8 @@ const Tour = {
       body: "Opening G-Bible brings you here: your reading plan for today, your most recent highlights and notes, and your prayer list. It's the brief before you start, not a requirement." },
     { target: '#nav button[data-view="workspace"]', title: "Workspace — where you read",
       body: "The heart of the app: a grid of study panes. Open a Bible, a commentary, a lexicon — as many as you want, side by side. Right-click a pane tab and choose 'Add another pane beside' or 'Split this pane below'." },
+    { target: '#nav button[data-view="maps"]', title: "Maps — where the story happened",
+      body: "Every named Bible place lives here. Search by name, also-called name or verse, filter by testament, and click a pin to open its passages in a pane. The Timeline button beside the heading opens the same places on a timeline." },
     { target: '#nav button[data-view="search"]', title: "Search — all of your library",
       body: "Search across every resource you have installed: a word, a phrase, a Strong's number (e.g. G0026). Search understands the texts' original-language markup, not just plain text." },
     { target: '#nav button[data-view="guides"]', title: "Guides — understand a passage deeply",

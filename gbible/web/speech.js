@@ -99,7 +99,7 @@ const Speech = {
 
     const s = this.loadSettings();
     const engOpts = [
-      ['auto', 'Auto (installed voice first, browser otherwise)'],
+      ['auto', 'Auto (installed voice first, browser if it fails)'],
       ['server', 'Installed local voice (recommended)'],
       ['browser', 'Computer / browser voice'],
     ];
@@ -343,28 +343,33 @@ const Speech = {
     }
 
     let i = 0;
+    let fallback = false;
     try {
       while (this.on && seq === this._seq && i < parts.length) {
-        // `ahead` is a promise, so it has to be awaited here and not merely
-        // tested: `ahead || await ...` short-circuits and hands the promise
-        // itself to _play(), where createObjectURL rejects it.  Verse one hid
-        // this, being seeded already-awaited, so the chapter got exactly one
-        // verse out before stopping.
-        const blob = ahead ? await ahead : await this._fetch(parts[i], ctrl.signal);
+        const at = i;
+        const blob = ahead ? await ahead : await this._fetch(parts[at], ctrl.signal);
         ahead = null;
-        this._markVerse(i + startIdx);
-        if (i + 1 < parts.length) {
-          // A prefetch that fails is not fatal: the loop above falls back to
-          // asking for the verse itself, and only the await is left with it.
-          ahead = this._fetch(parts[i + 1], ctrl.signal).catch(() => null);
+        this._markVerse(at + startIdx);
+        if (at + 1 < parts.length) {
+          ahead = this._fetch(parts[at + 1], ctrl.signal).catch(() => null);
         }
-        i++;
         await this._play(blob);
+        i = at + 1;
       }
     } catch (e) {
-      if (seq === this._seq) toast('Read aloud stopped: ' + (e.message || e), 'warn');
+      if (seq !== this._seq) return;
+      // A failure mid-chapter must not leave the reader in silence. Everything
+      // still unread goes to the browser voice, not just a failure on verse 1.
+      if (this.on && e && e.name !== 'AbortError' && i < parts.length) {
+        fallback = true;
+        this._mode = 'browser';
+        toast('Falling back to the browser voice: ' + (e.message || e), 'warn');
+        this._playBrowser(parts.slice(i), btn, startIdx + i);
+        return;
+      }
+      toast('Read aloud stopped: ' + (e.message || e), 'warn');
     } finally {
-      if (seq === this._seq) this._off();
+      if (seq === this._seq && !fallback) this._off();
     }
   },
 

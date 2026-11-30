@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — reader-aware panes and voice fallback
+
+- Pane toolbars now follow the resource type. Verse and date panes keep the full study suite; article, dictionary and topic panes show only what works there (search, find, text size, panel menu and read aloud), and audio panes keep their own player controls.
+- Read aloud now falls back to the browser voice on *any* local-voice failure, including one partway through a chapter, continuing from the last verse read. The Auto option says so explicitly.
+- The welcome tour now has a dedicated Maps step covering place search, filters, pins, verse links and the Timeline button.
+
 ## Unreleased — first-run copy
 
 - Updated the welcome tour and recommendation slides to match the current menus: Maps is a top-level tab, Text comparison is in the Workspace bar, Prayer lists and Devotional creator live in Notes and Reading plans, Passage guide is in Guides, and the AI settings item is now AI provider settings. Removed the stale "sync is still settling" note.

@@ -1504,9 +1504,13 @@ const App = {
       box.onkeydown = (e) => { if (e.key === 'Enter') Reader.go(p, box.value); };
       tools.appendChild(box);
     }
-    tools.append(parP, parN, ed, vf);
-    tools.appendChild(parSel);
-    tools.appendChild(vis);
+    /* Tool profile by resource type. Verse and date panes are passage-anchored
+     * and get the full study suite. Articles, dictionaries and topics have no
+     * verse to anchor to, so the passage-only controls are hidden rather than
+     * producing a toast when clicked. Read aloud and text size still apply. */
+    const kind = (m && m.reader) || '';
+    const passagePane = kind === 'verse' || kind === 'date';
+    if (passagePane) tools.append(parP, parN, ed, vf, parSel, vis);
     const ls = el('select', '');
     ls.setAttribute('aria-label', 'Link set for this pane');
     ls.appendChild(new Option('Link: none', ''));
@@ -1517,7 +1521,7 @@ const App = {
       await post('workspace/pane', { pane: p.id, link_set: ls.value });
       await App.loadWorkspace();
     };
-    tools.appendChild(ls);
+    if (passagePane) tools.appendChild(ls);
 
     // Find within this pane.  Ctrl+F while reading uses this rather than the
     // library search, so looking up a word does not leave the passage.
@@ -1552,9 +1556,12 @@ const App = {
       t.onclick = () => { Reader.toggle(p, body, 'show_red', t); };
       tools.appendChild(t);
     }
-    const h = el('button', (p.options && p.options.show_headings === false) ? '' : 'on', 'Headings'); h.title = 'Headings';
-    h.onclick = () => { Reader.toggle(p, body, 'show_headings', h); };
-    tools.appendChild(h);
+    if (passagePane) {
+      const h = el('button', (p.options && p.options.show_headings === false) ? '' : 'on', 'Headings');
+      h.title = 'Headings';
+      h.onclick = () => { Reader.toggle(p, body, 'show_headings', h); };
+      tools.appendChild(h);
+    }
     const mem = el('button', '', 'Mem'); mem.title = 'Memorise this passage';
     mem.onclick = () => {
       const c = p._content;
@@ -1562,7 +1569,7 @@ const App = {
       if (!text) { toast('Nothing to memorise yet.', 'warn'); return; }
       Memorise.open(text, (c && c.section_title) || (m ? m.name : ''));
     };
-    tools.appendChild(mem);
+    if (passagePane) tools.appendChild(mem);
     const srs = el('button', '', 'SRS'); srs.title = 'Spaced repetition — add this passage';
     srs.onclick = async () => {
       const c = p._content;
@@ -1572,7 +1579,7 @@ const App = {
       const r = await api('srs/add', { ref: ref, id: m.id, key: (c && c.items && c.items[0] ? c.items[0].key : '') });
       toast(r.ok ? ('Added to SRS: ' + ref + (r.already ? ' (already there)' : '')) : (r.error || 'failed'));
     };
-    tools.appendChild(srs);
+    if (passagePane) tools.appendChild(srs);
     if (m.reader === 'verse') {
       const v = el('button', '', '1/line'); v.title = 'One verse per line';
       v.onclick = () => { Reader.toggle(p, body, 'verse_per_line', v); };
@@ -1582,6 +1589,15 @@ const App = {
       more.onclick = () => PanelMenu(p, m, body);
       tools.appendChild(more);
 
+    /* Read aloud works on any text pane, not only passage-anchored ones: a
+     * commentary article or a dictionary entry is worth hearing too. Audio
+     * panes have their own player controls, so they are excluded. */
+    if (kind !== 'audio') {
+      const say = el('button', '', '\u25B6\uFE0E');
+      say.title = 'Read this aloud';
+      say.onclick = () => Speech.speak(p, say);
+      tools.appendChild(say);
+    }
       /* One click for everything installed that bears on this passage.
        * Each button resolves the passage at click time (see `v` below), so it
        * follows the verse the reader last selected rather than a stale verse
@@ -1659,12 +1675,6 @@ const App = {
           }
         };
         tools.appendChild(cpy);
-        // Read aloud, in a voice running on this machine. Where it is not
-        // installed Speech falls back to the browser's own engine.
-        const say = el('button', '', '\u25B6\uFE0E');
-        say.title = 'Read this aloud';
-        say.onclick = () => Speech.speak(p, say);
-        tools.appendChild(say);
         // Right-click a word in the pane for the same menu.  Same rule as the
         // buttons above: the current verse is read at click time, so this used
         // the same two out-of-scope names and threw "key is not defined" the

@@ -175,6 +175,8 @@ class FirstRunCopyTests(unittest.TestCase):
 
     def test_tour_matches_current_menus(self):
         self.assertIn("pane tab", self.tour)
+        self.assertIn('#nav button[data-view="maps"]', self.tour)
+        self.assertIn("Every named Bible place", self.tour)
         self.assertIn("Data (backup, restore, sync and import)", self.tour)
         self.assertIn("AI provider settings", self.tour)
         self.assertNotIn("topic guide", self.tour.lower())
