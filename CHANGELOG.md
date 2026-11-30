@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed the CI self-test: source data moved into JSON messages for security, so the old prompt assertions were stale; the static front-end check could not see the audio-source button IDs; the topic-guide check assumed a long article in the seed library; and the sync check expected a conflict where three-way merge correctly keeps a one-sided edit. Same-field conflicts are now explicitly exercised on a fresh device.
+- Translate and summarize no longer label the selected text as "Library sources".
+
 - Removed the Flatpak directory from the repository. G-Bible now ships as source to run with `python3 run.py`; the already-installed Flatpak bundle remains usable on its own.
 - Removed the Windows and macOS installer scripts, PyInstaller spec and their CI workflow. No packaged installers are included in the repository; running from source remains available everywhere.
 - Fixed a duplicate-ID accessibility error: footnote anchors reused one module-level note ID across every footnote in a pane. They now carry only `data-note`, and clicking one no longer jumps the page.

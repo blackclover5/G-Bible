@@ -1586,8 +1586,9 @@ def action_messages(kind: str, text: str, label: str = "", target: str = "",
     instruction = _ACTIONS[kind].format(target=(target or "English").strip())
     msgs: list[dict] = [{"role": "system", "content": system + "\n\n" + instruction}]
     selected = [{"kind": "selected text", "label": label, "text": text}]
-    msgs.extend(_grounding_messages(
-        grounding, "Library sources for this passage:", selected))
+    heading = ("Library sources for this passage:" if grounding
+               else "Text the reader selected:")
+    msgs.extend(_grounding_messages(grounding, heading, selected))
     return msgs
 
 

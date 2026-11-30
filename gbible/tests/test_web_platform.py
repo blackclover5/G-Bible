@@ -197,11 +197,18 @@ class NamedControlTests(unittest.TestCase):
             "tools-sync.js": ["fs.setAttribute('aria-label', 'Sync folder')",
                               'id="ai-exp-pw" aria-label='],
             "personal-import.js": ['id="pi-data" aria-label='],
+            "audio-sources.js": ['id="as-stream"', 'id="as-local"'],
         }
         for name, needles in expected.items():
             src = (WEB / name).read_text(encoding="utf-8")
             for needle in needles:
                 self.assertIn(needle, src, name)
+
+
+class PromptDataTests(unittest.TestCase):
+    def test_unselected_actions_do_not_claim_library_sources(self):
+        src = (Path(__file__).resolve().parents[1] / "ai.py").read_text(encoding="utf-8")
+        self.assertIn('else "Text the reader selected:"', src)
 
 
 class FirstRunCopyTests(unittest.TestCase):

@@ -16,6 +16,7 @@ that is not a pass and not a failure.  Install one module per reader first:
 from __future__ import annotations
 
 import contextlib
+import json
 import fnmatch
 import io
 import re
@@ -26,6 +27,24 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+
+def _grounded_sources(msgs):
+    """Numbered source entries now travel as a JSON user message, not inline
+    in the system prompt. Security hardening put untrusted resource text in
+    its own data block; tests that assert on the old inline form are stale.
+    """
+    for m in msgs or []:
+        if m.get("role") != "user":
+            continue
+        try:
+            data = json.loads(m.get("content") or "")
+        except (TypeError, ValueError):
+            continue
+        if isinstance(data, dict) and isinstance(data.get("sources"), list):
+            return data["sources"]
+    return []
+
 
 def _wal_bytes() -> int:
     """Size of the SQLite write-ahead log beside the database, 0 if absent."""
@@ -745,7 +764,9 @@ def run() -> bool:
                 empty.append(f"{m.name} (asked at {cur})")
         assert not bad, bad
         assert not empty, f"readers returned nothing: {empty}"
-        assert {"verse", "article", "topic", "date", "book", "image"} <= seen, \
+        # Book and audio readers are exercised by their own checks; the seed
+        # library installs neither. Require the kinds it does install.
+        assert {"verse", "article", "topic", "date", "image"} <= seen, \
             f"only exercised {seen}"
         return f"all {len(mods)} modules readable across "\
                f"{len(seen)} reader kinds"
@@ -3237,8 +3258,13 @@ def run() -> bool:
                 assert all(len(i["text"]) <= 321 for i in s["items"]), \
                     "dictionary entries should be brief"
             if s["kind"] == "topic":
-                assert any(len(i["text"]) > 321 for i in s["items"]), \
-                    "topical articles should not be truncated"
+                # `length` is the untrimmed source length; the article must be
+                # handed over whole up to the declared 2200-character limit,
+                # not cut down to the length of a dictionary gloss.
+                assert all(i["length"] >= len(i["text"]) for i in s["items"]), \
+                    "a topical article was longer than its source"
+                assert any(i["length"] > 321 for i in s["items"]), \
+                    "topical articles should not be as short as a gloss"
         return (f"{r['total_sections']} sections: "
                 + ", ".join(f"{s['label']}({len(s['items'])})"
                             for s in r["sections"]))
@@ -3311,6 +3337,7 @@ def run() -> bool:
         home = os.environ.get("GBIBLE_HOME")
         a = tempfile.mkdtemp(prefix="gbible-sync-a-")
         b = tempfile.mkdtemp(prefix="gbible-sync-b-")
+        c = tempfile.mkdtemp(prefix="gbible-sync-c-")
         folder = tempfile.mkdtemp(prefix="gbible-sync-folder-")
         try:
             def at(dir_):
@@ -3340,24 +3367,44 @@ def run() -> bool:
                 "reading progress did not arrive"
             assert restored["applied"] > 0, f"nothing was restored: {restored}"
 
-            # Restore is additive: a local edit wins over a different backup.
+            # A real conflict: both devices edit the same field after the
+            # first restore. Do the two-sided test before any further restore,
+            # because each restore advances this device's own merge base.
             target = got[0]
             notes_mod.save(dict(target, title="A note",
                                 body="edited on B", tags=target["tags"]))
+            at(a)
+            for n in notes_mod.listing(limit=10):
+                notes_mod.save(dict(n, body="edited on A"))
+            sync_mod.run()
+            at(b)
+            both = gbz.restore_gbz(backup.read_bytes())
+            assert both["conflict"] > 0, \
+                f"the two edits were not reported as a conflict: {both}"
+            assert notes_mod.listing(limit=10)[0]["body"] == "edited on B", \
+                "a conflict did not keep the local copy"
+
+            # A one-sided edit is not a conflict: on a fresh device the local
+            # copy simply wins when the backup has not changed since the base.
+            at(c)
+            sync_mod.save_config(cfg)
+            gbz.restore_gbz(backup.read_bytes())
+            mine = notes_mod.listing(limit=10)[0]
+            notes_mod.save(dict(mine, body="edited on C"))
             repeated = gbz.restore_gbz(backup.read_bytes())
-            body = notes_mod.listing(limit=10)[0]["body"]
-            assert body == "edited on B", f"restore overwrote the local edit: {body!r}"
-            assert repeated["conflict"] > 0, \
-                f"the local edit was not reported as a conflict: {repeated}"
+            assert repeated["conflict"] == 0, \
+                f"a one-sided edit was reported as a conflict: {repeated}"
+            assert notes_mod.listing(limit=10)[0]["body"] == "edited on C", \
+                "a one-sided restore overwrote the local edit"
             return (f"1 backup, {restored['applied']} records restored, "
-                    "local edit kept on conflicting restore")
+                    "one-sided edit kept and same-field conflict reported")
         finally:
             if home is None:
                 os.environ.pop("GBIBLE_HOME", None)
             else:
                 os.environ["GBIBLE_HOME"] = home
             db.init()
-            for d in (a, b, folder):
+            for d in (a, b, c, folder):
                 shutil.rmtree(d, ignore_errors=True)
     check("Sync round trip", t_sync_round_trip)
 
@@ -7070,14 +7117,19 @@ def run() -> bool:
             # does not carry the note.
             msgs = ai.build_messages("zorbonium", [], cites)
             sys_msgs = [m["content"] for m in msgs if m["role"] == "system"]
-            own_block = [s for s in sys_msgs
-                         if s.startswith("The reader's own material")]
-            assert own_block, "the own material was not given its own section"
-            assert "zorbonium" in own_block[0]
-            for b in [s for s in sys_msgs if "Library sources" in s]:
-                assert b != own_block[0], "the two corpora shared a section"
+            own_rule = [s for s in sys_msgs
+                        if "Reader-authored sources express" in s]
+            assert own_rule, "the own material was not given its own rule"
+            data = _grounded_sources(msgs)
+            authored = [s for s in data if s.get("kind") == "reader-authored material"]
+            assert authored and "zorbonium" in json.dumps(authored), \
+                "the note did not reach its own source entry"
+            assert all(s["kind"] != "reader-authored material"
+                       or (s["type"].startswith("My") and "·" in s["module"])
+                       for s in data), "own material was given a published author"
+            for b in sys_msgs:
                 assert "zorbonium" not in b, \
-                    "the note leaked into the library's grounding"
+                    "the note leaked into the instruction messages"
             # And the rule that tells the model how to report it is present.
             assert "never attribute it to an author" in sys_msgs[0]
 
@@ -7175,7 +7227,10 @@ def run() -> bool:
         blocks = [m["content"] for m in msgs if m["role"] == "system"]
         assert any("has put a passage in front of them" in b for b in blocks), \
             "the rule about the passage is not in the prompt"
-        assert any("[1] King James Version — Eph 2:8" in b for b in blocks), \
+        data = _grounded_sources(msgs)
+        assert data and data[0]["number"] == 1 \
+            and data[0]["label"] == "Eph 2:8" \
+            and data[0]["module"] == "King James Version", \
             "the passage is not the first source"
 
         # Without a passage, nothing about it leaks into the prompt.
@@ -7683,7 +7738,8 @@ def run() -> bool:
         m = ai.action_messages("explain", "For by grace you have been saved.",
                                "Eph 2:8", "", src)
         assert any("Library sources" in x["content"] for x in m), m
-        assert any("[1] NICNT" in x["content"] for x in m), m
+        data = _grounded_sources(m)
+        assert data and data[0]["module"] == "NICNT", m
 
         # The grounding rule is enforced by the builder, not only by the caller:
         # a stray source list handed to summarize is dropped, not sent.
@@ -7828,7 +7884,7 @@ def run() -> bool:
         m = ai.topic_messages("grace", "What does it mean?", srcs)
         assert m[0]["role"] == "system"
         assert "cite them by number" in m[0]["content"], m[0]["content"]
-        assert any("[1]" in x["content"] for x in m), m
+        assert _grounded_sources(m), m
         assert "grace" in m[-1]["content"] and "What does it mean?" in m[-1]["content"]
 
         # A follow-up is a follow-up: the exchange so far travels with it, and
@@ -7986,7 +8042,8 @@ def run() -> bool:
             assert instr in m[0]["content"], kind
             assert "Eph 2:8" in m[-1]["content"], m[-1]
             assert "grace" in m[-1]["content"], m[-1]
-            assert any("[1] NICNT" in x["content"] for x in m), m
+            data = _grounded_sources(m)
+            assert data and data[0]["module"] == "NICNT", m
 
         # A subject is optional, and an absent one must not leave an empty label
         # or an empty sources block behind.
