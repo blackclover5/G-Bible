@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=G-Bible
+GenericName=Bible Study
+Comment=Your Bible. Your library. Your study. On your computer.
+Exec=gbible
+Icon=io.github.blackclover5.G-Bible
+Terminal=false
+Categories=Education;Literature;GTK;
+Keywords=Bible;Scripture;Study;Commentary;
+StartupNotify=true

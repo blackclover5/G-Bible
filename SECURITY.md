@@ -6,7 +6,7 @@ Version	Supported
 1.0.x	:white_check_mark:
 0.9.x	:x:
 < 0.9	:x:
-The version currently shipped is 1.0.4 (see pyproject.toml). If you are running an older release, update through Settings → About before reporting an issue, and check that the problem still occurs.
+The version currently shipped is 1.0.5 (see pyproject.toml). If you are running an older release, update through About → Check for Updates before reporting an issue, and check that the problem still occurs.
 
 **Reporting a Vulnerability**
 Please do not open a public GitHub issue for a security vulnerability. Public issues can expose the problem before a fix is available.

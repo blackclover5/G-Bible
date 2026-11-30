@@ -119,8 +119,14 @@ wait — it is not a bug.
 
 **Read aloud doesn't produce sound on Linux.**
 
-The voice is usually installed by the AppImage; on a source install you can
-install it with:
+The neural voice is not bundled. In the Flatpak, install it from
+**Read aloud settings → Install voice model**, or with:
+
+```bash
+flatpak run --user io.github.blackclover5.G-Bible --install-voice
+```
+
+On a source install, run:
 
 ```bash
 python3 tools/install_voice.py

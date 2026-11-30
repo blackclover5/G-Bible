@@ -10,7 +10,7 @@ highlights and study material — offline by default.
 There is no account, no subscription and no cloud service to sign up for. The
 app is MIT-licensed; your library and your study data stay on your disk.
 
-The current version is **1.0.4**.
+The current version is **1.0.5**.
 
 ---
 
@@ -119,10 +119,11 @@ New to the app? Follow the five-minute walkthrough in
   a shared folder. Deletions only propagate if you opt in. A full encrypted
   backup can include AI conversations, keys and appearance; ordinary sync
   backups do not.
-- **In-app updates.** **Settings → About** checks the project's releases and
-  updates this installation in place, keeping your database, modules and
-  credentials untouched. Backups of replaced files are kept under
-  `data/backups/`.
+- **In-app updates.** **About → Check for Updates** checks the project's
+  releases and updates the app: in place for a source install, or into the
+  app's writable data folder for a Flatpak (quit and reopen to use it). Your
+  database, modules and credentials are untouched, and backups of replaced
+  files are kept under your app data folder.
 
 ### Keyboard shortcuts
 

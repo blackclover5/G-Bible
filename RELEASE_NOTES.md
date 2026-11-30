@@ -1,6 +1,6 @@
 # G-Bible — Release Notes
 
-**Version:** 1.0.4
+**Version:** 1.0.5
 **Date:** 2026-11-30
 **Status:** Patch release. Free, open source, MIT; no telemetry.
 
@@ -28,6 +28,15 @@ the OSIS importer no longer discards translator-added text. The full seeded
 self-test passes with zero failures.
 
 ## What's new in this release
+
+### Flatpak updates
+- **About → Check for Updates now works in the Flatpak.** It checks GitHub
+  releases, offers a newer version, and reports when you already have the
+  latest. New source is staged into your G-Bible data folder, so the read-only
+  `/app` tree is never touched; quit and reopen the app to use the new version.
+- The Flatpak packaging folder is back as a build-only part of the repository,
+  with the GTK About dialog following the real app version and metainfo release
+  entries for 1.0.5.
 
 ### Backup and update hardening
 - Hardened backup credential handling and encrypted backup operations.

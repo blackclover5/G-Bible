@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.0.5 (2026-11-30)
 
+- Refreshed the About dialog and update wording for Flatpak: no more stale AppImage guidance. About points at GitHub for builds and release notes, and the update dialog describes the Flatpak staging flow. Voice-installer docs cover both Flatpak and source installs.
+- About → Check for Updates now works in the Flatpak as well: it checks GitHub releases, offers the update, reports when you already have the latest version, and stages new source into `GBIBLE_HOME/app` instead of trying to write the read-only `/app/share/g-bible`. The launcher picks the newer of the staged tree and the bundled tree, so a newer Flatpak bundle still wins. Quit and reopen the app to use a staged update.
+- The in-app updater detects Flatpak and other read-only installs, including when the launcher does not set `GBIBLE_PACKAGED`. A Flatpak whose data folder is not writable falls back to a clear explanation (and an optional `GBIBLE_FLATPAK_UPDATE_URL` link) instead of failing with a read-only-filesystem error.
+- Restored the Flatpak packaging folder. Its manifest marks the install as packaged explicitly, installs the source-selection helper, the GTK About dialog follows `gbible.__version__` instead of a hard-coded 1.0.3, and the metainfo lists the current release. Tests keep those declarations in sync with the app version.
 - Fixed the CI self-test: source data moved into JSON messages for security, so the old prompt assertions were stale; the static front-end check could not see the audio-source button IDs; the topic-guide check assumed a long article in the seed library; and the sync check expected a conflict where three-way merge correctly keeps a one-sided edit. Same-field conflicts are now explicitly exercised on a fresh device.
 - Translate and summarize no longer label the selected text as "Library sources".
 
-- Removed the Flatpak directory from the repository. G-Bible now ships as source to run with `python3 run.py`; the already-installed Flatpak bundle remains usable on its own.
+- The Flatpak directory is part of the repository again as a build-only packaging folder. G-Bible still ships as source to run with `python3 run.py`.
 - Removed the Windows and macOS installer scripts, PyInstaller spec and their CI workflow. No packaged installers are included in the repository; running from source remains available everywhere.
 - Fixed a duplicate-ID accessibility error: footnote anchors reused one module-level note ID across every footnote in a pane. They now carry only `data-note`, and clicking one no longer jumps the page.
 - Gave accessible names to the API-key fields, full-backup passphrase fields, sync folder, study-pack fields and personal-import textarea. The in-app checker now reports zero problems against the real library.

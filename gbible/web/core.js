@@ -584,28 +584,33 @@ const Shortcuts = {
 const About = {
   async checkForUpdates() {
     /* Check and install through the app itself. The old path opened a browser
-     * on an AppImage -- a separate application to download and install by hand,
-     * which is not what "update" means for a source-tree installation. */
+     * on a standalone build, which is not what "update" means for an installed
+     * copy of G-Bible. */
     modal('Checking for updates',
       '<div class="st-loading">Asking the release list…</div>',
       [{ label: 'Close', cls: 'btn' }]);
-    const r = await api('app/update/check');
+    const r = await api('app/update/check', { force: true });
     if (!r || r.ok === false) {
       closeModal();
       toast((r && r.error) || 'Could not check for updates.', 'err');
       return;
     }
-    if (r.packaged) {
+    if (r.packaged && !r.self_update) {
+      const link = r.update_url
+        ? '<div style="margin-top:8px"><a href="' + esc(safeUrl(r.update_url))
+          + '" target="_blank" rel="noopener noreferrer">'
+          + (r.flatpak ? 'Get the latest Flatpak build' : 'Open the releases page')
+          + '</a></div>'
+        : '';
       $('#modal-body').innerHTML = '<div class="st-body">'
         + esc(r.note || 'Use the installer from the releases page.')
-        + '</div><div style="margin-top:8px"><a href="https://github.com/'
-        + 'blackclover5/G-Bible/releases" target="_blank" rel="noopener">'
-        + 'Open the releases page</a></div>';
+        + '</div>' + link;
       return;
     }
     if (!r.available) {
       closeModal();
-      toast('All up to date (' + (r.current || r.latest) + ').');
+      toast('You have the latest version ('
+        + (r.current || r.latest || '') + ').');
       return;
     }
     let notes = (r.notes || '').trim();
@@ -619,17 +624,24 @@ const About = {
         + esc(r.current) + ')</span>' : '') + '</div>'
       + (notes ? '<div class="tiny muted" style="white-space:pre-wrap;margin-bottom:8px">'
         + esc(notes) + '</div>' : '')
-      + '<div class="tiny muted">This updates the app you are running now, in '
-      + 'place. Your database, installed modules, notes, settings and keys are '
-      + 'not touched. Every replaced app file is backed up first, and the app '
-      + 'restarts itself when the files are in place.</div>'
-      + (safeUrl(r.page_url) ? '<div class="tiny muted" style="margin-top:6px">'
-        + 'Running an AppImage? <a href="' + esc(safeUrl(r.page_url))
-        + '" target="_blank" rel="noopener noreferrer">Open the release page</a> '
-        + 'to download the standalone build instead.</div>' : '')
+      + (r.self_update
+        ? '<div class="tiny muted">The new version is downloaded to your '
+          + 'G-Bible data folder and used the next time you start G-Bible. '
+          + 'Your database, installed modules, notes, settings and keys are not '
+          + 'touched, and every replaced file is backed up first.</div>'
+        : '<div class="tiny muted">This updates the app you are running now, in '
+          + 'place. Your database, installed modules, notes, settings and keys are '
+          + 'not touched. Every replaced app file is backed up first, and the app '
+          + 'restarts itself when the files are in place.</div>')
+      + (!r.self_update && safeUrl(r.page_url)
+        ? '<div class="tiny muted" style="margin-top:6px">'
+        + 'Release notes and source builds: <a href="' + esc(safeUrl(r.page_url))
+        + '" target="_blank" rel="noopener noreferrer">GitHub releases</a>.</div>'
+        : '')
       + '<div class="tiny muted" id="upd-status" style="margin-top:6px"></div>';
     modal('Update available', body, [
-      { label: 'Update in place', cls: 'btn primary', close: false, fn: async () => {
+      { label: r.self_update ? 'Download update' : 'Update in place',
+        cls: 'btn primary', close: false, fn: async () => {
           const status = $('#upd-status');
           if (status) status.textContent = 'Downloading the source release…';
           const prep = await post('app/update/prepare', { tag: r.tag });
@@ -639,9 +651,11 @@ const About = {
             return;
           }
           if (status) status.textContent = 'Staged ' + prep.files + ' files.';
-          if (!confirm('Replace this installation’s app files with '
-              + r.tag + '?\n\nYour data and installed resources are kept, and '
-              + 'every replaced file is backed up. The app will restart.')) return;
+          if (!confirm('Install ' + r.tag + '?\n\nYour data and '
+              + 'installed resources are kept, and every replaced file is '
+              + 'backed up. '
+              + (r.self_update ? 'The new version is used when you restart G-Bible.'
+                : 'The app will restart.'))) return;
           const ap = await post('app/update/apply',
                                 { tag: r.tag, confirm: 'APPLY' });
           if (!ap || ap.ok === false) {
@@ -649,14 +663,17 @@ const About = {
             toast((ap && ap.error) || 'Could not apply the update.', 'err');
             return;
           }
-          modal('Installing update',
+          modal(ap.self_update ? 'Update downloaded' : 'Installing update',
             '<div class="st-body">Installed ' + ap.applied + ' files; '
             + ap.unchanged + ' were already current and ' + ap.protected
             + ' data/environment files were left alone.<br><br>'
             + 'Backup: <code>' + esc(ap.backup || '') + '</code><br><br>'
             + (ap.restarting
                 ? 'G-Bible is restarting now.'
-                : 'Close and restart G-Bible to run the new version.')
+                : ap.self_update
+                  ? 'Quit and reopen G-Bible to use version '
+                    + esc(ap.tag || '') + '.'
+                  : 'Close and restart G-Bible to run the new version.')
             + '</div>',
             ap.restarting ? [] : [{ label: 'Close', cls: 'btn primary' }]);
         } },
@@ -683,11 +700,12 @@ const About = {
       + 'and fork it however you like.'
       + '</div>'
       + '<div class="tiny muted">© 2026 G-Bible contributors</div>'
-      + '<div class="tiny muted" style="margin-top:8px">Using the AppImage? '
+      + '<div class="tiny muted" style="margin-top:8px">Check for Updates '
+      + 'fetches a newer version from GitHub. Your database, modules and notes '
+      + 'stay put, and replaced files are backed up first. Builds and release '
+      + 'notes are on '
       + '<a href="https://github.com/blackclover5/G-Bible/releases" '
-      + 'target="_blank" rel="noopener noreferrer">Get the latest AppImage '
-      + 'from the releases page</a>. The in-app updater updates a source '
-      + 'installation in place; it does not replace an AppImage.</div>',
+      + 'target="_blank" rel="noopener noreferrer">GitHub</a>.</div>',
       [ { label: 'Check for Updates', cls: 'btn', fn: async () => {
           await About.checkForUpdates();
         } },

@@ -1,10 +1,12 @@
-"""In-place application updates from the project's own source release.
+"""Application updates from the project's own source release.
 
 The old "Check for Updates" button opened a browser on the latest release's
-AppImage: a new, separate application for the reader to install by hand.  This
-module updates the *current* installation instead.  It downloads the source
-archive that every GitHub release publishes, stages it, and copies only app
-source files over this tree.  The reader's database, modules, backups, virtual
+standalone build: a new, separate application for the reader to install by
+hand.  This module updates the *current* installation instead.  It downloads
+the source archive that every GitHub release publishes, stages it, and copies
+only app source files into the installation.  A source install is rewritten in
+place; a Flatpak stages the new tree into its writable data folder because /app
+cannot be changed.  The reader's database, modules, backups, virtual
 environment and credentials are never touched, and every file that is replaced
 is saved first so the update can be undone.
 
@@ -143,19 +145,84 @@ def current_version() -> str:
     return str(__version__)
 
 
+def _flatpak() -> bool:
+    """True when running inside the Flatpak sandbox.
+
+    Flatpak mounts the app at ``/app`` read-only, so none of the app's own
+    files can be replaced at runtime.  Detect it without relying on the
+    launcher having set a project-specific environment variable.
+    """
+    if os.environ.get("FLATPAK_ID") or os.environ.get("FLATPAK_SANDBOX"):
+        return True
+    try:
+        return Path("/app/.flatpak-info").is_file()
+    except OSError:
+        return False
+
+
+def _readonly_tree() -> bool:
+    """True when this installation's source tree cannot be written at all."""
+    try:
+        return not os.access(_ROOT, os.W_OK)
+    except OSError:
+        return False
+
+
 def packaged() -> bool:
-    """A read-only packaged install cannot rewrite its own tree."""
-    return os.environ.get("GBIBLE_PACKAGED", "").strip().lower() in (
-        "1", "true", "yes")
+    """A packaged or read-only install cannot rewrite its own tree."""
+    flag = os.environ.get("GBIBLE_PACKAGED", "").strip().lower()
+    if flag in ("1", "true", "yes"):
+        return True
+    return _flatpak() or _readonly_tree()
+
+
+def self_update() -> bool:
+    """A Flatpak can still self-update by staging into its writable data dir.
+
+    The bundle's own files stay untouched in read-only /app.  New source is
+    written to ``GBIBLE_HOME/app`` and the Flatpak launcher runs that copy on
+    the next start, so the in-app updater remains the update channel for
+    installations that are not published on Flathub.
+    """
+    if not _flatpak():
+        return False
+    try:
+        return os.access(db.app_dir(), os.W_OK)
+    except OSError:
+        return False
+
+
+def _live_root() -> Path:
+    """Where updated source files actually go in this installation."""
+    if self_update():
+        return db.app_dir() / "app"
+    return _ROOT
 
 
 def check(*, force: bool = False) -> dict:
     """What release is available, and is it newer than this installation."""
-    if packaged():
+    if packaged() and not self_update():
+        flatpak = _flatpak()
+        note = ("This Flatpak's data folder is not writable, so an update "
+                "cannot be staged there. Install a newer build from the "
+                "repository you got this Flatpak from, or run G-Bible from "
+                "source, instead."
+                if flatpak else
+                "This is a packaged or read-only install. In-place updates "
+                "are unavailable; update it with your package manager.")
+        # A Flatpak build can advertise where to get new bundles.  It is opt-in
+        # so a default build simply explains the update path without guessing a
+        # URL; set GBIBLE_FLATPAK_UPDATE_URL in the manifest to show the link.
+        update_url = ""
+        if flatpak:
+            custom = os.environ.get("GBIBLE_FLATPAK_UPDATE_URL", "").strip()
+            if custom.startswith("https://"):
+                update_url = custom
         return {"ok": True, "available": False, "packaged": True,
+                "flatpak": flatpak, "self_update": False,
+                "update_url": update_url,
                 "current": __import__("gbible").__version__,
-                "note": "This is a packaged install. In-place updates are "
-                        "unavailable; update it with your package manager."}
+                "note": note}
     hit = _CACHE.get("release")
     if (not force and hit and time.time() - hit["at"] < _TTL):
         return dict(hit["data"], cached=True)
@@ -176,6 +243,8 @@ def check(*, force: bool = False) -> dict:
         "current": current,
         "latest": latest,
         "tag": tag,
+        "flatpak": _flatpak(),
+        "self_update": self_update(),
         "available": bool(latest) and _version(latest) > _version(current),
         "notes": notes,
         "published": str(data.get("published_at") or "")[:10],
@@ -203,7 +272,7 @@ def _safe_root(zf: zipfile.ZipFile) -> str:
 
 def prepare(tag: str) -> dict:
     """Download and stage a validated source archive for ``tag``."""
-    if packaged():
+    if packaged() and not self_update():
         return {"ok": False,
                 "error": "In-place updates are not available in a packaged build."}
     # Cached release data may be an hour old.  Re-check before staging so a
@@ -276,7 +345,10 @@ def _schedule_restart() -> None:
     Delayed so the HTTP response (and its CSRF token) reaches the browser first.
     Set GBIBLE_NO_RESTART=1 to apply files without restarting, for tests.
     """
-    if os.environ.get("GBIBLE_NO_RESTART") == "1":
+    # A Flatpak cannot restart itself through the host's flatpak command from
+    # inside the sandbox, and its GUI shell is not run.py.  The UI tells the
+    # reader to quit and reopen; the new tree is picked up on next launch.
+    if os.environ.get("GBIBLE_NO_RESTART") == "1" or self_update():
         return
 
     def worker():
@@ -300,7 +372,7 @@ def _schedule_restart() -> None:
 
 def apply(tag: str, *, confirm: str = "") -> dict:
     """Copy staged source files into this installation, with a full backup."""
-    if packaged():
+    if packaged() and not self_update():
         return {"ok": False,
                 "error": "In-place updates are not available in a packaged build."}
     if confirm != "APPLY":
@@ -327,7 +399,7 @@ def apply(tag: str, *, confirm: str = "") -> dict:
             if _protected(target_rel):
                 manifest["protected"].append(target_rel)
                 continue
-            target = _ROOT / target_rel
+            target = _live_root() / target_rel
             new_bytes = path.read_bytes()
             if target.is_file() and target.read_bytes() == new_bytes:
                 manifest["unchanged"].append(target_rel)
@@ -370,7 +442,9 @@ def apply(tag: str, *, confirm: str = "") -> dict:
             "unchanged": len(manifest["unchanged"]),
             "protected": len(manifest["protected"]),
             "backup": str(backup),
-            "restarting": os.environ.get("GBIBLE_NO_RESTART") != "1"}
+            "self_update": self_update(),
+            "restarting": (os.environ.get("GBIBLE_NO_RESTART") != "1"
+                           and not self_update())}
 
 
 def rollback(tag: str) -> dict:
@@ -400,14 +474,14 @@ def rollback(tag: str) -> dict:
         saved = folder / rel
         if not saved.is_file():
             continue
-        target = _ROOT / rel
+        target = _live_root() / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(saved, target)
         restored += 1
     # Files the update introduced have no saved copy; removing them is the
     # only way to put the tree back as it was.
     for rel in manifest.get("new", []):
-        target = _ROOT / rel
+        target = _live_root() / rel
         if target.is_file():
             target.unlink()
             removed += 1
