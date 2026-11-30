@@ -10,14 +10,24 @@ highlights and study material — offline by default.
 There is no account, no subscription and no cloud service to sign up for. The
 app is MIT-licensed; your library and your study data stay on your disk.
 
+The current version is **1.0.4**.
+
 ---
 
 ## Run it
 
 ### The quick way (Linux)
 
-Download the Flatpack from the [releases page](https://github.com/blackclover5/G-Bible/releases),
-and open it. Everything after that happens in the app.
+Download the Flatpak bundle from the [releases page](https://github.com/blackclover5/G-Bible/releases)
+and open it, or install it directly:
+
+```bash
+flatpak install --user ./G-Bible.flatpak
+flatpak run --user io.github.blackclover5.G-Bible
+```
+
+It also appears in the GNOME app grid. To build the bundle yourself, see
+[flatpak/README.md](flatpak/README.md).
 
 ### Installers for Windows and macOS
 
@@ -77,6 +87,10 @@ New to the app? Follow the five-minute walkthrough in
   Christ are rendered from the markup the resource actually contains. G-Bible
   never guesses which words should be red: if a Bible doesn't tag them, they
   stay plain.
+- **Keyboard-first and accessible.** Hold Ctrl and use the arrows to move a
+  visual selector without typing into fields; Ctrl+Enter activates the stop.
+  High-contrast themes, adjustable text sizes, visible focus and a built-in
+  accessibility check are included.
 - **A selection card.** Select text in a pane and turn it into a quote,
   citation, highlight, note, tag, passage-list item or clipping without
   leaving your place.
@@ -113,17 +127,20 @@ New to the app? Follow the five-minute walkthrough in
 
 ### Listen, research, and move data
 
-- **Read aloud** using your browser's voices or an optional locally installed
-  neural voice. Nothing is uploaded to produce speech.
+- **Read aloud** using an optional locally installed neural voice, falling back
+  to a browser voice if it fails. Nothing is uploaded to produce speech.
+  Recordings can be given captions from a `.srt` or `.vtt` file.
 - **AI Assistant (opt-in).** G-Bible bundles no AI model and downloads none.
   You choose a provider: a local server (Ollama, LM Studio or llama.cpp) keeps
   requests on your machine; a cloud provider needs your own key. The assistant
   is a research aid grounded in your library, not an authority. Optional web
   research asks for permission before consulting outside study sites.
-- **Backup and sync.** A single `.gbz` archive can be written to a folder or
-  WebDAV/Nextcloud and restored later. Deletions only propagate if you opt in.
-  An encrypted export can include AI settings and keys; ordinary sync backups
-  do not.
+- **Data screen.** **Settings → Data** has four tabs: Backup, Restore, Sync and
+  Import. A single `.gbz` archive can be written to a folder or
+  WebDAV/Nextcloud, previewed field by field before a restore, and watched in
+  a shared folder. Deletions only propagate if you opt in. A full encrypted
+  backup can include AI conversations, keys and appearance; ordinary sync
+  backups do not.
 - **In-app updates.** **Settings → About** checks the project's releases and
   updates this installation in place, keeping your database, modules and
   credentials untouched. Backups of replaced files are kept under
@@ -138,6 +155,12 @@ New to the app? Follow the five-minute walkthrough in
 | `Ctrl/Cmd+W` | Workspace |
 | `Ctrl/Cmd+S` | Resource store |
 | `Ctrl/Cmd+P` | Preaching mode |
+| `Ctrl` + arrows | Move the visual selector across controls and verses |
+| `Ctrl+Enter` | Activate the selected control (focus a text box, click a button) |
+| `Ctrl+Alt` | Open the context menu for the focused item |
+| `Shift+F10` | Open the verse or pane-tab context menu |
+| `Alt+←/→` | Previous / next passage |
+| `?` | Show the full shortcut list |
 | `Escape` | Close a menu or dialog |
 
 ---
@@ -244,7 +267,7 @@ for f in gbible/web/*.js; do node --check "$f" || exit 1; done
 python3 tools/selftest.py          # broad end-to-end sweep; takes ~25 minutes
 .venv/bin/python tools/browser_smoke.py        # real browser: search, passage, keyboard
 .venv/bin/python tools/accessibility_audit.py  # axe-core over every main view
-python3 tools/security_scan.py       # Bandit, using .bandit exclusions
+python3 tools/security_scan.py       # Bandit, with explicit exclusions
 ```
 
 Test-only dependencies are listed in `requirements-test.txt`. The wiki page
