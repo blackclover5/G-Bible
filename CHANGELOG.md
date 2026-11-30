@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — first-run copy
+
+- Updated the welcome tour and recommendation slides to match the current menus: Maps is a top-level tab, Text comparison is in the Workspace bar, Prayer lists and Devotional creator live in Notes and Reading plans, Passage guide is in Guides, and the AI settings item is now AI provider settings. Removed the stale "sync is still settling" note.
+
 ## Unreleased — version 1.0.4
 
 - Set the application version to 1.0.4 in the Python package, packaging spec, Flatpak launcher, project metadata and user docs. Added a test so the declarations cannot drift apart.

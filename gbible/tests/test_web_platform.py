@@ -167,5 +167,26 @@ class DataScreenTests(unittest.TestCase):
         self.assertFalse((Path(__file__).resolve().parents[1] / "collab.py").exists())
 
 
+class FirstRunCopyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tour = (WEB / "tour.js").read_text(encoding="utf-8")
+        cls.rec = (WEB / "app-core.js").read_text(encoding="utf-8")
+
+    def test_tour_matches_current_menus(self):
+        self.assertIn("pane tab", self.tour)
+        self.assertIn("Data (backup, restore, sync and import)", self.tour)
+        self.assertIn("AI provider settings", self.tour)
+        self.assertNotIn("topic guide", self.tour.lower())
+        self.assertNotIn("sync is still settling", self.tour)
+        self.assertNotIn("Settings → AI Assistant", self.tour)
+
+    def test_recommendation_slides_match_current_menus(self):
+        self.assertIn("Maps from the top bar", self.rec)
+        self.assertIn("Settings → AI provider settings", self.rec)
+        self.assertNotIn("enable the optional AI assistant in Settings",
+                         self.rec)
+
+
 if __name__ == "__main__":
     unittest.main()
