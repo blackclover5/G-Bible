@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Removed the Windows and macOS installer scripts, PyInstaller spec and their CI workflow. The packaged build is now the Linux Flatpak; running from source remains available everywhere.
-
+- Removed the Flatpak directory from the repository. G-Bible now ships as source to run with `python3 run.py`; the already-installed Flatpak bundle remains usable on its own.
+- Removed the Windows and macOS installer scripts, PyInstaller spec and their CI workflow. No packaged installers are included in the repository; running from source remains available everywhere.
 - Fixed a duplicate-ID accessibility error: footnote anchors reused one module-level note ID across every footnote in a pane. They now carry only `data-note`, and clicking one no longer jumps the page.
 - Gave accessible names to the API-key fields, full-backup passphrase fields, sync folder, study-pack fields and personal-import textarea. The in-app checker now reports zero problems against the real library.
 - The in-app checker waits a little longer for views to render, avoiding a false "unnamed input" during loading.
@@ -14,7 +14,7 @@
 - Read aloud now falls back to the browser voice on *any* local-voice failure, including one partway through a chapter, continuing from the last verse read. The Auto option says so explicitly.
 - The welcome tour now has a dedicated Maps step covering place search, filters, pins, verse links and the Timeline button.
 - Updated the welcome tour and recommendation slides to match the current menus: Maps is a top-level tab, Text comparison is in the Workspace bar, Prayer lists and Devotional creator live in Notes and Reading plans, Passage guide is in Guides, and the AI settings item is now AI provider settings. Removed the stale "sync is still settling" note.
-- Set the application version to 1.0.4 in the Python package, packaging spec, Flatpak launcher, project metadata and user docs. Added a test so the declarations cannot drift apart.
+- Set the application version to 1.0.4 in the Python package, project metadata and user docs. Added a test so the declarations cannot drift apart.
 - Removed the "Experimental" pill from Data; sync is now the mature, single engine. The Assistant and its provider settings now say "Optional", which is the honest description of a feature that needs the reader's own key.
 - Added **Load captions** to the audio player: a `.srt` or `.vtt` file is parsed into timed transcript lines, shown for review, and saved through the existing transcript endpoint. Every recording now has a transcript disclosure even when its source supplied no text.
 - The personal-data Import panel now offers **Download sample CSV** with the exact columns and example rows.
@@ -174,11 +174,6 @@
 - **Screen-reader announcements.** `toast()` now uses `role=status`/`alert`; status, plan counts, search hints, AI notes and modal titles are polite live regions. `#main` is a real `<main>` with a focusable skip target.
 - **Every control has a name.** 52 static form controls gained `aria-label` from their existing placeholder/title, and a DOM observer names generated icon-only buttons and fold headers wherever they appear.
 - Added 12 static accessibility regression tests; 327 tests pass; all web JS passes `node --check`; HTTP smoke test on a fresh library is clean.
-
-## Unreleased — Flatpak parity
-- **Native desktop notifications in the Flatpak.** WebKitGTK may not expose the web `Notification` API inside the embedded view, so `gbible-gtk.py` now registers a `gbibleNative` script message handler and raises real `Gio.Notification`s through `GApplication`. Clicking one raises the window and opens the relevant view. `notifications.js` uses the bridge when present and the browser API otherwise.
-- **Shared folders are reachable from the Flatpak.** Added `--filesystem=home` to `finish-args`; without it the sandbox could only see its private XDG data directory, so collaboration could not reach `~/Documents` or a mounted cloud folder. A narrower `--filesystem=<path>` is documented as the safer option when the location is known.
-- Added a comment in the manifest explaining both permissions; Flatpak YAML parses and the GTK shell compiles.
 
 ## Unreleased — Seven additions requested by the reader
 - **Desktop reminders (opt-in).** New `reminders/due` gathers due verse cards, today's unread reading-plan day and today's prayer. `notifications.js` asks permission once, shows each item at most once a day, and never puts scripture or note text in the notification. Toggle in Appearance.

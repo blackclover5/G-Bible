@@ -13,10 +13,8 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(__version__, VERSION)
 
     def test_every_declaration_matches(self):
-        for name in ("pyproject.toml", "flatpak/gbible-gtk.py",
-                     "docs/GETTING_STARTED.md",
-                     "SECURITY.md", "RELEASE_NOTES.md",
-                     "flatpak/io.github.blackclover5.G-Bible.metainfo.xml"):
+        for name in ("pyproject.toml", "docs/GETTING_STARTED.md",
+                     "SECURITY.md", "RELEASE_NOTES.md"):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIn(VERSION, text, name)
             self.assertNotIn("1.0.3", text, name)

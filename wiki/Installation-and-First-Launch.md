@@ -1,9 +1,5 @@
 # Installation and First Launch
 
-## Linux Flatpak
-
-Download the Flatpak bundle from [GitHub Releases](https://github.com/blackclover5/G-Bible/releases), install it with `flatpak install --user ./G-Bible.flatpak`, and launch it from the app grid. See [flatpak/README.md](../flatpak/README.md) to build it.
-
 ## Run from source
 
 Install Python 3.10 or newer, then:

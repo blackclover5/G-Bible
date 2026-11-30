@@ -144,7 +144,7 @@ def current_version() -> str:
 
 
 def packaged() -> bool:
-    """A read-only packaged install (Flatpak) cannot rewrite its own tree."""
+    """A read-only packaged install cannot rewrite its own tree."""
     return os.environ.get("GBIBLE_PACKAGED", "").strip().lower() in (
         "1", "true", "yes")
 
@@ -155,7 +155,7 @@ def check(*, force: bool = False) -> dict:
         return {"ok": True, "available": False, "packaged": True,
                 "current": __import__("gbible").__version__,
                 "note": "This is a packaged install. In-place updates are "
-                        "unavailable; update it with Flatpak."}
+                        "unavailable; update it with your package manager."}
     hit = _CACHE.get("release")
     if (not force and hit and time.time() - hit["at"] < _TTL):
         return dict(hit["data"], cached=True)

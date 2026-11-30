@@ -7,9 +7,9 @@ enabled, G-Bible checks what is due (verse cards, today's unread reading-plan
 day, today's prayer) every 30 minutes and shows one short notification per
 item per day. The notification never contains scripture text or your notes.
 It works while the app is open; a browser cannot raise notifications when the
-whole app is closed. In the Flatpak the notice is raised natively by the GTK
-shell through the desktop notification daemon, so it does not depend on
-WebKit's web Notification support. Clicking a notice raises the app window
+whole app is closed. In a packaged native window the notice is raised through the desktop
+notification daemon, so it does not depend on WebKit's web Notification
+support. Clicking a notice raises the app window
 and opens the relevant view.
 
 ## Recent searches
@@ -75,8 +75,5 @@ Deletions are never applied automatically. Contributions carry the device id
 of the last writer. This is asynchronous sharing through your sync folder — changes appear on the
 other install within about ten seconds, not instantly.
 
-In the Flatpak build, `finish-args` grants `--filesystem=home` so a shared
-folder under your home directory (including a mounted cloud folder) can be
-reached. A folder elsewhere (for example `/mnt/share`) needs a wider or an
-extra `--filesystem=` entry in `flatpak/io.github.blackclover5.G-Bible.yaml`
-and a rebuild.
+Running from source uses your normal filesystem permissions, so a shared
+folder under your home directory or on a mounted drive works directly.

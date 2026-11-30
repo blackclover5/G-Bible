@@ -5,7 +5,6 @@ to [Your first five minutes](#4-your-first-five-minutes).
 
 ## 1. Launch G-Bible
 
-- **Linux, easiest:** install the Flatpak bundle from the releases page.
 - **From source:** clone the project and run:
 
   ```bash

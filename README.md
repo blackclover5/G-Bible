@@ -16,20 +16,7 @@ The current version is **1.0.4**.
 
 ## Run it
 
-### The quick way (Linux)
-
-Download the Flatpak bundle from the [releases page](https://github.com/blackclover5/G-Bible/releases)
-and open it, or install it directly:
-
-```bash
-flatpak install --user ./G-Bible.flatpak
-flatpak run --user io.github.blackclover5.G-Bible
-```
-
-It also appears in the GNOME app grid. To build the bundle yourself, see
-[flatpak/README.md](flatpak/README.md).
-
-### From source
+### Run from source
 
 You need **Python 3.10 or newer**. The app itself uses only the standard
 library; a virtual environment beside the app is used automatically when it

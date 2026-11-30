@@ -10,7 +10,7 @@ const Notifications = {
   sentKey: 'gbible:notify-sent',
   interval: 30 * 60 * 1000,
 
-  /* The Flatpak shell embeds WebKitGTK, which may not expose the web
+  /* A packaged native shell embeds WebKitGTK, which may not expose the web
    * Notification API.  It registers a native message handler instead, so we
    * raise the same reminders through GApplication via a script message. */
   native() {

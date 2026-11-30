@@ -15,7 +15,7 @@ GitHub private vulnerability reporting (preferred): open the project's Security 
 If that feature is unavailable, contact the maintainer privately through GitHub (the account listed in the repository) and ask for a private channel.
 Include as much of the following as you can:
 A description of the issue and its impact (what an attacker could do).
-The G-Bible version, operating system and how you installed the app (Flatpak, source, or an in-app update).
+The G-Bible version, operating system and how you installed the app (source, or a packaged install).
 Step-by-step reproduction instructions, and a proof of concept if you have one.
 Whether the issue needs network access, a malicious module file, a crafted .gbz backup, or local access to the machine.
 Any suggested fix, if you have one.
