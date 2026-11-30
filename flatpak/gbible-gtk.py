@@ -191,7 +191,7 @@ class GBibleApp(Adw.Application):
             modal=True,
             application_name="G-Bible",
             application_icon=APP_ID,
-            version="1.0.3",
+            version="1.0.4",
             comments="Your Bible. Your library. Your study. On your computer.",
             license_type=Gtk.License.MIT_X11,
             website="https://github.com/blackclover5/G-Bible",

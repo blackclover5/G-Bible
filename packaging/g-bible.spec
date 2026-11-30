@@ -60,7 +60,7 @@ app = BUNDLE(
     info_plist={
         "CFBundleName": "G-Bible",
         "CFBundleDisplayName": "G-Bible",
-        "CFBundleShortVersionString": "1.0.3",
+        "CFBundleShortVersionString": "1.0.4",
         "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": "10.15",
     },

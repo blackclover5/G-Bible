@@ -1,10 +1,18 @@
 # G-Bible — Release Notes
 
-**Version:** 1.0.1
-**Date:** 2026-11-17
+**Version:** 1.0.4
+**Date:** 2026-11-30
 **Status:** Patch release. Free, open source, MIT; no telemetry.
 
 ---
+
+## Since 1.0.1
+
+This patch brings the keyboard-first navigation, the reorganized menus, the
+single Data screen (backup, restore, sync and import), a full accessibility
+pass, caption-file import for recordings, and the security hardening work.
+No account, subscription or cloud service was added. See `CHANGELOG.md` for
+the detailed list.
 
 ## What this release is
 

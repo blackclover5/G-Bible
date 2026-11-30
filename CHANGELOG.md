@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — version 1.0.4
+
+- Set the application version to 1.0.4 in the Python package, packaging spec, Flatpak launcher, project metadata and user docs. Added a test so the declarations cannot drift apart.
+
 ## Unreleased — honest labels, captions and import template
 
 - Removed the "Experimental" pill from Data; sync is now the mature, single engine. The Assistant and its provider settings now say "Optional", which is the honest description of a feature that needs the reader's own key.
