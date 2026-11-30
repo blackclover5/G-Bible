@@ -996,7 +996,11 @@ const Reader = {
     });
     /* footnote markers -> popup */
     $$('a.fn', host).forEach(a => {
-      a.onclick = (e) => { e.stopPropagation(); Popup.note(a.dataset.note, a.title); };
+      a.onclick = (e) => {
+        e.preventDefault();   // href="#" is only the keyboard affordance
+        e.stopPropagation();
+        Popup.note(a.dataset.note, a.title);
+      };
     });
     /* auto-detect scripture references in the text */
     if (m.type !== 'Bible') {

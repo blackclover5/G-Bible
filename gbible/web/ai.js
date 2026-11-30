@@ -1896,6 +1896,7 @@ const AiSettings = {
       inp.type = 'password';
       inp.placeholder = p.key_set ? (p.key_name || 'API key') + ' (replace)'
                                   : ((p.key_name || 'API key') + ' (paste key)');
+      inp.setAttribute('aria-label', (p.key_name || 'API key') + ' for ' + p.name);
       const save = el('button', 'btn', p.key_set ? 'Replace key' : 'Save key');
       save.onclick = async () => {
         if (!inp.value) { toast('Paste a key first'); return; }

@@ -9,10 +9,10 @@ const CommunityPacks = {
       + 'pack creates fresh copies; it never overwrites what you have.</div>'
       + '<div id="pack-notes" style="margin:8px 0;max-height:160px;overflow:auto"></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      + '<input id="cp-name" placeholder="Pack name (optional)">'
+      + '<input id="cp-name" aria-label="Study pack name" placeholder="Pack name (optional)">'
       + '<button class="btn primary" id="cp-export">Export pack</button></div>'
       + '<div style="margin-top:10px"><b>Import</b>'
-      + '<textarea id="cp-json" placeholder="Paste pack JSON here" style="width:100%;min-height:80px"></textarea>'
+      + '<textarea id="cp-json" aria-label="Study pack JSON" placeholder="Paste pack JSON here" style="width:100%;min-height:80px"></textarea>'
       + '<button class="btn" id="cp-import" style="margin-top:6px">Import pack</button></div>'
       + '<div id="cp-note" class="tiny muted"></div></div></details>';
   },

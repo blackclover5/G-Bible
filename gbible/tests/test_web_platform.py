@@ -188,6 +188,22 @@ class ToolProfileTests(unittest.TestCase):
         self.assertIn("browser if it fails", self.speech)
 
 
+class NamedControlTests(unittest.TestCase):
+    def test_generated_controls_have_accessible_names(self):
+        expected = {
+            "ai.js": ["aria-label', (p.key_name || 'API key') + ' for ' + p.name"],
+            "library.js": ["aria-label', (a.key_name || 'API key') + ' for ' + a.name"],
+            "community-packs.js": ['id="cp-name" aria-label=', 'id="cp-json" aria-label='],
+            "tools-sync.js": ["fs.setAttribute('aria-label', 'Sync folder')",
+                              'id="ai-exp-pw" aria-label='],
+            "personal-import.js": ['id="pi-data" aria-label='],
+        }
+        for name, needles in expected.items():
+            src = (WEB / name).read_text(encoding="utf-8")
+            for needle in needles:
+                self.assertIn(needle, src, name)
+
+
 class FirstRunCopyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed a duplicate-ID accessibility error: footnote anchors reused one module-level note ID across every footnote in a pane. They now carry only `data-note`, and clicking one no longer jumps the page.
+- Gave accessible names to the API-key fields, full-backup passphrase fields, sync folder, study-pack fields and personal-import textarea. The in-app checker now reports zero problems against the real library.
+- The in-app checker waits a little longer for views to render, avoiding a false "unnamed input" during loading.
+
 - Audit fixes for the reader batch: read-aloud fallback now resets state when the browser cannot speak, and a failed prefetch re-reads that verse locally instead of handing a null buffer to the player. Passage-only controls are no longer constructed for article/dictionary/topic panes, and the read-aloud button has a real accessible name. Tightened tour wording and tests.
 
 - Pane toolbars now follow the resource type. Verse and date panes keep the full study suite; article, dictionary and topic panes show only what works there (search, find, text size, panel menu, read aloud, plus Notes where the resource has notes); audio panes keep their own controls.

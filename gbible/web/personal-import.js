@@ -10,7 +10,7 @@ const PersonalImport = {
       + 'reference is not installed are reported, not silently dropped. '
       + 'Download the sample to see the exact columns and an example row.</div>'
       + '<button class="btn" id="pi-sample" style="margin:8px 0">Download sample CSV</button>'
-      + '<textarea id="pi-data" placeholder="{&quot;format&quot;:&quot;gbible-personal/1&quot;,&quot;items&quot;:[…]}" '
+      + '<textarea id="pi-data" aria-label="Interchange JSON or CSV" placeholder="{&quot;format&quot;:&quot;gbible-personal/1&quot;,&quot;items&quot;:[…]}" '
       + 'style="width:100%;min-height:110px;margin:8px 0"></textarea>'
       + '<button class="btn primary" id="pi-run">Import</button>'
       + '<div id="pi-note" class="tiny muted" style="margin-top:6px"></div></div></details>';

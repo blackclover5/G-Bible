@@ -247,7 +247,7 @@ const AccessibilityAudit = {
       seenViews.add(v);
       try {
         App.show(v);
-        await new Promise(r => setTimeout(r, 80));
+        await new Promise(r => setTimeout(r, 200));
         problems.push(...this.collect(document));
       } catch (e) { problems.push(this._problem('structure', v + ': ' + e, 'warn')); }
     }

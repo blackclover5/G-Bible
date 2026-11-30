@@ -1262,6 +1262,7 @@ const Apis = {
       inp.placeholder = a.key_set
         ? (a.key_name ? a.key_name + ' (replace)' : 'Replace key')
         : (a.key_name ? a.key_name + ' (paste key)' : 'API key');
+      inp.setAttribute('aria-label', (a.key_name || 'API key') + ' for ' + a.name);
       // The key is never sent back here, and never rendered.  `key_set` says
       // there is one; this field only ever writes a new one.  The old code
       // asked the server for the value and then put it in a `type=text` input,

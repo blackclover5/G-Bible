@@ -354,9 +354,9 @@ const Sync = {
       + 'a passphrase you choose — G-Bible cannot recover it for you. Ordinary '
       + 'sync backups leave all of that behind.</div>'
       + '<label class="st-lbl" style="margin-top:.6rem">Passphrase (at least 12 characters)</label>'
-      + '<input type="password" id="ai-exp-pw" style="width:100%" autocomplete="new-password">'
+      + '<input type="password" id="ai-exp-pw" aria-label="Backup passphrase" style="width:100%" autocomplete="new-password">'
       + '<label class="st-lbl" style="margin-top:.5rem">Confirm passphrase</label>'
-      + '<input type="password" id="ai-exp-pw2" style="width:100%" autocomplete="new-password">'
+      + '<input type="password" id="ai-exp-pw2" aria-label="Confirm backup passphrase" style="width:100%" autocomplete="new-password">'
       + '<div class="tiny muted" id="ai-exp-msg" style="margin-top:.5rem"></div>',
       [{ label: 'Cancel', cls: 'btn' },
        { label: 'Create encrypted backup', cls: 'btn primary', close: false,
@@ -711,6 +711,7 @@ const Sync = {
     row('Target', sel);
 
     const fs = el('input', 'st-lbl'); fs.type = 'text'; fs.id = 'sync-path';
+    fs.setAttribute('aria-label', 'Sync folder');
     fs.value = r.path || '';
     fs.placeholder = '/home/you/gbible-sync';
     const fsRow = el('div', '', '');

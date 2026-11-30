@@ -1552,9 +1552,12 @@ def segs_html(segs: Iterable[Seg], o: RenderOpts | None = None) -> str:
             out.append(with_red(w, wj))
         elif s.kind == "note":
             if o.show_notes and s.text:
-                nid = "n" + _hashid(s.value or s.text)
+                # Footnote text can repeat a module-level note id across many
+                # verses. An id here would be duplicated in the DOM, so use
+                # only data-note: the popup reads that, and no element anchors
+                # to #note-*. The href exists solely for pointer/keyboard use.
                 out.append(
-                    f'<a class="fn" id="{nid}" href="#note-{nid}" data-note="{esc(s.text)}"'
+                    f'<a class="fn" href="#" data-note="{esc(s.text)}"'
                     f' title="{esc(_short(s.text, 90))}"><sup>{_sup_num(s.value)}</sup></a>')
             elif s.text:
                 out.append(f'<span class="fntext">{esc(s.text)}</span>')
