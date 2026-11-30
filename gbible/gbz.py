@@ -726,7 +726,7 @@ def merge_payload(base, mine, theirs, base_hash: str = ""):
 
 
 def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
-                apply_deletes: bool = False) -> dict:
+                apply_deletes: bool = False, include_settings: bool = True) -> dict:
     """Merge a .gbz backup into the live library.
 
     Additive by default: records are added, differing ones are reported and
@@ -734,6 +734,8 @@ def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
     also remove records this device knows are older than the delete.  The
     opt-in matters: an ordinary restore of someone else's full snapshot must
     never be able to erase work just because that record was absent there.
+    ``include_settings=False`` additionally refuses AI provider settings and
+    the sync destination from an untrusted archive.
     """
     zf = _open_checked(data, passphrase)
     members = {i.filename: i for i in zf.infolist()}
@@ -879,7 +881,7 @@ def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
                          f"{ai_kept} already set (kept yours).")
 
     ai_settings = None
-    if "restore/ai-settings.json" in members:
+    if include_settings and "restore/ai-settings.json" in members:
         ai_settings = _load_json(zf.read("restore/ai-settings.json"),
                                  "restore/ai-settings.json")
         if isinstance(ai_settings, dict):
@@ -929,7 +931,7 @@ def restore_gbz(data: bytes, *, include_ai: bool = False, passphrase: str = "",
             pass
 
     sync_cfg_name = ""
-    if "restore/sync-config.json" in members:
+    if include_settings and "restore/sync-config.json" in members:
         cfg = _load_json(zf.read("restore/sync-config.json"),
                          "restore/sync-config.json")
         if isinstance(cfg, dict):

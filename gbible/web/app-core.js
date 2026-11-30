@@ -34,7 +34,6 @@ const App = {
     Appearance.init();
     if (typeof I18n !== 'undefined') I18n.init();
     if (typeof Notifications !== 'undefined') Notifications.init();
-    if (typeof SharedFolder !== 'undefined') SharedFolder.start();
     try {
       const st = await api('status');
       if (!st || st.ok === false) throw new Error((st && st.error) || 'Could not read status.');

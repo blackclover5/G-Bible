@@ -37,7 +37,7 @@ If you see this prompt and press **No**, don't worry — the Store is always
 there, and installing nothing changes how the app opens.
 
 Your notes, highlights, plans and prayers live in G-Bible's database on your
-disk — never on a server. Back up the app from **Settings → Synchronization**
+disk — never on a server. Back up the app from **Settings → Data**
 (the top card) and you back up everything in one `.gbz` file — see the next
 section.
 
@@ -55,7 +55,7 @@ other apps is.
 
 ### Backing up and restoring
 
-In **Settings → Synchronization**, one card does both directions. It is the
+In **Settings → Data → Sync**, one card does both directions. It is the
 same mechanism for backup and sync: a single artefact, `gbible-backup.gbz`,
 that G-Bible writes to the target you pick — a folder on this computer, or a
 WebDAV/Nextcloud server — and pulls back from the same place on restore.
@@ -137,7 +137,7 @@ time or all at once.
    database on your disk — not on a server. In a portable source install that
    is `data/gbible.db` inside the folder.
 - If you're going to carry G-Bible between computers, configure **sync** first
-   (Settings → Synchronisation). The sync is intentionally simple: a folder or
+   (Settings → Data). The sync is intentionally simple: a folder or
    a WebDAV endpoint you control. There is no G-Bible account, licence, or
    server.
 

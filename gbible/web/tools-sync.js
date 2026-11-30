@@ -7,16 +7,11 @@ const Sync = {
     let r;
     try { r = await api('sync/status'); }
     catch (e) { host.innerHTML = '<div class="empty">' + esc(e.message || e) + '</div>'; return; }
-    /* A server that does not know this screen answers `ok: false` rather than
-       throwing, so the form would render against nothing and the first button
-       pressed would fail with a route error that means nothing to a reader.
-       Say what is wrong instead. */
     if (r && r.ok === false) {
       host.innerHTML = '';
       const card = el('div', 'dash-card');
-      card.appendChild(el('div', 'dash-h', 'Sync did not answer'));
-      card.appendChild(el('div', 'st-body',
-        esc(r.error || 'The server did not answer.')));
+      card.appendChild(el('div', 'dash-h', 'Data did not answer'));
+      card.appendChild(el('div', 'st-body', esc(r.error || 'The server did not answer.')));
       card.appendChild(el('div', 'tiny muted',
         'Restart G-Bible (stop it and run it again) and open this screen once more. '
         + 'A server that was already running does not load the new code.'));
@@ -26,19 +21,98 @@ const Sync = {
     }
     this.st = r;
     host.innerHTML = '';
-    host.appendChild(this.stateCard(r));
-    host.appendChild(this.formCard(r));
-    // The other three ways of moving study data belong on this screen too:
-    // live folder sync, a portable pack, and a one-time import from another
-    // app. They are separate cards, not separate menus.
-    if (typeof SharedFolder !== 'undefined') host.insertAdjacentHTML('beforeend', SharedFolder.panel());
-    if (typeof CommunityPacks !== 'undefined') host.insertAdjacentHTML('beforeend', CommunityPacks.panel());
-    if (typeof PersonalImport !== 'undefined') host.insertAdjacentHTML('beforeend', PersonalImport.panel());
-    host.appendChild(this.restoreCard(r));
-    if (typeof SharedFolder !== 'undefined') SharedFolder.wire(host);
-    if (typeof CommunityPacks !== 'undefined') CommunityPacks.wire(host);
-    if (typeof PersonalImport !== 'undefined') PersonalImport.wire(host);
+
+    const names = [['backup', 'Backup'], ['restore', 'Restore'], ['sync', 'Sync'],
+                   ['import', 'Import'], ['export', 'Export']];
+    const bar = el('div', 'sync-tabs');
+    bar.setAttribute('role', 'tablist');
+    names.forEach(([key, label], i) => {
+      const b = el('button', 'sync-tab' + (i === 0 ? ' on' : ''), label);
+      b.id = 'dtab-btn-' + key;
+      b.dataset.dtab = key;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-controls', 'dtab-' + key);
+      b.tabIndex = i === 0 ? 0 : -1;
+      b.onclick = () => this.selectTab(key);
+      bar.appendChild(b);
+    });
+    host.appendChild(bar);
+    const panes = {};
+    names.forEach(([key], i) => {
+      const p = el('div', 'sync-pane' + (i === 0 ? ' on' : ''));
+      p.id = 'dtab-' + key;
+      p.setAttribute('role', 'tabpanel');
+      p.setAttribute('aria-labelledby', 'dtab-btn-' + key);
+      host.appendChild(p);
+      panes[key] = p;
+    });
+
+    const backup = el('div', 'dash-card');
+    backup.appendChild(el('div', 'dash-h', 'Full backup'));
+    backup.appendChild(el('div', 'st-body',
+      'One encrypted .gbz file carrying all study records, AI conversations, '
+      + 'usage and API keys, plus appearance. Choose your own passphrase; there '
+      + 'is no recovery, so keep it like a password.'));
+    const full = el('button', 'btn primary', 'Create full backup');
+    full.title = 'Encrypted backup with AI data and appearance';
+    full.style.marginTop = '.5rem';
+    full.onclick = () => this.exportWithAI();
+    backup.appendChild(full);
+    backup.appendChild(this.scopeButton());
+    panes.backup.appendChild(backup);
+
+    panes.restore.appendChild(this.restoreCard(r));
+    panes.sync.appendChild(this.stateCard(r));
+    panes.sync.appendChild(this.formCard(r));
+    if (typeof PersonalImport !== 'undefined') {
+      panes.import.insertAdjacentHTML('beforeend', PersonalImport.panel());
+      PersonalImport.wire(panes.import);
+    }
+    if (typeof CommunityPacks !== 'undefined') {
+      panes.import.insertAdjacentHTML('beforeend', CommunityPacks.panel());
+      CommunityPacks.wire(panes.import);
+    }
+    panes.export.appendChild(this.exportCard(r));
+
+    if (this.watchTimer) clearInterval(this.watchTimer);
+    this.watchTimer = null;
+    if (r.watch) this.watchTimer = setInterval(() => this.runNow(), 10000);
     $('#sync-summary').innerHTML = this.summaryLine(r);
+  },
+
+  selectTab(key) {
+    $$('.sync-tabs .sync-tab').forEach(b => {
+      const on = b.dataset.dtab === key;
+      b.classList.toggle('on', on);
+      b.tabIndex = on ? 0 : -1;
+    });
+    $$('.sync-pane').forEach(p => p.classList.toggle('on', p.id === 'dtab-' + key));
+  },
+
+  exportCard(r) {
+    const card = el('div', 'dash-card');
+    card.appendChild(el('div', 'dash-h', 'Export for reading or sharing'));
+    card.appendChild(el('div', 'st-body',
+      'These make human-readable copies of individual work. A study pack for '
+      + 'another reader is in the Import tab; a full encrypted backup is in Backup.'));
+    const links = [
+      ['Notes', 'notes', 'Markdown or PDF of your notes'],
+      ['Reading plans', 'plans', 'Plan progress as JSON'],
+      ['AI conversations', 'ai', 'Markdown copy of a chat'],
+      ['Sermons', 'sermon-manager', 'Slides, handouts and PPTX'],
+      ['Bibliography & catalogue', 'library', 'Citations and a catalogue of installed resources'],
+      ['Word lists', 'wordlists', 'CSV, TXT or Markdown lists'],
+    ];
+    const wrap = el('div', 'row wrap', '');
+    wrap.style.gap = '.5rem';
+    links.forEach(([label, view, hint]) => {
+      const b = el('button', 'btn', label);
+      b.title = hint;
+      b.onclick = () => App.show(view);
+      wrap.appendChild(b);
+    });
+    card.appendChild(wrap);
+    return card;
   },
 
   summaryLine(r) {
@@ -199,7 +273,7 @@ const Sync = {
     card.appendChild(rows);
     const bar = el('div', 'row', '');
     bar.style.marginTop = '10px';
-    const now = el('button', 'btn primary', 'Sync now');
+    const now = el('button', 'btn primary', 'Back up & merge now');
     now.onclick = () => this.runNow(now);
     bar.appendChild(now);
     const off = el('button', 'btn', 'Turn sync off');
@@ -221,7 +295,7 @@ const Sync = {
 
   restoreCard(r) {
     const card = el('div', 'dash-card');
-    card.appendChild(el('div', 'dash-h', 'Restore from a .gbz backup'));
+    card.appendChild(el('div', 'dash-h', 'Restore backup'));
     card.appendChild(el('div', 'st-body',
       'One artefact, two ends. Sync writes gbible-backup.gbz to the target you '
       + 'configure — this computer, WebDAV, Nextcloud. Restoring reads it back from '
@@ -280,18 +354,12 @@ const Sync = {
       wrap.appendChild(btn);
     });
     card.appendChild(wrap);
-    if (r.configured) {
-      const peek = el('button', 'btn', 'What will change?');
-      peek.title = 'Preview field-level changes before restoring';
-      peek.style.marginTop = '.5rem';
-      peek.onclick = () => this.showChanges();
-      card.appendChild(peek);
-    }
-    const aiExp = el('button', 'btn', 'Export with AI data…');
-    aiExp.title = 'Create an encrypted backup including AI conversations, usage and API keys';
-    aiExp.style.marginTop = '.5rem';
-    aiExp.onclick = () => this.exportWithAI();
-    card.appendChild(aiExp);
+    const settings = el('label', 'tiny');
+    settings.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:.5rem';
+    settings.innerHTML = '<input type="checkbox" id="bk-restore-settings"> '
+      + 'Restore AI provider settings and the sync destination from the backup. '
+      + 'Leave off for backups from someone else.';
+    card.appendChild(settings);
     const result = el('div', '', '');
     result.id = 'bk-result'; result.style.display = 'none'; result.style.marginTop = '.75rem';
     card.appendChild(result);
@@ -370,14 +438,17 @@ const Sync = {
     if (!result) return;
     result.style.display = '';
     result.innerHTML = '<div class="tiny">Restoring from ' + esc(target) + '…</div>';
-    let out = await post('sync/restore', { apply_deletes: applyDeletes ? 1 : 0 });
+    const settings = $('#bk-restore-settings') && $('#bk-restore-settings').checked ? 1 : 0;
+    let out = await post('sync/restore', { apply_deletes: applyDeletes ? 1 : 0,
+                                          include_settings: settings });
     if (!out || out.ok === false) {
       if (/passphrase|encrypted/i.test((out && out.error) || '')) {
         const pw = prompt('This backup is encrypted. Enter the passphrase:');
         if (pw) {
           result.innerHTML = '<div class="tiny">Restoring from ' + esc(target) + '…</div>';
           out = await post('sync/restore', {
-            passphrase: pw, apply_deletes: applyDeletes ? 1 : 0 });
+            passphrase: pw, apply_deletes: applyDeletes ? 1 : 0,
+            include_settings: settings });
         }
       }
     }
@@ -545,6 +616,7 @@ const Sync = {
       passphrase: pw,
       include_ai: this._backupHasCredentials ? 1 : 0,
       apply_deletes: ($('#bk-apply-deletes') && $('#bk-apply-deletes').checked) ? 1 : 0,
+      include_settings: ($('#bk-restore-settings') && $('#bk-restore-settings').checked) ? 1 : 0,
     });
     if (!r || r.ok === false) {
       result.innerHTML = '<div class="st-body" style="color:var(--error)">'
@@ -732,6 +804,19 @@ const Sync = {
     ab.value = r.auto_backup_hours || 0;
     row('Auto-backup (hours)', ab, '0 disables. Writes a timestamped .gbz to data/backups in the background.');
 
+    const watch = el('input', ''); watch.type = 'checkbox'; watch.id = 'sync-watch';
+    watch.checked = !!r.watch;
+    const watchLabel = el('label', '', '');
+    watchLabel.style.cssText = 'display:inline-flex;align-items:center;gap:8px;cursor:pointer';
+    watchLabel.appendChild(watch);
+    watchLabel.appendChild(el('span', 'st-lbl', 'Watch this folder every 10 seconds'));
+    const watchWrap = el('div', 'sync-field');
+    watchWrap.appendChild(watchLabel);
+    watchWrap.appendChild(el('div', 'tiny muted',
+      'Back up and merge whenever another install changes the folder. Only meaningful '
+      + 'with a folder target; the page must stay open.'));
+    wrap.appendChild(watchWrap);
+
     const show = () => {
       const v = sel.value;
       fsWrap.style.display = v === 'filesystem' ? '' : 'none';
@@ -779,7 +864,8 @@ const Sync = {
     const out = { kind: kind, interval: $('#sync-interval').value,
                   wifi_only: $('#sync-wifi').checked ? 1 : 0,
                   encrypt: $('#sync-encrypt').checked ? 1 : 0,
-                  auto_backup_hours: parseInt($('#sync-autobackup').value, 10) || 0 };
+                  auto_backup_hours: parseInt($('#sync-autobackup').value, 10) || 0,
+                  watch: $('#sync-watch').checked ? 1 : 0 };
     if ($('#sync-enc-pw').value) out.passphrase = $('#sync-enc-pw').value;
     if (kind === 'filesystem') out.path = $('#sync-path').value.trim();
     if (kind === 'nextcloud') {
@@ -806,13 +892,14 @@ const Sync = {
   },
 
   async runNow(btn) {
-    btn.disabled = true; const old = btn.textContent; btn.textContent = 'Syncing…';
+    const hadButton = !!(btn && btn.disabled !== undefined);
+    if (hadButton) { btn.disabled = true; btn.textContent = 'Syncing…'; }
     let r;
     // Honour the saved network policy on a manual press too. Only an explicit
     // "sync anyway" after a metered skip sends force.
     try { r = await post('sync/run', {}); }
     catch (e) { toast(e.message || 'Sync failed.', 'err'); }
-    btn.disabled = false; btn.textContent = old;
+    if (hadButton) { btn.disabled = false; btn.textContent = old; }
     if (!r) return;
     if (r.skipped) {
       const unknown = r.skipped === 'unknown-metered';
@@ -820,10 +907,10 @@ const Sync = {
       if (!confirm(label + (unknown
         ? '\n\nSync anyway? The connection may be metered.'
         : '\n\nSync anyway?'))) { toast(label, 'warn'); return; }
-      btn.disabled = true; btn.textContent = 'Syncing…';
+      if (hadButton) { btn.disabled = true; btn.textContent = 'Syncing…'; }
       try { r = await post('sync/run', { force: 1 }); }
       catch (e) { toast(e.message || 'Sync failed.', 'err'); }
-      btn.disabled = false; btn.textContent = old;
+      if (hadButton) { btn.disabled = false; btn.textContent = old; }
       if (!r || r.ok === false || r.skipped) {
         toast((r && (r.error || r.last_error)) || 'Sync failed.', 'err'); return;
       }

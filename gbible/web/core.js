@@ -463,7 +463,6 @@ const Export = {
       + 'quotes. Choose the content you want; each tool also has its own '
       + 'format buttons for finer control.</div>'
       + '<div class="ct-exports" style="margin-top:8px">'
-      + (ref ? '<button class="ct-fmt" data-export="passage">All Panes</button>' : '')
       + '<button class="ct-fmt" data-export="notes">Notes</button>'
       + '<button class="ct-fmt" data-export="copy-verses">Copy Bible verses</button>'
       + '<button class="ct-fmt" data-export="visual-copy">Visual copy</button>'
@@ -473,10 +472,6 @@ const Export = {
     $$('#modal-body [data-export]').forEach(b => b.onclick = async () => {
       const kind = b.dataset.export;
       closeModal();
-      if (kind === 'passage') {
-        await Cite.exportPassage(ref, this.moduleIds());
-        return;
-      }
       if (kind === 'pane') {
         await this.printPane(b.dataset.paneId);
         return;
@@ -3058,10 +3053,8 @@ const Organise = {
     if (tab === 'qa') return this.qaView(main);
     if (tab === 'sense-lexicon') return this.senseLexiconView(main);
     if (tab === 'community-tags') return this.communityTagsView(main);
-    if (tab === 'personal-books') return this.personalBooksView(main);
     if (tab === 'courses') return this.coursesView(main);
     if (tab === 'draw-on-screen') return this.drawOnScreenView(main);
-    if (tab === 'print-export') return this.printExportView(main);
     return this.templatesView(main);
   },
 
@@ -3466,41 +3459,6 @@ const Organise = {
   },
 
   /* ------------------------------------------------------------- Personal Books */
-  async personalBooksView(main) {
-    let h = '<div class="dash-card"><div class="dash-h">Personal Books</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Import your own books '
-      + '(PDF, EPUB, plain text) as personal modules.</div>'
-      + '<div class="org-new" style="margin-bottom:10px">'
-      + '<input id="pb-path" placeholder="/path/to/book.epub or /path/to/book.txt" style="flex:1">'
-      + '<button class="btn primary" id="pb-import">Import</button></div>'
-      + '<div id="pb-out"></div>';
-    main.innerHTML = h;
-    const load = async () => {
-      const r = await api('personal-books', { action: 'list' });
-      if (!r.ok) { $('#pb-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      $('#pb-out').innerHTML = (r.books || []).map(b => '<div class="org-card"><div class="org-h"><b>'
-        + esc(b.title) + '</b><span class="muted tiny"> · ' + esc(b.format) + ' · ' + b.unit_count + ' units</span>'
-        + '<span class="org-a"><button class="btn tiny" data-pbdel="' + esc(b.id) + '">delete</button></span></div></div>').join('');
-      $('#pb-out').querySelectorAll('[data-pbdel]').forEach(b => {
-        b.onclick = async () => {
-          await api('personal-books', { action: 'delete', book_id: b.dataset.pbdel });
-          load();
-        };
-      });
-    };
-    $('#pb-import').onclick = async () => {
-      const path = $('#pb-path').value.trim();
-      if (!path) { toast('Type a file path.', 'warn'); return; }
-      const r = await api('personal-books', { action: 'import', path });
-      if (!r.ok) { toast(r.error || 'Import failed.', 'err'); return; }
-      toast('Imported "' + r.title + '" (' + r.unit_count + ' units).');
-      $('#pb-path').value = '';
-      load();
-    };
-    load();
-  },
-
-  /* ------------------------------------------------------------- Courses */
   async coursesView(main) {
     let h = '<div class="dash-card"><div class="dash-h">Courses</div>'
       + '<div class="tiny muted" style="margin-bottom:10px">Video and audio courses '
@@ -3709,58 +3667,6 @@ const Organise = {
   },
 
   /* ------------------------------------------------------------- Print/Export */
-  async printExportView(main) {
-    let h = '<div class="dash-card"><div class="dash-h">Print / Export</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Export passages, guides, '
-      + 'searches, notes, sermons and canvases to PDF, HTML, Markdown or text.</div>'
-      + '<div class="org-new" style="margin-bottom:10px">'
-      + '<label style="width:100px">Content type</label>'
-      + '<select id="pe-type" style="flex:1">'
-      + '<option value="passage">Passage</option>'
-      + '<option value="search">Search</option>'
-      + '<option value="notes">Notes</option></select>'
-      + '<label style="width:110px;margin-left:10px">Reference/ID</label>'
-      + '<input id="pe-id" style="flex:1" placeholder="e.g. John 3:16"></div>'
-      + '<div class="org-new" style="margin-bottom:10px">'
-      + '<label style="width:100px">Format</label>'
-      + '<select id="pe-format" style="flex:1">'
-      + '<option value="pdf">PDF</option>'
-      + '<option value="html">HTML</option>'
-      + '<option value="txt">Text</option>'
-      + '<option value="md">Markdown</option>'
-      + '<option value="docx">DOCX</option></select>'
-      + '<button class="btn primary" id="pe-export" style="margin-left:10px">Export</button></div>'
-      + '<div id="pe-out"></div>';
-    main.innerHTML = h;
-    $('#pe-export').onclick = async () => {
-      const type = $('#pe-type').value;
-      const id = $('#pe-id').value.trim();
-      const fmt = $('#pe-format').value;
-      if (!id) { toast('Enter a reference or ID.', 'warn'); return; }
-      const r = await api('print-export', { action: 'export', content_type: type, content_id: id, format: fmt });
-      if (!r.ok) { $('#pe-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      if (r.note) $('#pe-out').innerHTML = '<div class="tiny muted">' + esc(r.note) + '</div>';
-      if (r.content_base64) {
-        const a = document.createElement('a');
-        a.href = 'data:application/pdf;base64,' + r.content_base64;
-        a.download = r.filename || 'export.pdf';
-        a.textContent = 'Download ' + (r.filename || 'export.pdf');
-        a.className = 'btn primary';
-        $('#pe-out').appendChild(a);
-        return;
-      }
-      $('#pe-out').innerHTML += '<div class="st-sec"><div class="st-h">Exported Content</div>'
-        + '<div class="st-body"><pre style="white-space:pre-wrap;font-family:monospace;font-size:12px">'
-        + esc(r.content || "") + '</pre></div></div>'
-        + '<div class="row wrap" style="margin-top:10px">'
-        + '<button class="btn" id="pe-copy">Copy to Clipboard</button></div>';
-      $('#pe-copy').onclick = async () => {
-        await navigator.clipboard.writeText(r.content || "");
-        toast('Copied to clipboard.');
-      };
-    };
-  },
-
   async templatesView(main) {
     const r = await api('search/template');
     this.templates = r.templates || [];

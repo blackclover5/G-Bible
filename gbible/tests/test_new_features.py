@@ -248,16 +248,5 @@ class ThreeWayMergeTests(unittest.TestCase):
         self.assertEqual(merged["name"], "mine")
 
 
-class SharedFolderTests(ScratchHome):
-    def test_status_and_folder_validation(self):
-        from gbible import collab
-        self.assertFalse(collab.status()["enabled"])
-        bad = collab.configure("relative/path")
-        self.assertFalse(bad["ok"])
-        got = collab.configure(self.home)
-        self.assertTrue(got["enabled"])
-        self.assertEqual(got["folder"], self.home)
-
-
 if __name__ == "__main__":
     unittest.main()

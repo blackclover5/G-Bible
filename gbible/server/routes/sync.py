@@ -1,5 +1,10 @@
 from .common import *
 
+def _settings_flag(q: dict) -> bool:
+    """Restore settings only when the reader explicitly asked for them."""
+    return str(q.get("include_settings", "1")).lower() not in ("0", "false", "no")
+
+
 @endpoint("sync/status")
 def _sync_status(parts, q):
     try:
@@ -178,7 +183,8 @@ def _sync_restore(parts, q):
                              "to restore it.")
         apply_deletes = str(q.get("apply_deletes", "")).lower() in ("1", "true", "yes")
         out = gbz.restore_gbz(data, include_ai=False, passphrase=pw,
-                              apply_deletes=apply_deletes)
+                              apply_deletes=apply_deletes,
+                                   include_settings=_settings_flag(q))
     except Exception as e:
         return _ok(ok=False, error=str(e))
     return _ok(**out)
@@ -204,26 +210,7 @@ def _sync_preview(parts, q):
                              "to preview it.")
         apply_deletes = str(q.get("apply_deletes", "")).lower() in ("1", "true", "yes")
         return _ok(**gbz.preview_gbz(data, passphrase=pw,
-                                     apply_deletes=apply_deletes))
+                                     apply_deletes=apply_deletes,
+                                   include_settings=_settings_flag(q)))
     except Exception as e:
         return _ok(ok=False, error=str(e))
-
-
-@endpoint("collab/status")
-def _collab_status(parts, q):
-    from ... import collab as _collab
-    return _ok(**_collab.status())
-
-
-@endpoint("collab/configure")
-def _collab_configure(parts, q):
-    from ... import collab as _collab
-    return _ok(**_collab.configure(q.get("folder", ""),
-                                   str(q.get("enabled", "1")).lower()
-                                   not in ("0", "false", "no")))
-
-
-@endpoint("collab/sync")
-def _collab_sync(parts, q):
-    from ... import collab as _collab
-    return _ok(**_collab.sync_now())

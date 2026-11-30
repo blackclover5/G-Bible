@@ -2615,3 +2615,13 @@ a.vnum { display: inline; }
 .audio-row .transcript-line { padding: 2px 5px; border-radius: 4px; }
 .audio-row .transcript-line.on { background: var(--mark); color: #241c00; }
 .audio-row .transcript-edit { margin-top: 6px; }
+
+/* Data screen: Backup / Restore / Sync / Import / Export tabs. */
+.sync-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px;
+  border-bottom: 1px solid var(--line); }
+.sync-tab { background: transparent; border: 1px solid transparent;
+  border-bottom: none; color: var(--fg-2); padding: 7px 14px;
+  border-radius: 7px 7px 0 0; cursor: pointer; font-size: 13px; }
+.sync-tab.on { background: var(--bg-2); color: var(--fg); border-color: var(--line-2); }
+.sync-pane { display: none; }
+.sync-pane.on { display: block; }

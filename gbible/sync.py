@@ -1085,6 +1085,7 @@ def save_config(cfg: dict) -> dict:
         "name": (cfg.get("name") or kind).strip(),
         "interval": interval,
         "wifi_only": bool(cfg.get("wifi_only")),
+        "watch": bool(cfg.get("watch")),
         "encrypt": bool(cfg.get("encrypt")),
         "auto_backup_hours": int(cfg.get("auto_backup_hours") or 0),
     }
@@ -1344,6 +1345,7 @@ def status() -> dict:
             "name": cfg.get("name") or "", "path": cfg.get("path") or "",
             "url": cfg.get("url") or "", "user": cfg.get("user") or "",
             "interval": cfg.get("interval", 0), "wifi_only": bool(cfg.get("wifi_only")),
+            "watch": bool(cfg.get("watch")),
             "last_run": db.get_setting(K_LAST_RUN, 0) or 0,
             "last_ok": db.get_setting(K_LAST_OK, 0) or 0,
             "last_error": db.get_setting(K_LAST_ERROR, "") or "",

@@ -3230,8 +3230,8 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
       }
 
       items.push({ section: 'COPY & CITE' });
-      items.push({ label: 'Cite / export this',
-                   fn: () => Cite.exportPassage(ref, [m.id]) });
+      items.push({ label: 'Bibliography…',
+                   fn: () => Cite.bibliography() });
       items.push({ label: 'Citation for this resource',
                    fn: () => Cite.open(m.id, ref) });
       items.push({ label: 'Copy citation with attribution',

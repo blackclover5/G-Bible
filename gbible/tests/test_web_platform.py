@@ -21,11 +21,6 @@ class TranslationTests(unittest.TestCase):
 
 
 class PlatformBehaviourTests(unittest.TestCase):
-    def test_collaboration_polls_quickly(self):
-        js = (WEB / "collab.js").read_text(encoding="utf-8")
-        self.assertIn("setInterval(() => this.poll(), 10000)", js)
-        self.assertIn("visibilitychange", js)
-
     def test_translations_fall_back_to_english_on_failure(self):
         js = (WEB / "i18n.js").read_text(encoding="utf-8")
         self.assertIn("this.lang = 'en';", js)
@@ -132,6 +127,35 @@ class MenuOrganisationTests(unittest.TestCase):
     def test_command_palette_includes_relocated_controls(self):
         self.assertIn("$$('[data-palette]')", self.binds)
         self.assertGreaterEqual(self.html.count("data-palette="), 10)
+
+
+class DataScreenTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.js = (WEB / "tools-sync.js").read_text(encoding="utf-8")
+        cls.html = (WEB / "index.html").read_text(encoding="utf-8")
+
+    def test_one_data_screen_with_five_tabs(self):
+        for tab in ("backup", "restore", "sync", "import", "export"):
+            self.assertIn("'" + tab + "'", self.js)
+        self.assertIn("'dtab-' + key", self.js)
+        self.assertIn("sync-tabs", self.js)
+        self.assertIn('data-view="sync"', self.html)
+        self.assertIn(">Data<", self.html)
+
+    def test_watch_folder_and_settings_gate(self):
+        self.assertIn("sync-watch", self.js)
+        self.assertIn("bk-restore-settings", self.js)
+        self.assertIn("include_settings", self.js)
+        gbz = (Path(__file__).resolve().parents[1] / "gbz.py").read_text(encoding="utf-8")
+        self.assertIn("include_settings: bool = True", gbz)
+
+    def test_collab_service_is_gone(self):
+        self.assertFalse((WEB / "collab.js").exists())
+        self.assertNotIn("SharedFolder", self.js)
+        self.assertNotIn("from ... import collab",
+                         (Path(__file__).resolve().parents[1] / "server"
+                          / "routes" / "sync.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -254,49 +254,6 @@ def main() -> int:
         httpd.server_close()
         return 0
 
-    # Optional scheduled local backup.  Runs in the background and writes a
-    # timestamped .gbz into data/backups so a bad day is never a lost day.
-    # Off by default; turn it on with GBIBLE_AUTO_BACKUP=1 (or hours=N).
-    try:
-        _ab = os.environ.get("GBIBLE_AUTO_BACKUP", "")
-        _hours = 0
-        try:
-            from gbible import db as _db
-            _hours = int(_db.get_setting("auto_backup_hours", 0) or 0)
-        except Exception:
-            _hours = 0
-        if _ab.lower() in ("1", "true", "yes", "on"):
-            _hours = int(os.environ.get("GBIBLE_AUTO_BACKUP_HOURS", "24"))
-        elif _ab.isdigit():
-            _hours = int(_ab)
-        if _hours > 0:
-            def _auto_backup():
-                import time as _t
-                from pathlib import Path
-                from gbible import gbz as _gbz
-                bdir = db.app_dir() / "backups"
-                bdir.mkdir(parents=True, exist_ok=True)
-                while True:
-                    _t.sleep(_hours * 3600)
-                    try:
-                        out = _gbz.create_gbz(appearance=None, include_ai=False)
-                        stamp = time.strftime("%Y%m%d-%H%M%S")
-                        (bdir / f"gbible-backup-{stamp}.gbz").write_bytes(out["data"])
-                        # keep only the last 7
-                        files = sorted(bdir.glob("gbible-backup-*.gbz"))
-                        for f in files[:-7]:
-                            try:
-                                f.unlink()
-                            except OSError:
-                                pass
-                    except Exception as exc:
-                        print(f"Auto-backup skipped: {exc}", flush=True)
-            threading.Thread(target=_auto_backup, name="gbible-autobackup",
-                             daemon=True).start()
-            print(f"Auto-backup: every {_hours}h -> {db.app_dir() / 'backups'}")
-    except Exception as exc:
-        print(f"Auto-backup not started: {exc}")
-
     print("Ctrl-C to stop.")
     if not args.no_open:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

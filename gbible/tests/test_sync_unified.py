@@ -66,16 +66,12 @@ class SyncEngineTests(unittest.TestCase):
             "SELECT COUNT(*) FROM sync_meta").fetchone()[0], meta_before)
         self.assertEqual(db.get_setting(key), "edited since the backup")
 
-    def test_shared_folder_delegates_to_same_engine(self):
-        from gbible import collab, sync
-        with mock.patch.object(sync, "synchronize", return_value={"ok": True}) as s:
-            with mock.patch.object(collab, "status", return_value={
-                    "enabled": True, "folder": self.home}):
-                with mock.patch.object(collab.synctargets, "FilesystemTarget",
-                                       return_value=mock.Mock()):
-                    out = collab.sync_now()
-        self.assertTrue(out["ok"])
-        s.assert_called_once()
+    def test_watch_flag_is_saved_and_reported(self):
+        from gbible import sync
+        cfg = sync.save_config({"kind": "filesystem", "path": self.home,
+                                "watch": True, "interval": 0})
+        self.assertTrue(cfg["watch"])
+        self.assertTrue(sync.status()["watch"])
 
 
 if __name__ == "__main__":

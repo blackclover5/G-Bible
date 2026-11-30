@@ -57,7 +57,7 @@ class InterfaceWiringTests(unittest.TestCase):
             self.assertNotIn(gone, html)
             self.assertNotIn(gone, binds)
         sync = (WEB / "tools-sync.js").read_text(encoding="utf-8")
-        for mod in ("SharedFolder.panel", "CommunityPacks.panel", "PersonalImport.panel"):
+        for mod in ("CommunityPacks.panel", "PersonalImport.panel"):
             self.assertIn(mod, sync)
         for script in ("preferences.js", "a11y.js", "local-audio.js",
                        "community-packs.js", "personal-import.js"):

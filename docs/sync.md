@@ -492,7 +492,7 @@ Not decided, and none of them block step 1:
 
 ## See what will change first
 
-The Sync screen has a **What will change?** button. It reads the `.gbz` on the
+The Data screen has a **What will change?** button. It reads the `.gbz` on the
 configured target and lists each record with field-level before/after values —
 added, updated, unchanged, delete, or conflict (your copy is kept) — using the
 same hash checks and merge rules as a real restore. It never writes anything.

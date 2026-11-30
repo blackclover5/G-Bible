@@ -60,9 +60,9 @@ The recordings then appear as an Audio resource and play with the same
 verse-following controls as locally registered audio. G-Bible bundles no
 recordings, hosts none, and copies none to disk.
 
-## Shared study folder
+## Watching a shared folder
 
-**Sync → Shared study folder** lets two installs use the same folder (a
+**Settings → Data → Sync → Watch this folder every 10 seconds** lets two installs use the same folder (a
 shared drive, a mounted cloud folder, a USB stick). Each install:
 
 1. reads the shared archive and merges it **per record** against its own last

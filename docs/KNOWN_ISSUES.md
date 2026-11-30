@@ -142,7 +142,7 @@ that's enough for a repro most of the time.
 **I want to roll back a restore — how?**
 
 For an ordinary restore, install a `.gbz` backup from **Settings →
-Synchronization** instead (additive: it never deletes anything). For
+Data → Restore** instead (additive: it never deletes anything). For
 catastrophic rollback — `data/gbible.db` itself is broken — `tools/restore_backup.py`
 is the safest path. It refuses to run
 while the app is holding the database, refuses to overwrite without a typed

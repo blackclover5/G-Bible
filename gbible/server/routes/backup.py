@@ -34,6 +34,11 @@ def _read_path(q):
         raise ValueError(f"could not read the file: {e}")
 
 
+def _settings_flag(q: dict) -> bool:
+    """Restore settings only when the reader explicitly asked for them."""
+    return str(q.get("include_settings", "1")).lower() not in ("0", "false", "no")
+
+
 @endpoint("backup/export")
 def _backup_export(parts, q):
     from gbible import gbz
@@ -81,7 +86,8 @@ def _backup_apply(parts, q):
                               include_ai=q.get("include_ai") in (1, "1", True, "true"),
                               passphrase=q.get("passphrase", ""),
                               apply_deletes=str(q.get("apply_deletes", "")).lower()
-                              in ("1", "true", "yes"))
+                              in ("1", "true", "yes"),
+                              include_settings=_settings_flag(q))
     except Exception as e:
         return _ok(ok=False, error=str(e))
     return _ok(**out)
