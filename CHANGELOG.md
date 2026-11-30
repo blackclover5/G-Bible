@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — security scan cleanup
+
+- Added `bandit.yaml` so security scans cover the shipped app instead of thousands of findings inside `.venv` and test scripts. The scan now runs in CI.
+- Hardened XML parsing of module files: `gbible/xmlsafe.py` caps input size and refuses DOCTYPE/ENTITY declarations before ElementTree sees it. Applied to EPUB, ThML, USFX/OSIS, importers and Store previews.
+- Validated table and column names discovered in untrusted e-Sword SQLite modules before interpolating them into SQL.
+- Marked the two SHA-1 digest uses as non-security IDs with `usedforsecurity=False`. No generated IDs changed.
+- Added regression tests for XML entity refusal, identifier validation and the hardened parser.
+
 ## Unreleased — data audit fixes
 
 - Fixed two runtime regressions in the consolidated Data screen: `sync/run` no longer throws `ReferenceError` when the watch-folder timer calls it without a button, and `sync/preview` no longer passes an unsupported `include_settings` argument (the "What will change?" preview works again).

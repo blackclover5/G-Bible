@@ -1,3 +1,4 @@
 playwright>=1.50,<2
 esprima>=4.0.1,<5
 cryptography>=42
+bandit>=1.7,<2

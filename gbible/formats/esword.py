@@ -174,6 +174,21 @@ def _open_ro(path: Path) -> sqlite3.Connection:
     raise SwordError(f"cannot open {path.name} as SQLite")
 
 
+_SQL_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _ident(name: str) -> str:
+    """Quote an identifier discovered in an untrusted module database.
+
+    Table and column names come from the imported file, so they must never be
+    interpolated into SQL without validating them. Bound values are used for
+    everything else.
+    """
+    if not isinstance(name, str) or not _SQL_IDENT.fullmatch(name):
+        raise SwordError("unexpected identifier in module database")
+    return '"' + name + '"'
+
+
 def _pick_table(conn: sqlite3.Connection, wanted: tuple[str, ...]) -> str | None:
     names = [r[0] for r in conn.execute(
         "SELECT name FROM sqlite_master WHERE type IN ('table','view')")]
@@ -203,7 +218,7 @@ def esword_details(path: Path) -> dict:
     if not tbl:
         conn.close()
         return out
-    rows = conn.execute(f"SELECT * FROM {tbl} LIMIT 1").fetchall()
+    rows = conn.execute(f"SELECT * FROM {_ident(tbl)} LIMIT 1").fetchall()
     if rows:
         out = {k: (r[k] if r[k] is not None else "") for k in rows[0].keys()}
     conn.close()
@@ -249,8 +264,8 @@ def esword_units(path: Path, *, keep_notes: bool = True,
         def bible() -> Iterator[UnitIn]:
             try:
                 for r in conn.execute(
-                        f"SELECT {cb} b,{cc} c,{cv} v,{ct} t FROM {tbl} "
-                        f"ORDER BY {cb},{cc},{cv}"):
+                        f"SELECT {_ident(cb)} b,{_ident(cc)} c,{_ident(cv)} v,{_ident(ct)} t FROM {_ident(tbl)} "
+                        f"ORDER BY {_ident(cb)},{_ident(cc)},{_ident(cv)}"):
                     b = _es_book(int(r["b"]))
                     if b is None:
                         continue
@@ -278,7 +293,7 @@ def esword_units(path: Path, *, keep_notes: bool = True,
         def cmt() -> Iterator[UnitIn]:
             order = f"{ck},{cv}" if cv else ck
             for i, r in enumerate(conn.execute(
-                    f"SELECT * FROM {tbl} ORDER BY {order}"), 1):
+                    f"SELECT * FROM {_ident(tbl)} ORDER BY {_ident(order)}"), 1):
                 body = r[ct]
                 segs = _payload_to_segs(body, details)
                 if not segs:
@@ -308,7 +323,7 @@ def esword_units(path: Path, *, keep_notes: bool = True,
             raise SwordError(f"{path.name}: no devotional table")
 
         def dev() -> Iterator[UnitIn]:
-            for r in conn.execute(f"SELECT * FROM {tbl}"):
+            for r in conn.execute(f"SELECT * FROM {_ident(tbl)}"):
                 key = _norm_date(r[ck]) if ck else ""
                 if not key:
                     continue
@@ -331,7 +346,7 @@ def esword_units(path: Path, *, keep_notes: bool = True,
             raise SwordError(f"{path.name}: no dictionary table")
 
         def dic() -> Iterator[UnitIn]:
-            for r in conn.execute(f"SELECT * FROM {tbl}"):
+            for r in conn.execute(f"SELECT * FROM {_ident(tbl)}"):
                 key = str(r[ck] or "").strip()
                 if not key:
                     continue
@@ -350,7 +365,7 @@ def esword_units(path: Path, *, keep_notes: bool = True,
         for c in cols:
             try:
                 cnt = conn.execute(
-                    f"SELECT COUNT({c}) FROM {n} WHERE {c} IS NOT NULL "
+                    f"SELECT COUNT({_ident(c)}) FROM {_ident(n)} WHERE {_ident(c)} IS NOT NULL "
                     f"AND LENGTH({c})>0").fetchone()[0]
             except sqlite3.Error:
                 continue
@@ -364,7 +379,7 @@ def esword_units(path: Path, *, keep_notes: bool = True,
     ck = _pick_col(cols, ("name", "key", "headword", "term", "title")) or ct
 
     def generic() -> Iterator[UnitIn]:
-        for i, r in enumerate(conn.execute(f"SELECT * FROM {n}"), 1):
+        for i, r in enumerate(conn.execute(f"SELECT * FROM {_ident(n)}"), 1):
             body = r[ct] if ct else str(tuple(r))
             if not body:
                 continue

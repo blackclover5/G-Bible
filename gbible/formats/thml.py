@@ -41,8 +41,9 @@ file rather than asserted by the catalogue.
 
 from __future__ import annotations
 
+from .. import xmlsafe
 import re
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405
 from dataclasses import dataclass, field, replace
 from typing import Iterator
 
@@ -203,8 +204,8 @@ def volume_meta(src: str) -> VolumeMeta:
 
 def _parse_fragment(xml: str):
     try:
-        return ET.fromstring(f"<ThML>{xml}</ThML>")
-    except ET.ParseError:
+        return xmlsafe.parse_xml(f"<ThML>{xml}</ThML>")
+    except (ET.ParseError, ValueError):
         return None
 
 
@@ -405,7 +406,7 @@ def units_for_work(src: str, work: Work, *, keep_notes: bool = True,
         return
     # The fragment is wrapped so that a div carrying a comment before its first
     # child still parses; the wrapper is not the work, so step into it.
-    root = ET.fromstring(f"<ThML>{frag}</ThML>")
+    root = xmlsafe.parse_xml(f"<ThML>{frag}</ThML>")
     div = root if _DIV_TAG_RE.fullmatch(root.tag) else next(iter(root), None)
     if div is None:
         return

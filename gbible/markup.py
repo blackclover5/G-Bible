@@ -1594,7 +1594,9 @@ def segs_html(segs: Iterable[Seg], o: RenderOpts | None = None) -> str:
 
 def _hashid(s: str) -> str:
     import hashlib
-    return hashlib.sha1(s.encode("utf-8", "replace")).hexdigest()[:8]
+    # Non-security anchor id; the digest is only a short unique label.
+    return hashlib.sha1(s.encode("utf-8", "replace"),
+                        usedforsecurity=False).hexdigest()[:8]
 
 
 def _sup_num(osisid: str) -> str:

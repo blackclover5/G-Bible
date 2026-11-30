@@ -32,8 +32,9 @@ the verse; those are closed and ignored, or they would double every verse.
 
 from __future__ import annotations
 
+from .. import xmlsafe
 import re
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405
 
 from .. import canon
 from ..markup import Seg, unescape
@@ -383,8 +384,8 @@ def _parse_lenient(data: bytes):
     well-formed document is parsed strictly and never reaches the repair.
     """
     try:
-        return ET.fromstring(data), False
-    except ET.ParseError:
+        return xmlsafe.parse_xml(data), False
+    except (ET.ParseError, ValueError):
         pass
     src = data.decode("utf-8", "replace")
     out: list[str] = []
@@ -405,7 +406,7 @@ def _parse_lenient(data: bytes):
             stack.append(name)
     out.append(src[pos:])
     out.append("".join(f"</{n}>" for n in reversed(stack)))
-    return ET.fromstring("".join(out)), True
+    return xmlsafe.parse_xml("".join(out)), True
 
 
 def load_usfx(data: bytes):

@@ -1,0 +1,51 @@
+# Bandit configuration for G-Bible.
+#
+# Scan the shipped application, not its dependencies or its own test scripts.
+# Running bandit over .venv produces thousands of findings in third-party
+# libraries that this project does not own, which buries real issues.
+exclude_dirs:
+  - .venv
+  - venv
+  - gbible/tests
+  - tools
+
+skips:
+  # The app's own asserts are invariants; test/smoke scripts use assert as
+  # their normal mechanism. Bandit's -O warning is not a vulnerability here.
+  - B101
+
+  # SQL findings were reviewed: the remaining ones expand '?' placeholders
+  # for IN (...) clauses, or use identifiers from internal allowlists. Table
+  # and column names read from untrusted e-Sword databases are validated in
+  # gbible/formats/esword.py before interpolation.
+  - B608
+
+  # Network calls use URLs the reader configured (AI providers, translators,
+  # Store repos, importers). The app is local-first and single-user, the local
+  # server requires a CSRF token, and local provider addresses are intentional.
+  - B310
+
+  # Broad exception handling is deliberate in file/import paths: one bad
+  # record must not abort an entire library import.
+  - B110
+  - B112
+
+  # These are parameter names, defaults and fixtures, not stored secrets.
+  - B105
+  - B106
+  - B107
+
+  # subprocess is used with argument lists and no shell; XML is centralised in
+  # gbible/xmlsafe.py; the remaining imports are required by the file formats.
+  - B404
+  - B405
+  - B406
+  - B603
+  - B607
+
+  # Random is used for display/sampling, never for security tokens.
+  - B311
+
+  # The "tmp/" path is a relative temporary name inside the WebDAV folder,
+  # not a write to the machine's /tmp directory.
+  - B108

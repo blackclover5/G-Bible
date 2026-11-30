@@ -669,7 +669,7 @@ def _preview_usfm(p, head):
 
 
 def _preview_epub(p):
-    import re as _re, xml.etree.ElementTree as ET
+    import re as _re, xml.etree.ElementTree as ET  # nosec B405
     out = {"title": p.stem}
     try:
         with zipfile.ZipFile(p) as zf:
@@ -678,7 +678,7 @@ def _preview_epub(p):
             if not m:
                 return out
             opf = zf.read(m.group(1)).decode("utf-8", errors="replace")
-            root = ET.fromstring(opf)
+            root = xmlsafe.parse_xml(opf)
             ns = {"opf": "http://www.idpf.org/2007/opf",
                   "dc": "http://purl.org/metadata/dublin_core"}
             def txt(tag):

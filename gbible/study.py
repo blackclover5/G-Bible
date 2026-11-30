@@ -3071,7 +3071,9 @@ def _import_personal_book(path: str) -> dict:
     if not os.path.exists(path):
         return {"ok": False, "error": f"file not found: {path}"}
 
-    book_id = "pb_" + hashlib.sha1(path.encode()).hexdigest()[:12]
+    # Non-security id for a personal book; usedforsecurity documents that.
+    book_id = "pb_" + hashlib.sha1(path.encode(),
+                                   usedforsecurity=False).hexdigest()[:12]
     title = os.path.basename(path)
     fmt = os.path.splitext(path)[1].lstrip(".").lower()
 

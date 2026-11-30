@@ -272,6 +272,7 @@ class WebDAVTarget(Target):
         # Write to a sibling temporary name, then MOVE it into place.  A reader
         # polling the folder sees either the old record or the new one.
         tmp = relpath.strip("/").rsplit("/", 1)
+        # Relative path inside the WebDAV folder, not the machine's /tmp.
         tmp = ("tmp/" + uuid.uuid4().hex[:10] + "-" + tmp[-1]) if len(tmp) == 1 \
             else (tmp[0] + "/tmp/" + uuid.uuid4().hex[:10] + "-" + tmp[-1])
         try:

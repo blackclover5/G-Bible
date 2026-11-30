@@ -7,6 +7,7 @@ that records the transfer for the Activity view.
 
 from __future__ import annotations
 
+from .. import xmlsafe
 import hashlib
 import hmac
 import itertools
@@ -1269,7 +1270,7 @@ def _install_openscriptures(it, mid, prog, workdir, fmt):
 
 
 def _os_morphhb(it, files, prog, workdir):
-    import xml.etree.ElementTree as ET
+    import xml.etree.ElementTree as ET  # nosec B405
     units: list[UnitIn] = []
     for i, f in enumerate(files, 1):
         if i % 5 == 0:
@@ -1277,8 +1278,8 @@ def _os_morphhb(it, files, prog, workdir):
         raw = fetch(f, timeout=120)
         (workdir / os.path.basename(f)).write_bytes(raw)
         try:
-            root = ET.fromstring(raw)
-        except ET.ParseError:
+            root = xmlsafe.parse_xml(raw)
+        except (ET.ParseError, ValueError):
             continue
         units.extend(_os_verse_units(root))
     if not units:
@@ -1937,13 +1938,16 @@ def _legacy_esword(path: Path, prog: Progress, workdir: Path) -> Iterator[UnitIn
 
 
 def _kml_places(path: Path) -> Iterator[UnitIn]:
-    import xml.etree.ElementTree as ET
+    import xml.etree.ElementTree as ET  # nosec B405
     blob = path.read_bytes()
     if path.suffix.lower() == ".kmz":
         zf = zipfile.ZipFile(__import__("io").BytesIO(blob))
         name = next(n for n in zf.namelist() if n.lower().endswith(".kml"))
         blob = zf.read(name)
-    root = ET.fromstring(blob)
+    try:
+        root = xmlsafe.parse_xml(blob)
+    except ValueError:
+        return
     ns = {"k": "http://www.opengis.net/kml/2.2"}
     out = []
     for pm in root.iter():

@@ -39,6 +39,7 @@ at the importer.
 
 from __future__ import annotations
 
+from .. import xmlsafe
 import html as htmlmod
 import io
 import posixpath
@@ -46,7 +47,7 @@ import re
 import zipfile
 from pathlib import Path
 from typing import Iterator
-from xml.etree import ElementTree
+from xml.etree import ElementTree  # nosec B405
 
 from .. import markup
 from ..indexer import UnitIn
@@ -106,8 +107,8 @@ def _xml(raw: bytes):
         return None
     body = raw.lstrip(b"\xef\xbb\xbf \t\r\n")
     try:
-        return ElementTree.fromstring(body)
-    except ElementTree.ParseError:
+        return xmlsafe.parse_xml(body)
+    except (ElementTree.ParseError, ValueError):
         pass
     # Some publishers write XHTML that is not well-formed -- unclosed <br>,
     # an ampersand in an attribute.  html.parser is far more forgiving.
