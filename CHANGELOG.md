@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — honest labels, captions and import template
+
+- Removed the "Experimental" pill from Data; sync is now the mature, single engine. The Assistant and its provider settings now say "Optional", which is the honest description of a feature that needs the reader's own key.
+- Added **Load captions** to the audio player: a `.srt` or `.vtt` file is parsed into timed transcript lines, shown for review, and saved through the existing transcript endpoint. Every recording now has a transcript disclosure even when its source supplied no text.
+- The personal-data Import panel now offers **Download sample CSV** with the exact columns and example rows.
+- Updated docs and tests; browser smoke verifies VTT/SRT timestamp parsing.
+
 ## Unreleased — security scan cleanup
 
 - Added `tools/security_scan.py` so a plain `python3 tools/security_scan.py` always scans the shipped app with explicit exclusions for `.venv` and test scripts. Bandit does not auto-load a config file, and its `--ini` handling of exclusions proved unreliable, so the wrapper passes them on the command line. The scan runs in CI.

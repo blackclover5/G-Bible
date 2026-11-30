@@ -128,6 +128,47 @@ const ScrollSync = {
   },
 };
 
+/* Transcript timing helpers. All caption text is escaped at the point it is
+ * inserted into the DOM; these functions only produce plain strings. */
+function parseCueText(s) {
+  return String(s || '').split('\n').map(line => {
+    const hit = line.match(/^\s*(?:(\d+):)?([0-5]?\d(?:\.\d+)?)\s+(.*)$/);
+    if (!hit) return null;
+    const when = (Number(hit[1] || 0) * 60) + Number(hit[2]);
+    const text = hit[3].trim();
+    return text ? { time: when, text } : null;
+  }).filter(Boolean);
+}
+
+function cuesToText(cues) {
+  return (cues || []).map(c => {
+    const sec = Number(c.time) || 0;
+    const mm = Math.floor(sec / 60);
+    const ss = (sec - mm * 60).toFixed(sec % 1 ? 1 : 0).padStart(sec % 1 ? 4 : 2, '0');
+    return mm + ':' + ss + ' ' + c.text;
+  }).join('\n');
+}
+
+function parseCaptionFile(text) {
+  const out = [];
+  String(text || '').replace(/\r/g, '').split(/\n\s*\n/).forEach(block => {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+    const at = lines.findIndex(l => l.includes('-->'));
+    if (at < 0) return;
+    const stamp = lines[at].match(
+      /(\d{1,2}):(\d{2})(?::(\d{2}))?[,.](\d{1,3})\s*-->/);
+    if (!stamp) return;
+    const [, a, b, c] = stamp;
+    const when = c === undefined
+      ? Number(a) * 60 + Number(b) + Number(stamp[4]) / 1000
+      : Number(a) * 3600 + Number(b) * 60 + Number(c) + Number(stamp[4]) / 1000;
+    const body = lines.slice(at + 1).join(' ').trim().slice(0, 2000);
+    if (Number.isFinite(when) && when >= 0 && body) out.push({ time: when, text: body });
+  });
+  out.sort((x, y) => x.time - y.time);
+  return out.slice(0, 1000);
+}
+
 const Reader = {
   setReferenceButton(tools, ref, span) {
     const button = tools && tools.querySelector('.ref-picker-trigger');
@@ -663,96 +704,123 @@ const Reader = {
         + (ex.bytes ? '<span class="kb">' + Math.round(ex.bytes / 1024) + ' KB</span>' : ''));
       row.appendChild(a);
       row.appendChild(meta);
-      if (ex.transcript || (ex.transcript_cues && ex.transcript_cues.length)) {
-        // A native details/summary is keyboard-operable and needs no script.
-        // Transcripts are untrusted manifest or user text: escape it and let
-        // CSS preserve line breaks. Never inject it as HTML.
-        const details = el('details', 'transcript');
-        const summary = el('summary', '', 'Transcript');
-        details.appendChild(summary);
-        if (ex.transcript) {
-          details.appendChild(el('div', 'transcript-text', esc(ex.transcript)));
-        }
-        const timed = Array.isArray(ex.transcript_cues) ? ex.transcript_cues : [];
-        if (timed.length) {
-          const list = el('div', 'transcript-cues');
-          const lines = [], times = [];
-          timed.forEach(c => {
-            const ln = el('div', 'transcript-line', esc(c.text));
-            list.appendChild(ln);
-            lines.push(ln);
-            times.push(Number(c.time) || 0);
-          });
-          details.appendChild(list);
-          // Per-row closure: the global verse-cue painter must not be reused.
-          let active = -1;
-          a.addEventListener('timeupdate', () => {
-            const now = a.currentTime;
-            let lo = 0, hi = times.length - 1, at = -1;
-            while (lo <= hi) {
-              const mid2 = (lo + hi) >> 1;
-              if (times[mid2] <= now + 0.25) { at = mid2; lo = mid2 + 1; }
-              else hi = mid2 - 1;
-            }
-            if (at === active) return;
-            if (active >= 0) lines[active].classList.remove('on');
-            active = at;
-            if (at >= 0) {
-              lines[at].classList.add('on');
-              lines[at].scrollIntoView({ block: 'nearest' });
-            }
-          });
-          a.addEventListener('ended', () => {
-            if (active >= 0) lines[active].classList.remove('on');
-            active = -1;
-          });
-        }
-        const edit = el('button', 'btn tiny transcript-edit', 'Edit transcript');
-        edit.type = 'button';
-        edit.onclick = (ev) => {
-          ev.preventDefault();
-          const parseCues = (s) => String(s || '').split('\n').map(line => {
-            const hit = line.match(/^\s*(?:(\d+):)?([0-5]?\d(?:\.\d+)?)\s+(.*)$/);
-            if (!hit) return null;
-            const when = (Number(hit[1] || 0) * 60) + Number(hit[2]);
-            const lineText = hit[3].trim();
-            return lineText ? { time: when, text: lineText } : null;
-          }).filter(Boolean);
-          const cueText = timed.map(c => {
-            const sec = Number(c.time) || 0;
-            const mm = Math.floor(sec / 60);
-            const ss = (sec - mm * 60).toFixed(sec % 1 ? 1 : 0).padStart(sec % 1 ? 4 : 2, '0');
-            return mm + ':' + ss + ' ' + c.text;
-          }).join('\n');
-          modal('Transcript — ' + esc(it.label),
-            '<div class="st-body">'
-            + '<label class="st-lbl">Transcript text</label>'
-            + '<textarea id="tr-text" rows="9" style="width:100%">'
-            + esc(ex.transcript || '') + '</textarea>'
-            + '<label class="st-lbl">Timed lines (optional)</label>'
-            + '<textarea id="tr-cues" rows="5" style="width:100%">'
-            + esc(cueText) + '</textarea>'
-            + '<div class="tiny muted">One line per cue: <code>0:12 the words spoken</code>. '
-            + 'Leave blank for a plain transcript.</div></div>',
-            [{ label: 'Cancel', cls: 'btn' },
-             { label: 'Save', cls: 'primary', close: false, fn: async () => {
-               const got = await post('audio/transcript/set', {
-                 id: m.id, key: it.key,
-                 transcript: document.querySelector('#tr-text').value,
-                 transcript_cues: parseCues(document.querySelector('#tr-cues').value),
-               });
-               if (!got || got.ok === false) {
-                 toast((got && got.error) || 'Could not save the transcript.', 'err');
-                 return;
-               }
-               closeModal();
-               toast('Transcript saved.');
-               await Reader.repaint();
-             } }]);
-        };
-        details.appendChild(edit);
-        row.appendChild(details);
+      // Every recording gets a transcript disclosure, even when the source
+      // supplied no text: captions can be loaded from a .srt/.vtt file here.
+      const details = el('details', 'transcript');
+      const summary = el('summary', '', 'Transcript');
+      details.appendChild(summary);
+      if (ex.transcript) {
+        details.appendChild(el('div', 'transcript-text', esc(ex.transcript)));
       }
+      const timed = Array.isArray(ex.transcript_cues) ? ex.transcript_cues : [];
+      if (timed.length) {
+        const list = el('div', 'transcript-cues');
+        const lines = [], times = [];
+        timed.forEach(c => {
+          const ln = el('div', 'transcript-line', esc(c.text));
+          list.appendChild(ln);
+          lines.push(ln);
+          times.push(Number(c.time) || 0);
+        });
+        details.appendChild(list);
+        // Per-row closure: the global verse-cue painter must not be reused.
+        let active = -1;
+        a.addEventListener('timeupdate', () => {
+          const now = a.currentTime;
+          let lo = 0, hi = times.length - 1, at = -1;
+          while (lo <= hi) {
+            const mid2 = (lo + hi) >> 1;
+            if (times[mid2] <= now + 0.25) { at = mid2; lo = mid2 + 1; }
+            else hi = mid2 - 1;
+          }
+          if (at === active) return;
+          if (active >= 0) lines[active].classList.remove('on');
+          active = at;
+          if (at >= 0) {
+            lines[at].classList.add('on');
+            lines[at].scrollIntoView({ block: 'nearest' });
+          }
+        });
+        a.addEventListener('ended', () => {
+          if (active >= 0) lines[active].classList.remove('on');
+          active = -1;
+        });
+      }
+      const edit = el('button', 'btn tiny transcript-edit', 'Edit transcript');
+      edit.type = 'button';
+      edit.onclick = (ev) => {
+        ev.preventDefault();
+        modal('Transcript — ' + esc(it.label),
+          '<div class="st-body">'
+          + '<label class="st-lbl">Transcript text</label>'
+          + '<textarea id="tr-text" rows="9" style="width:100%">'
+          + esc(ex.transcript || '') + '</textarea>'
+          + '<label class="st-lbl">Timed lines (optional)</label>'
+          + '<textarea id="tr-cues" rows="5" style="width:100%">'
+          + esc(cuesToText(timed)) + '</textarea>'
+          + '<div class="tiny muted">One line per cue: <code>0:12 the words spoken</code>. '
+          + 'Leave blank for a plain transcript.</div></div>',
+          [{ label: 'Cancel', cls: 'btn' },
+           { label: 'Save', cls: 'primary', close: false, fn: async () => {
+             const got = await post('audio/transcript/set', {
+               id: m.id, key: it.key,
+               transcript: document.querySelector('#tr-text').value,
+               transcript_cues: parseCueText(document.querySelector('#tr-cues').value),
+             });
+             if (!got || got.ok === false) {
+               toast((got && got.error) || 'Could not save the transcript.', 'err');
+               return;
+             }
+             closeModal();
+             toast('Transcript saved.');
+             await Reader.repaint();
+           } }]);
+      };
+      details.appendChild(edit);
+      const captionFile = el('input', 'transcript-file');
+      captionFile.type = 'file';
+      captionFile.accept = '.srt,.vtt';
+      captionFile.setAttribute('aria-label', 'Caption file');
+      captionFile.style.display = 'none';
+      captionFile.onchange = async () => {
+        const file = captionFile.files && captionFile.files[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+          toast('Caption files must be under 2 MB.', 'err'); return;
+        }
+        const cues = parseCaptionFile(await file.text());
+        if (!cues.length) {
+          toast('No timed lines found in that caption file.', 'warn'); return;
+        }
+        modal('Captions — ' + esc(it.label),
+          '<div class="st-body">Loaded ' + cues.length + ' timed line(s) from '
+          + esc(file.name) + '. Check them before saving.</div>'
+          + '<textarea id="cap-text" rows="10" style="width:100%">'
+          + esc(cuesToText(cues)) + '</textarea>',
+          [{ label: 'Cancel', cls: 'btn' },
+           { label: 'Save captions', cls: 'primary', close: false, fn: async () => {
+             const got = await post('audio/transcript/set', {
+               id: m.id, key: it.key,
+               transcript: ex.transcript || '',
+               transcript_cues: parseCueText(document.querySelector('#cap-text').value),
+             });
+             if (!got || got.ok === false) {
+               toast((got && got.error) || 'Could not save the captions.', 'err');
+               return;
+             }
+             closeModal();
+             toast('Captions saved.');
+             await Reader.repaint();
+           } }]);
+        captionFile.value = '';
+      };
+      const captions = el('button', 'btn tiny transcript-edit', 'Load captions');
+      captions.type = 'button';
+      captions.title = 'Load a .srt or .vtt caption file';
+      captions.onclick = (ev) => { ev.preventDefault(); captionFile.click(); };
+      details.appendChild(captions);
+      details.appendChild(captionFile);
+      row.appendChild(details);
       if (ex.book) {
         const go = el('a', 'go', 'open ' + esc(it.label));
         go.href = '#';

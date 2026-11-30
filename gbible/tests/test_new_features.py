@@ -153,6 +153,10 @@ class RemoteAudioTests(ScratchHome):
         src = reader.read_text(encoding="utf-8")
         self.assertIn("el('details', 'transcript')", src)
         self.assertIn("esc(ex.transcript)", src)
+        for needle in ("function parseCaptionFile(", "Load captions",
+                       "captionFile.accept = '.srt,.vtt'",
+                       "post('audio/transcript/set'"):
+            self.assertIn(needle, src)
         self.assertNotIn("<br>' + ex.transcript", src)
 
     def test_remove_clears_store_items_without_sql_error(self):

@@ -237,6 +237,11 @@ def main() -> int:
                 toast_text = page.locator('.warn', has_text="Browser event: oops")
                 toast_text.wait_for(state="visible")
 
+                caption_text = ("WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nHello\n\n"
+                                "00:00:04,000 --> 00:00:06,000\nWorld")
+                parsed = page.evaluate("text => parseCaptionFile(text)", caption_text)
+                assert len(parsed) == 2 and parsed[0]["time"] == 1, parsed
+
                 # The watch-folder timer calls runNow with no button.
                 page.evaluate("async () => { await Sync.runNow(); return true; }")
 
