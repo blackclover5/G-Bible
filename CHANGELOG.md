@@ -2,7 +2,7 @@
 
 ## Unreleased — security scan cleanup
 
-- Added `bandit.yaml` so security scans cover the shipped app instead of thousands of findings inside `.venv` and test scripts. The scan now runs in CI.
+- Added `tools/security_scan.py` so a plain `python3 tools/security_scan.py` always scans the shipped app with explicit exclusions for `.venv` and test scripts. Bandit does not auto-load a config file, and its `--ini` handling of exclusions proved unreliable, so the wrapper passes them on the command line. The scan runs in CI.
 - Hardened XML parsing of module files: `gbible/xmlsafe.py` caps input size and refuses DOCTYPE/ENTITY declarations before ElementTree sees it. Applied to EPUB, ThML, USFX/OSIS, importers and Store previews.
 - Validated table and column names discovered in untrusted e-Sword SQLite modules before interpolating them into SQL.
 - Marked the two SHA-1 digest uses as non-security IDs with `usedforsecurity=False`. No generated IDs changed.

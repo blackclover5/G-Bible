@@ -42,6 +42,7 @@ skips:
   - B406
   - B603
   - B607
+  - B606  # deliberate re-exec into the project venv
 
   # Random is used for display/sampling, never for security tokens.
   - B311

@@ -38,7 +38,7 @@ python3 run.py --check
 After any UI change, run `tools/browser_smoke.py` and
 `tools/accessibility_audit.py` (axe-core is vendored in `tools/vendor/`, so no
 npm install is needed). `tools/i18n_audit.py` checks translation coverage
-against a recorded baseline. All three run in CI. A Bandit scan of the application (`bandit.yaml`) also runs there; it excludes `.venv` and test scripts. For tests and details, inspect
+against a recorded baseline. All three run in CI. A Bandit scan (`python3 tools/security_scan.py`) also runs there; it excludes `.venv` and test scripts explicitly. Running `bandit -r .` directly reports thousands of third-party findings and is not a meaningful result. For tests and details, inspect
 `.github/workflows/checks.yml` and `requirements-test.txt`. The conservative pronoun resolver has a small hand-labelled evaluation set: run `python3 tools/eval_coref.py` to see its precision and recall before changing any of its rules. Do not run broad or destructive maintenance scripts against a user’s live library without a backup.
 
 ## Contributing

@@ -244,6 +244,7 @@ for f in gbible/web/*.js; do node --check "$f" || exit 1; done
 python3 tools/selftest.py          # broad end-to-end sweep; takes ~25 minutes
 .venv/bin/python tools/browser_smoke.py        # real browser: search, passage, keyboard
 .venv/bin/python tools/accessibility_audit.py  # axe-core over every main view
+python3 tools/security_scan.py       # Bandit, using .bandit exclusions
 ```
 
 Test-only dependencies are listed in `requirements-test.txt`. The wiki page
