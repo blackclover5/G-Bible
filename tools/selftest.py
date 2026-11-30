@@ -835,6 +835,13 @@ def run() -> bool:
         # An installed module is a zip, a SWORD directory, or a source file.
         MATERIAL_EXT = {".usfm", ".bzz", ".bzs", ".bzv", ".zip", ".osis", ".sql",
                         ".db", ".mp3", ".ogg", ".m4a", ".wav", ".flac"}
+        # flatpak/README.md vendors the build-time wheels in this one directory
+        # so the sandbox build needs no network. They are third-party packages,
+        # not study material, and cryptography alone is ~4.7 MB -- far over the
+        # stray-archive cap below. Exempt only real wheels sitting directly in
+        # that directory; a data file renamed to .whl still fails the check.
+        VENDORED_WHEELS = ("flatpak", "wheels")
+        vendored = []
         # Source is code, and code grows with the app: app-core.js is ~1,230 lines of
         # hand-written JavaScript. Holding it to the same 400 KB as a stray
         # archive meant failing on the file the project is named for, so the
@@ -850,6 +857,9 @@ def run() -> bool:
                 continue
             if not path.is_file():
                 continue
+            if rel.parts[:-1] == VENDORED_WHEELS and path.suffix.lower() == ".whl":
+                vendored.append(path)
+                continue
             if _is_ignored(rel, ignore):
                 continue
             if path.suffix.lower() in MATERIAL_EXT:
@@ -861,6 +871,16 @@ def run() -> bool:
                 continue
             if size > biggest[0]:
                 biggest = (size, str(rel))
+        # An exemption is only for genuine wheels: check their metadata before
+        # letting them through, so a huge study file cannot hide behind the
+        # .whl suffix.
+        import zipfile
+        for wheel in vendored:
+            assert zipfile.is_zipfile(wheel), \
+                f"{wheel.relative_to(root)} is not a wheel archive"
+            with zipfile.ZipFile(wheel) as zf:
+                assert any(n.endswith(".dist-info/WHEEL") for n in zf.namelist()), \
+                    f"{wheel.relative_to(root)} has no wheel metadata"
         assert not offenders, (
             "study material is committed in the source tree: "
             + ", ".join(offenders[:6])
