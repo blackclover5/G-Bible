@@ -135,9 +135,10 @@ class DataScreenTests(unittest.TestCase):
         cls.js = (WEB / "tools-sync.js").read_text(encoding="utf-8")
         cls.html = (WEB / "index.html").read_text(encoding="utf-8")
 
-    def test_one_data_screen_with_five_tabs(self):
-        for tab in ("backup", "restore", "sync", "import", "export"):
+    def test_one_data_screen_with_four_tabs(self):
+        for tab in ("backup", "restore", "sync", "import"):
             self.assertIn("'" + tab + "'", self.js)
+        self.assertNotIn("'export', 'Export'", self.js)
         self.assertIn("'dtab-' + key", self.js)
         self.assertIn("sync-tabs", self.js)
         self.assertIn('data-view="sync"', self.html)

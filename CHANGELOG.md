@@ -1,8 +1,12 @@
 # Changelog
 
+## Unreleased — remove misleading export tab
+
+- Removed the **Export** tab from the Data screen. Its buttons only navigated to other views instead of exporting, and every one of those views already has its own Export action. The global **Export…** button remains the quick doorway; study packs stay in Import.
+
 ## Unreleased — one Data screen
 
-- Replaced the overloaded Synchronization screen with **Data**, with five tabs: Backup, Restore, Sync, Import and Export. Full encrypted backup (AI data, keys and appearance) is its own action on Backup; document exports live on Export; packs and personal import live on Import.
+- Replaced the overloaded Synchronization screen with **Data**, with four tabs: Backup, Restore, Sync and Import. Full encrypted backup (AI data, keys and appearance) is its own action on Backup; packs and personal import live on Import. Publication exports stay where they belong — under the global Export… button and each view's own Export action.
 - Folded the separate shared-folder service into Sync as a **Watch this folder every 10 seconds** checkbox. Removed the `collab` module, its routes, its JS panel and its second config. One sync engine, one destination, one poll.
 - Removed the duplicate auto-backup launcher in `run.py`; the sync worker is the only scheduler. Removed the second "What will change?" button.
 - Restore now has one settings gate: AI provider settings and the sync destination are only applied when **Restore settings** is checked. Untrusted archives can no longer silently repoint your backups.

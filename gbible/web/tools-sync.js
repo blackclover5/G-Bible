@@ -22,8 +22,10 @@ const Sync = {
     this.st = r;
     host.innerHTML = '';
 
+    // Publication exports belong with the thing being exported (or under the
+    // global Export… button). They do not belong here: this screen moves data.
     const names = [['backup', 'Backup'], ['restore', 'Restore'], ['sync', 'Sync'],
-                   ['import', 'Import'], ['export', 'Export']];
+                   ['import', 'Import']];
     const bar = el('div', 'sync-tabs');
     bar.setAttribute('role', 'tablist');
     names.forEach(([key, label], i) => {
@@ -72,7 +74,6 @@ const Sync = {
       panes.import.insertAdjacentHTML('beforeend', CommunityPacks.panel());
       CommunityPacks.wire(panes.import);
     }
-    panes.export.appendChild(this.exportCard(r));
 
     if (this.watchTimer) clearInterval(this.watchTimer);
     this.watchTimer = null;
@@ -87,32 +88,6 @@ const Sync = {
       b.tabIndex = on ? 0 : -1;
     });
     $$('.sync-pane').forEach(p => p.classList.toggle('on', p.id === 'dtab-' + key));
-  },
-
-  exportCard(r) {
-    const card = el('div', 'dash-card');
-    card.appendChild(el('div', 'dash-h', 'Export for reading or sharing'));
-    card.appendChild(el('div', 'st-body',
-      'These make human-readable copies of individual work. A study pack for '
-      + 'another reader is in the Import tab; a full encrypted backup is in Backup.'));
-    const links = [
-      ['Notes', 'notes', 'Markdown or PDF of your notes'],
-      ['Reading plans', 'plans', 'Plan progress as JSON'],
-      ['AI conversations', 'ai', 'Markdown copy of a chat'],
-      ['Sermons', 'sermon-manager', 'Slides, handouts and PPTX'],
-      ['Bibliography & catalogue', 'library', 'Citations and a catalogue of installed resources'],
-      ['Word lists', 'wordlists', 'CSV, TXT or Markdown lists'],
-    ];
-    const wrap = el('div', 'row wrap', '');
-    wrap.style.gap = '.5rem';
-    links.forEach(([label, view, hint]) => {
-      const b = el('button', 'btn', label);
-      b.title = hint;
-      b.onclick = () => App.show(view);
-      wrap.appendChild(b);
-    });
-    card.appendChild(wrap);
-    return card;
   },
 
   summaryLine(r) {
