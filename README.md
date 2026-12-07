@@ -16,39 +16,44 @@ The current version is **1.0.6**.
 
 ## Run it
 
-### Windows app
+### Install a packaged app
 
-A packaged Windows app is built from this source tree. It opens in a native
-window (no browser tabs and no black terminal), and needs **no Python install**
-to run it:
+#### Linux — Flatpak
 
-```
-dist\G-Bible\G-Bible.exe
-```
+G-Bible ships as a Flatpak with its own GTK4/libadwaita window, so it does not
+need a browser. The application ID is `io.github.blackclover5.G-Bible`.
 
-Double-click that file, or use the **G-Bible** shortcuts added to the Desktop
-and the Start Menu. The native window uses Microsoft Edge WebView2, which is
-installed with Edge on most Windows 10/11 machines.
+If you have a Flatpak bundle:
 
-Your library, notes, backups and settings live in `%LOCALAPPDATA%\G-Bible\`,
-not beside the executable. Back up that folder to keep your study. Startup
-messages and errors go to `%LOCALAPPDATA%\G-Bible\launcher.log`.
-
-To build or rebuild the app after changing the source:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File windows\build_windows.ps1
+```bash
+flatpak install --user ./G-Bible.flatpak
+flatpak run --user io.github.blackclover5.G-Bible
 ```
 
-The script creates `.venv`, installs the Windows dependencies, builds
-`G-Bible.exe`, converts the icon and refreshes the shortcuts. Running from
-source without building an exe is also available: `windows\launch.cmd`.
+To build it from this source tree, see
+[flatpak/README.md](flatpak/README.md). In short, install Flathub,
+`org.flatpak.Builder` and the GNOME 49 platform/SDK, then build the manifest in
+`flatpak/io.github.blackclover5.G-Bible.yaml` and install the resulting
+repository or bundle.
+
+Your database, modules, notes and voice model live outside the read-only
+bundle, so they survive updates. **About → Check for Updates** stages a newer
+source tree; quit and reopen G-Bible to use it.
+
+#### Windows — EXE
+
+Download `G-Bible.exe` from the
+[**v1.0.6 release**](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6)
+and run it — no Python installation is needed. The app opens in a native window
+using Edge WebView2 (installed with Edge on most Windows 10/11 machines).
+
+Your library, notes, backups and settings live in `%LOCALAPPDATA%\G-Bible\`, not
+beside the executable. Back up that folder to keep your study. Startup messages
+and errors go to `%LOCALAPPDATA%\G-Bible\launcher.log`.
 
 The optional offline read-aloud voice is installed from **Read aloud settings →
-Install voice model** (about 350 MB plus a 56 MB model), using a Python 3.10+
-interpreter on the machine. Browser speech works without it. See
-[windows/README.md](windows/README.md) for Windows-specific details and
-troubleshooting.
+Install voice model** (about 350 MB of packages plus a 56 MB model) using a
+Python 3.10+ interpreter on the machine. Browser speech works without it.
 
 ### Run from source
 
@@ -287,8 +292,8 @@ On Windows, use `.venv\Scripts\python.exe` where the commands above say
 `.venv/bin/python`, use `py -3` instead of `python3`, and replace the JavaScript
 loop with `for %f in (gbible\web\*.js) do node --check "%f" || exit /b 1`.
 The packaged app also needs `cryptography` (already declared in
-`pyproject.toml`) for encrypted backups; `windows\build_windows.ps1` installs
-and bundles it.
+`pyproject.toml`) for encrypted backups; install it with `pip install
+cryptography` if it is missing.
 
 Test-only dependencies are listed in `requirements-test.txt`. The wiki page
 [For Developers](wiki/For-Developers.md) describes the layout and how to
