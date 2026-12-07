@@ -712,16 +712,23 @@ const About = {
         { label: 'Take the tour', cls: 'btn', hidePrint: true, fn: () => {
             if (typeof Tour !== 'undefined') Tour.start(0);
           } },
-        { label: 'Reset G-Bible', cls: 'btn danger', fn: async () => {
-          if (!confirm('Reset G-Bible to a fresh, empty library?\n\n'
-            + 'This deletes the database and every installed module, note, '
-            + 'clip, and setting. The app will exit; restart it afterwards.')) return;
-          const r = await post('app/reset', { confirm: 'RESET' });
-          if (r && r.ok) {
-            toast('Resetting. Please restart G-Bible.', 'warn');
-          } else {
-            toast((r && r.error) || 'Reset failed', 'err');
-          }
+        { label: 'Reset G-Bible…', cls: 'btn danger', close: false, fn: () => {
+          // An in-app dialog rather than confirm(): native WebView2 windows
+          // can swallow JavaScript dialogs, which made this button look dead.
+          toast('Confirm the reset in the dialog.', 'warn');
+          modal('Reset G-Bible',
+            '<div class="st-body">This deletes the database and every installed '
+            + 'module, note, clip, and setting. The app will exit; restart it '
+            + 'afterwards.</div>',
+            [ { label: 'Cancel', fn: () => {} },
+              { label: 'Reset everything', cls: 'btn danger', fn: async () => {
+                  const r = await post('app/reset', { confirm: 'RESET' });
+                  if (r && r.ok) {
+                    toast('Resetting. Please restart G-Bible.', 'warn');
+                  } else {
+                    toast((r && r.error) || 'Reset failed', 'err');
+                  }
+                } } ]);
         } },
         { label: 'Close', cls: 'btn', fn: closeModal, hidePrint: true }]
       , { trailing: version ? 'v' + version : '' });

@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 try:
     import bandit  # noqa: F401  -- present in CI and the dev venv
 except ImportError:
-    venv_python = ROOT / ".venv" / "bin" / "python"
+    venv_python = ROOT / ".venv" / (
+        "Scripts/python.exe" if os.name == "nt" else "bin/python")
     if venv_python.exists():
         os.execv(str(venv_python),
                  [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]])

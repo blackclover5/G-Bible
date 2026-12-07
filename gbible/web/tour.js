@@ -23,7 +23,7 @@ const Tour = {
     { target: '#nav .menu-btn[data-menu="library"]', title: "Library — your books and the Store",
       body: "My library is everything you've installed. Resource store is where it came from: the Store catalogue is curated and only offers works that are freely redistributable — public-domain editions and clearly licensed open data." },
     { target: '#nav .menu-btn[data-menu="settings"]', title: "Settings — configure carefully",
-      body: "Appearance & language, Data (backup, restore, sync and import), Audio, Accessibility, optional AI provider settings, and About. Passage guide is in Guides. AI needs your own provider key and is a research aid, not a pope. Sync only folders you trust." },
+      body: "Appearance & language, Data (backup, restore, sync and import), Audio, Accessibility, AI provider settings, and About. Passage guide is in Guides. AI needs your own provider key and is a research aid, not a pope. Sync only folders you trust." },
     { target: null, title: "You're ready",
       body: "That's the whole tour. Nothing here will annoy you again — it is a one-time hello. When you want a slower reminder later, the docs folder has the getting-started guide this tour is based on.",
       final: true },

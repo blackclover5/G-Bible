@@ -1764,7 +1764,7 @@ const RecommendedPrompt = {
     { title: 'Explore the original languages', kicker: 'WORD STUDY', body: 'Follow Strong’s numbers, consult lexica, explore morphology and use the concordance to see how a word appears in context.' },
     { title: 'See the bigger picture', kicker: 'GUIDES & MAPS', body: 'Use the Passage guide, cross-references, timelines, canon and harmony in Guides, and open Maps from the top bar to explore Bible places and events.' },
     { title: 'Keep your study together', kicker: 'PERSONAL TOOLS', body: 'Save notes, highlights and clips; organise passages; and build reading plans, word lists and memorisation practice.' },
-    { title: 'Make it your own', kicker: 'OPTIONAL EXTRAS', body: 'Adjust appearance in Settings → Appearance, read aloud from Settings → Audio, import personal books from the Store, check for updates in About, and enable the optional AI assistant under Settings → AI provider settings.' },
+    { title: 'Make it your own', kicker: 'OPTIONAL EXTRAS', body: 'Adjust appearance in Settings → Appearance, read aloud from Settings → Audio, import personal books from the Store, check for updates in About, and enable the AI assistant under Settings → AI provider settings.' },
   ],
   slideIndex: 0,
   running: false,

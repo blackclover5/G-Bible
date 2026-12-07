@@ -60,15 +60,19 @@ def _venv_path() -> Path:
 
 
 VENV = _venv_path()
-PY = VENV / "bin" / "python"
+# Windows virtualenvs use Scripts\\python.exe; POSIX ones use bin/python.
+PY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 KITTEN_WHEEL = ("https://github.com/KittenML/KittenTTS/releases/download/"
                 "0.8.1/kittentts-0.8.1-py3-none-any.whl")
 
 #: Installed normally: each of these publishes a wheel for 3.11 through 3.13.
-WHEELS = ["numpy", "onnxruntime", "huggingface_hub", "soundfile", "num2words",
+# onnxruntime 1.32.x crashes with an access violation on import on some Windows
+# machines (the installer's self-check dies with no message).  1.20.1 is stable
+# with the kitten-tts-nano ONNX model and is what the voice was tested with.
+WHEELS = ["numpy", "onnxruntime==1.20.1", "huggingface_hub", "soundfile", "num2words",
           "spacy>=3.8.7", "espeakng_loader", "joblib", "dlinfo", "attrs",
-          "segments", "regex", "addict", "Unidecode"]
+          "segments", "regex", "addict", "Unidecode", "certifi"]
 
 #: Installed without dependency resolution, because their metadata still caps
 #: them below 3.13 although the code runs there.  Each one's dependencies are
@@ -124,8 +128,10 @@ def main() -> int:
         print("synthesised", len(raw), "bytes of WAV")
         sys.exit(0 if st["available"] else 1)
     """)
-    r = subprocess.run([str(PY), "-c", code, str(ROOT)],
-                       capture_output=True, text=True)
+    # faulthandler makes a native crash (e.g. an onnxruntime DLL that dies on
+    # import) print where it happened instead of exiting with no explanation.
+    r = subprocess.run([str(PY), "-X", "faulthandler", "-c", code, str(ROOT)],
+                       capture_output=True, text=True, errors="replace")
     sys.stdout.write(r.stdout)
     sys.stderr.write(r.stderr)
     if r.returncode != 0:

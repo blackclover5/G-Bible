@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.6 (2026-12-06)
+
+- Added a packaged Windows build: a double-clickable `G-Bible.exe` in a native
+  window with an icon, Desktop and Start Menu shortcuts, and a one-command
+  rebuild script under `windows/`.
+- Windows-specific fixes in the packaged app: bundled CA certificates so Store
+  downloads work, bundled `cryptography` for encrypted backups, downloads no
+  longer cancelled by the native window, Windows-safe two-phase reset, a
+  Windows update-restart path, and offline read-aloud running in its own
+  hidden Python worker (no console flash).
+- BibleProject videos play inline again: the Mux stream extractor accepts the
+  current `1080p.mp4` naming, and stale metadata caches are invalidated.
+- Removed the "Optional" badges from the Assistant tab and AI provider settings.
+
 ## 1.0.5 (2026-11-30)
 
 - Refreshed the About dialog and update wording for Flatpak: no more stale AppImage guidance. About points at GitHub for builds and release notes, and the update dialog describes the Flatpak staging flow. Voice-installer docs cover both Flatpak and source installs.

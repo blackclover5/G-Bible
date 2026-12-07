@@ -361,17 +361,15 @@ const Workspace = {
       : (p.view === 'wordstudy' ? 'Word Study'
         : (p.view === 'ai' ? 'G-Bible AI' : 'Pane'))))
       + (p.cursor && (p.cursor.ref || p.cursor.number) ? ' — ' + (p.cursor.ref || p.cursor.number) : '');
-    const w = window.open('', '_blank', 'width=900,height=700,menubar=no,toolbar=no');
-    if (!w) { toast('Pop-up blocked — allow pop-ups for this site.', 'warn'); return; }
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'
-      + title.replace(/</g, '&lt;') + '</title>'
-      + '<style>body{font-family:system-ui,sans-serif;margin:16px;line-height:1.5}'
-      + '.pane{max-width:900px;margin:0 auto} .pane-body{font-size:1.05em}'
-      + 'button,input{font:inherit}</style></head><body>'
-      + '<h2>' + title.replace(/</g, '&lt;') + '</h2>'
-      + html + '</body></html>');
-    w.document.close();
-    toast('Opened in a new window.');
+    // A native WebView2 window intercepts window.open; render the pane in an
+    // in-app dialog instead so "float pane" works the same in every shell.
+    modal(title,
+      '<div class="st-body">' + html + '</div>',
+      [ { label: 'Print', close: false, fn: () => {
+          try { window.print(); }
+          catch (e) { toast('Printing is unavailable in this window.', 'warn'); }
+        } },
+        { label: 'Close', fn: () => {} } ]);
   },
 
   /* Move a pane into another slot of the layout, optionally in front of a

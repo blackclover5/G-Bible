@@ -25,6 +25,9 @@ sync-credentials.json
 # they are metadata -- title, author, licence, URL -- not any of the works.
 # See tools/selftest.py, "Nothing redistributable is committed".
 
+# Windows app build (local packaging only; the source app runs everywhere)
+/windows/
+
 # Python
 __pycache__/
 *.py[cod]

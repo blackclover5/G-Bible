@@ -215,51 +215,26 @@ def _app_reset(parts, q):
     """Wipe the local database and installed modules, mirroring reset-gbible.
 
     The server exits after responding so the files can be removed safely; the
-    user restarts G-Bible afterwards.
+    user restarts G-Bible afterwards.  Windows will not unlink a database file
+    while a connection is open, so the deletion is done at the next start,
+    before any connection is made (see db.apply_pending_reset).
     """
     if q.get("confirm") != "RESET":
         return {"ok": False, "error": "confirmation required"}
     import os
-    import shutil
-    import sys
     import threading
     import time
-    from pathlib import Path
 
     from ... import db as _db
 
-    db_path = _db.db_path()
-    app_dir = _db.app_dir()
-    modules_dir = _db.modules_dir()
+    try:
+        _db.request_reset()
+    except OSError as exc:
+        return {"ok": False, "error": f"could not record reset: {exc}"}
 
     def worker():
+        # Give the HTTP response time to leave before the process dies.
         time.sleep(0.7)
-        for name in (db_path.name, db_path.name + "-wal", db_path.name + "-shm"):
-            try:
-                (app_dir / name).unlink()
-            except FileNotFoundError:
-                pass
-        try:
-            if modules_dir.exists():
-                shutil.rmtree(modules_dir, ignore_errors=True)
-            modules_dir.mkdir(parents=True, exist_ok=True)
-        except Exception as e:
-            print("reset: could not clear modules:", e, file=sys.stderr)
-        # A "fresh, empty library" must not leave credentials, the error log
-        # or old backups behind: they are personal data too.
-        for name in ("api-credentials.json", "sync-credentials.json",
-                     "github-token.json", "error-log.jsonl"):
-            try:
-                (app_dir / name).unlink()
-            except FileNotFoundError:
-                pass
-            except Exception as e:
-                print(f"reset: could not remove {name}: {e}", file=sys.stderr)
-        try:
-            shutil.rmtree(app_dir / "backups", ignore_errors=True)
-        except Exception as e:
-            print("reset: could not clear backups:", e, file=sys.stderr)
-        print("G-Bible reset complete. Restart the app.", flush=True)
         os._exit(0)
 
     threading.Thread(target=worker, daemon=True).start()

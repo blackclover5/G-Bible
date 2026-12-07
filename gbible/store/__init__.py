@@ -973,7 +973,12 @@ def add_repo(source: str, *, name: str = "") -> dict:
     from pathlib import Path as _P
     local_path = None
     if url.startswith("file://"):
-        local_path = _P(urllib.parse.urlsplit(url).path)
+        from urllib.request import url2pathname
+        parts = urllib.parse.urlsplit(url)
+        # urlsplit keeps the slash before a Windows drive letter and leaves
+        # escapes intact; url2pathname turns it into a real Windows path.
+        path = url2pathname(urllib.parse.unquote(parts.path))
+        local_path = _P("//" + parts.netloc + path) if parts.netloc else _P(path)
     elif _P(url).is_file():
         local_path = _P(url)
 

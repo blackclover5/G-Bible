@@ -61,7 +61,9 @@ def _video(slug: str) -> dict | None:
     # BibleProject has changed its page markup over time. Prefer the direct
     # Mux stream when present, but don't drop a valid result if the stream is
     # now rendered client-side: the Factbook can still link to the official page.
-    m = re.search(r"(?:https?:)?//stream\.mux\.com/[^\"'\\<> ]+?/(?:high|medium|low)\.mp4", html)
+    # Mux used to name renditions high/medium/low; newer pages use 1080p/720p
+    # etc.  Accept both so the inline <video> gets a real source again.
+    m = re.search(r"(?:https?:)?//stream\.mux\.com/[^\"'\\<> ]+?/(?:high|medium|low|\d+p)\.mp4", html)
     video_url = (m.group(0) if m else "")
     if video_url.startswith("//"):
         video_url = "https:" + video_url
@@ -79,7 +81,9 @@ def search(term: str, *, limit: int = 3) -> dict:
     term = (term or "").strip()
     if not term:
         return {"ok": True, "term": "", "videos": []}
-    key = "search-v2|" + term.lower() + "|" + str(limit)
+    # v3: older cached results predate the 1080p.mp4 Mux naming and carry an
+    # empty video_url, which leaves only the "open on BibleProject" link.
+    key = "search-v3|" + term.lower() + "|" + str(limit)
     hit = apireg.cache_get(SERVICE, key, kind="search", max_age=_TTL)
     if isinstance(hit, dict):
         return hit

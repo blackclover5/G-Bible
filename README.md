@@ -10,11 +10,45 @@ highlights and study material — offline by default.
 There is no account, no subscription and no cloud service to sign up for. The
 app is MIT-licensed; your library and your study data stay on your disk.
 
-The current version is **1.0.5**.
+The current version is **1.0.6**.
 
 ---
 
 ## Run it
+
+### Windows app
+
+A packaged Windows app is built from this source tree. It opens in a native
+window (no browser tabs and no black terminal), and needs **no Python install**
+to run it:
+
+```
+dist\G-Bible\G-Bible.exe
+```
+
+Double-click that file, or use the **G-Bible** shortcuts added to the Desktop
+and the Start Menu. The native window uses Microsoft Edge WebView2, which is
+installed with Edge on most Windows 10/11 machines.
+
+Your library, notes, backups and settings live in `%LOCALAPPDATA%\G-Bible\`,
+not beside the executable. Back up that folder to keep your study. Startup
+messages and errors go to `%LOCALAPPDATA%\G-Bible\launcher.log`.
+
+To build or rebuild the app after changing the source:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build_windows.ps1
+```
+
+The script creates `.venv`, installs the Windows dependencies, builds
+`G-Bible.exe`, converts the icon and refreshes the shortcuts. Running from
+source without building an exe is also available: `windows\launch.cmd`.
+
+The optional offline read-aloud voice is installed from **Read aloud settings →
+Install voice model** (about 350 MB plus a 56 MB model), using a Python 3.10+
+interpreter on the machine. Browser speech works without it. See
+[windows/README.md](windows/README.md) for Windows-specific details and
+troubleshooting.
 
 ### Run from source
 
@@ -248,6 +282,13 @@ python3 tools/selftest.py          # broad end-to-end sweep; takes ~25 minutes
 .venv/bin/python tools/accessibility_audit.py  # axe-core over every main view
 python3 tools/security_scan.py       # Bandit, with explicit exclusions
 ```
+
+On Windows, use `.venv\Scripts\python.exe` where the commands above say
+`.venv/bin/python`, use `py -3` instead of `python3`, and replace the JavaScript
+loop with `for %f in (gbible\web\*.js) do node --check "%f" || exit /b 1`.
+The packaged app also needs `cryptography` (already declared in
+`pyproject.toml`) for encrypted backups; `windows\build_windows.ps1` installs
+and bundles it.
 
 Test-only dependencies are listed in `requirements-test.txt`. The wiki page
 [For Developers](wiki/For-Developers.md) describes the layout and how to

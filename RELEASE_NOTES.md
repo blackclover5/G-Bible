@@ -1,10 +1,18 @@
 # G-Bible — Release Notes
 
-**Version:** 1.0.5
-**Date:** 2026-11-30
+**Version:** 1.0.6
+**Date:** 2026-12-06
 **Status:** Patch release. Free, open source, MIT; no telemetry.
 
 ---
+
+## 1.0.6 — Windows build
+
+This patch adds a packaged Windows application: a native window with an icon
+and shortcuts, built with `windows\build_windows.ps1`. Store downloads,
+encrypted backups, read aloud, reset, updates and BibleProject inline video
+were all made to work in that build. The AI Assistant no longer carries an
+"Optional" badge. The Linux source install keeps all of its existing behaviour.
 
 ## Since 1.0.1
 

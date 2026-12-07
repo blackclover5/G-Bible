@@ -38,6 +38,37 @@ UA = ("GBible/1.0 (open-source Bible study app; "
 _ctx = ssl.create_default_context()
 
 
+def _add_ca_roots(ctx: ssl.SSLContext) -> None:
+    """Use certifi's roots when the interpreter has none of its own.
+
+    Some Windows Python installs report no default CA file at all, so every
+    HTTPS download dies with CERTIFICATE_VERIFY_FAILED before it reaches a
+    module host.  certifi ships the same roots pip uses; loading them here (if
+    installed) keeps Store installs working on those machines.  A healthy
+    system store needs no change, and certifi is optional.
+    """
+    if ssl.get_default_verify_paths().cafile:
+        return
+    try:
+        import certifi
+    except ImportError:
+        return
+    try:
+        ctx.load_verify_locations(cafile=certifi.where())
+    except (OSError, ssl.SSLError):
+        pass
+
+
+_add_ca_roots(_ctx)
+
+
+def _safe_download_name(url: str) -> str:
+    """A filename from a URL path that Windows will accept on disk."""
+    name = os.path.basename(urllib.parse.urlsplit(url).path) or "download"
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", urllib.parse.unquote(name))
+    return name[:120] or "download"
+
+
 class Progress:
     def __init__(self, transfer_id: str):
         self.transfer_id = transfer_id
@@ -669,7 +700,7 @@ def _install_midvash(it, mid, prog, workdir, fmt):
     url = d["url"]
     prog("Downloading", note=url)
     data = fetch(url, timeout=300, checksum=_checksum_for(it, d, url))
-    (workdir / Path(url).name).write_bytes(data)
+    (workdir / _safe_download_name(url)).write_bytes(data)
     if url.endswith(".sqlite"):
         units = _midvash_sqlite(data, prog)
     else:
@@ -754,7 +785,7 @@ def _install_open_bibles(it, mid, prog, workdir, fmt):
     url = d["url"]
     prog("Downloading", note=url)
     data = fetch(url, timeout=600, checksum=_checksum_for(it, d, url))
-    (workdir / Path(url).name).write_bytes(data)
+    (workdir / _safe_download_name(url)).write_bytes(data)
     kind = formats.sniff(data, name=url.rsplit("/", 1)[-1])
     if kind == "usfx":
         verses, extra = formats.xmlbible.load_usfx(data)

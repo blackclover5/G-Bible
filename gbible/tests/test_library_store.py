@@ -26,7 +26,7 @@ class CatalogueDataTests(unittest.TestCase):
     def test_download_urls_are_https(self):
         root = Path(__file__).resolve().parent.parent / "store" / "data"
         for path in sorted(root.glob("*.json")):
-            for item in (json.loads(path.read_text()).get("items") or []):
+            for item in (json.loads(path.read_text(encoding="utf-8")).get("items") or []):
                 for d in (item.get("downloads") or []):
                     url = d.get("url") or ""
                     if not url:

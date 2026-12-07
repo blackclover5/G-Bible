@@ -50,8 +50,18 @@ class SettingsBackendTests(unittest.TestCase):
         # Keep the patch active until the delayed worker has run: otherwise the
         # real os._exit(0) kills the test runner with it.
         with mock.patch("os._exit", side_effect=lambda code: None):
-            _app_reset([], {"confirm": "RESET"})
+            result = _app_reset([], {"confirm": "RESET"})
             time.sleep(1.1)
+        self.assertTrue(result["ok"])
+        # Reset is deferred: the endpoint only records the request, because
+        # Windows cannot delete a database that is still open.  The next start
+        # applies it before opening a connection.
+        self.assertTrue((self.home / db.RESET_MARKER).is_file())
+        for name in ("api-credentials.json", "sync-credentials.json",
+                     "github-token.json", "error-log.jsonl"):
+            self.assertTrue((self.home / name).exists(), name)
+        self.assertTrue(db.apply_pending_reset())
+        self.assertFalse((self.home / db.RESET_MARKER).exists())
         for name in ("api-credentials.json", "sync-credentials.json",
                      "github-token.json", "error-log.jsonl"):
             self.assertFalse((self.home / name).exists(), name)

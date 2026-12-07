@@ -354,14 +354,29 @@ def _schedule_restart() -> None:
     def worker():
         time.sleep(0.5)
         try:
-            cmd = "sleep 1; exec " + " ".join(
-                shlex.quote(a) for a in
-                [sys.executable, str(_ROOT / "run.py"), *sys.argv[1:]])
-            subprocess.Popen(["sh", "-c", cmd], cwd=str(_ROOT),
-                             start_new_session=True,
-                             stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+            if os.name == "nt":
+                # Windows has no `sh` and `shlex.quote` is not cmd.exe syntax.
+                # A frozen exe is its own entry point; a source install needs
+                # run.py and the interpreter that started it.  List-form args
+                # need no quoting, and DETACHED_PROCESS survives this exit.
+                args = ([sys.executable] if getattr(sys, "frozen", False)
+                        else [sys.executable, str(_ROOT / "run.py")])
+                args.extend(sys.argv[1:])
+                flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+                    subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                subprocess.Popen(args, cwd=str(_ROOT), creationflags=flags,
+                                 stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+            else:
+                cmd = "sleep 1; exec " + " ".join(
+                    shlex.quote(a) for a in
+                    [sys.executable, str(_ROOT / "run.py"), *sys.argv[1:]])
+                subprocess.Popen(["sh", "-c", cmd], cwd=str(_ROOT),
+                                 start_new_session=True,
+                                 stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
         except Exception:
             pass
         # Leave the port before the replacement process tries to bind it.
@@ -449,6 +464,10 @@ def apply(tag: str, *, confirm: str = "") -> dict:
 
 def rollback(tag: str) -> dict:
     """Restore the backup made by ``apply`` (manual recovery)."""
+    if packaged() and not self_update():
+        return {"ok": False, "error":
+                "This is a packaged install; its files cannot be rolled back "
+                "in place. Reinstall the previous version instead."}
     folders = sorted((db.app_dir() / "backups").glob("app-update-*"))
     if not folders:
         return {"ok": False, "error": "no application update backup found"}

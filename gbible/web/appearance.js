@@ -135,12 +135,17 @@ const Appearance = {
         this.init();
         closeModal();
       } },
-      { label: 'Reset', cls: 'btn', fn: () => {
-        if (!confirm('Reset all appearance settings to defaults?')) return;
-        localStorage.removeItem(this.KEY);
-        this.init();
-        closeModal();
-        toast('Appearance settings reset.', 'warn');
+      { label: 'Reset', cls: 'btn', close: false, fn: () => {
+        // Native JavaScript dialogs are unreliable inside WebView2 windows.
+        modal('Reset appearance',
+          '<div class="st-body">Reset all appearance settings to defaults?</div>',
+          [ { label: 'Cancel', fn: () => {} },
+            { label: 'Reset', cls: 'btn danger', fn: () => {
+                localStorage.removeItem(this.KEY);
+                this.init();
+                closeModal();
+                toast('Appearance settings reset.', 'warn');
+              } } ]);
       } },
       { label: 'Cancel', cls: 'btn', fn: () => {} }]);
     if (typeof I18n !== 'undefined') {

@@ -272,6 +272,7 @@ def _tts_install(parts, q):
     store/job for progress.  Only meaningful when tts/status reports the
     voice as unavailable.
     """
+    import os
     import threading
     import subprocess
     import sys
@@ -280,6 +281,34 @@ def _tts_install(parts, q):
 
     root = Path(__file__).resolve().parents[3]
     script = root / "tools" / "install_voice.py"
+
+    def voice_python() -> list[str]:
+        """A real interpreter to build the voice venv with.
+
+        A frozen Windows exe *is* an executable, not a Python interpreter, so
+        `[sys.executable, script]` silently starts a second copy of G-Bible
+        and installs nothing.  Find the Python that built the app instead.
+        """
+        if not getattr(sys, "frozen", False):
+            return [sys.executable]
+        override = os.environ.get("GBIBLE_VOICE_PYTHON", "").strip()
+        if override:
+            return [override]
+        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")
+        candidates: list[Path] = []
+        for base in (Path(local) / "Programs" / "Python", Path("C:/Program Files")):
+            if base.is_dir():
+                candidates.extend(p / "python.exe" for p in base.glob("Python3*")
+                                  if (p / "python.exe").is_file())
+        if candidates:
+            import re
+            return [str(max(candidates, key=lambda p: tuple(
+                int(n) for n in re.findall(r"\d+", p.parent.name)) or (0,)))]
+        launcher = Path(os.environ.get("WINDIR", "C:/Windows")) / "py.exe"
+        if launcher.is_file():
+            return [str(launcher), "-3"]
+        raise RuntimeError("Python 3.10+ is needed to install the voice")
+
     jid = "job_" + uuid.uuid4().hex[:16]
     _remember_job(jid, {"state": "running", "message": "starting",
                         "done": 0, "total": 1, "failures": []})
@@ -288,14 +317,19 @@ def _tts_install(parts, q):
         state = "done"
         msg = "Voice installed."
         try:
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
             proc = subprocess.run(
-                [sys.executable, str(script)],
+                [*voice_python(), str(script)],
                 cwd=str(root), capture_output=True, text=True,
-                timeout=1800)
+                errors="replace", timeout=1800, creationflags=flags)
             if proc.returncode != 0:
                 state = "error"
                 tail = (proc.stderr or proc.stdout or "").strip()
                 msg = (tail[-500:] if tail else "install failed")
+            else:
+                # Startup's warm-up recorded "not installed"; let the running
+                # app see the new voice without requiring a restart.
+                tts.reset()
         except Exception as exc:  # noqa: BLE001
             state = "error"
             msg = f"{type(exc).__name__}: {exc}"

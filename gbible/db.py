@@ -22,6 +22,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 from pathlib import Path
@@ -38,6 +39,53 @@ def app_dir() -> Path:
         "GBIBLE_HOME",
         Path(__file__).resolve().parent.parent / "data",
     )).resolve()
+
+
+#: Written by app/reset and consumed at the next start, before any connection
+#: is opened.  Windows will not unlink a database file that is still open, so
+#: doing the deletion in the running server used to report success and remove
+#: nothing -- the app had to exit first.
+RESET_MARKER = "reset-requested"
+
+
+def request_reset() -> Path:
+    """Record that the next start should begin with an empty library."""
+    folder = app_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    marker = folder / RESET_MARKER
+    marker.write_text(str(time.time()), encoding="utf-8")
+    return marker
+
+
+def apply_pending_reset() -> bool:
+    """Wipe a data folder marked for reset.  Call before db.init()."""
+    folder = app_dir()
+    marker = folder / RESET_MARKER
+    if not marker.is_file():
+        return False
+    import shutil
+
+    try:
+        marker.unlink()
+    except OSError:
+        pass
+    for name in ("gbible.db", "gbible.db-wal", "gbible.db-shm",
+                 "api-credentials.json", "sync-credentials.json",
+                 "github-token.json", "error-log.jsonl"):
+        try:
+            (folder / name).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            print(f"reset: could not remove {name}: {exc}", file=sys.stderr)
+    for name in ("modules", "backups"):
+        target = folder / name
+        try:
+            if target.exists():
+                shutil.rmtree(target, ignore_errors=True)
+        except OSError as exc:
+            print(f"reset: could not clear {name}: {exc}", file=sys.stderr)
+    return True
 
 
 def db_path() -> Path:

@@ -20,6 +20,7 @@ question is not "did TSK fail" but "how many things fail this way and why".
 from __future__ import annotations
 
 import sys
+import tempfile
 import time
 from collections import Counter
 from pathlib import Path
@@ -228,7 +229,7 @@ def main(argv: list[str]) -> int:
             note = f"  (+{extra_n} not file-downloaded)"
         print(f"  {repo:16} {good}/{tot}{note}")
 
-    out = Path("/tmp/opencode/audit.json")
+    out = Path(tempfile.gettempdir()) / "opencode" / "audit.json"
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(__import__("json").dumps(rows, indent=1), encoding="utf-8")

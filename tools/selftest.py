@@ -2860,7 +2860,8 @@ def run() -> bool:
         absent the check still runs the cheap structural tests and says so.
         """
         import re
-        src = open("gbible/web/app-core.js", encoding="utf-8").read()
+        src = (Path(__file__).resolve().parents[1]
+               / "gbible" / "web" / "app-core.js").read_text(encoding="utf-8")
         assert "\x00" not in src, "app-core.js contains a NUL byte"
         assert src.count("{") == src.count("}"), \
             f"braces unbalanced: {src.count('{')} vs {src.count('}')}"

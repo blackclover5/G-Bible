@@ -51,7 +51,11 @@ def _use_venv() -> None:
         home = os.environ.get("GBIBLE_HOME")
         venv = (Path(home) / ".venv") if home else (
             Path(__file__).resolve().parent / ".venv")
-    py = venv / "bin" / "python"
+    # Windows virtualenvs keep their interpreter in Scripts\\python.exe;
+    # POSIX ones use bin/python.  Check both so the launcher works on either.
+    py = venv / "Scripts" / "python.exe"
+    if not py.is_file():
+        py = venv / "bin" / "python"
     if not py.is_file():
         return
     # Already inside this venv?  Compared as prefixes, not as the executable:
@@ -79,6 +83,11 @@ def main() -> int:
     ap.add_argument("--desktop", action="store_true",
                     help="open a native window instead of the system browser")
     args = ap.parse_args()
+    if args.check and getattr(sys, "frozen", False):
+        # The self-test source is not part of the bundle, so fail clearly
+        # instead of raising ModuleNotFoundError on G-Bible.exe --check.
+        print("--check is available only in a source install.")
+        return 1
     if args.rust_status:
         from gbible import native
         print(native.status())
@@ -86,6 +95,10 @@ def main() -> int:
     desktop = args.desktop or os.environ.get("GBIBLE_DESKTOP") == "1"
 
     from gbible import db
+    # app/reset records its request and exits; the files are removed here,
+    # before any connection holds them open (required on Windows).
+    if db.apply_pending_reset():
+        print("G-Bible reset applied: starting with a fresh library.")
     db.init()
 
     if args.sync:
@@ -240,6 +253,11 @@ def main() -> int:
                 pass
 
             api = GBibleAPI()
+            # Exports (notes, backup archives, outlines, ...) are <a download>
+            # links.  WebView2 cancels every download unless this is enabled;
+            # with it on, Windows shows a normal Save-As dialog.
+            webview.settings['ALLOW_DOWNLOADS'] = True
+            print(f"Downloads enabled: {webview.settings['ALLOW_DOWNLOADS']}", flush=True)
             webview.create_window("G-Bible", url, width=1280, height=860, js_api=api)
             webview.start()
         except Exception as exc:

@@ -18,6 +18,7 @@ import argparse
 import csv
 import json
 import os
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -25,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "gbible" / "store" / "data" / "geodata.json"
 INDEX_URL = "https://www.openbible.info/geo/data/search-index.json"
 PLACES_URL = "https://www.openbible.info/geo/data/places.txt"
-CACHE_DIR = Path(os.environ.get("TMPDIR", "/tmp")) / "opencode"
+CACHE_DIR = Path(os.environ.get("TMPDIR") or tempfile.gettempdir()) / "opencode"
 
 # Places that OpenBible.info does not list with firm coordinates but that are
 # well-attested biblical settlements with established locations.  Coordinates
