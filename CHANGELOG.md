@@ -42,20 +42,8 @@
 - Adding or deleting a highlight no longer rebuilds every open pane. The marks on the one affected verse are now replaced in place, so the reader keeps its scroll position, selected verse and keyboard focus. The **Highlight selection** context-menu row now has a **Remove** button beside the colour swatches that deletes the matching highlight on that verse immediately, without a confirmation prompt. Added front-end contract tests.
 - Fixed read-aloud **Auto** in the Flatpak: `speak()` used to refuse to start when WebKit had no `speechSynthesis`, before it could ask `tts/status` and discover the installed local voice. Auto is now a supported engine without a browser voice, and a successful install switches the setting to the installed voice immediately instead of asking for a restart. The Flatpak manifest grants access to `xdg-run/speech-dispatcher`, and the settings dialog explains when no computer voices are available. Added front-end contract tests.
 - Read aloud now reads books and verse-anchored commentaries (such as Adam Clarke) one sentence at a time instead of one enormous utterance. Only a sentence longer than 50 words is broken further, at clause and word boundaries. Non-Bible verse panes get a span per spoken sentence so the voice marker moves sentence by sentence; the parent verse stays un-dimmed while its sentence is read, and a stale whole-verse selection is cleared so only the spoken sentence shows as selected. Bible panes still read verse by verse with their marker and are otherwise unchanged. Sentence splitting now ignores full stops after common abbreviations ("St.", "Dr.", book names, initials) and numbers. Added front-end contract tests.
-- Retained the Windows EXE and WebView2 compatibility from v1.0.6. The latest
-  packaged Windows build remains v1.0.6; this source update does not include a
-  new Windows installer.
-
 ## 1.0.6 (2026-12-06)
 
-- Added a packaged Windows build: a double-clickable `G-Bible.exe` in a native
-  window with an icon, Desktop and Start Menu shortcuts, and a one-command
-  rebuild script under `windows/`.
-- Windows-specific fixes in the packaged app: bundled CA certificates so Store
-  downloads work, bundled `cryptography` for encrypted backups, downloads no
-  longer cancelled by the native window, Windows-safe two-phase reset, a
-  Windows update-restart path, and offline read-aloud running in its own
-  hidden Python worker (no console flash).
 - BibleProject videos play inline again: the Mux stream extractor accepts the
   current `1080p.mp4` naming, and stale metadata caches are invalidated.
 - Removed the "Optional" badges from the Assistant tab and AI provider settings.

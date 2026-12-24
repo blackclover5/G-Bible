@@ -20,17 +20,12 @@ guards, verse navigation, search Match case and wildcards, NT Use of OT
 quotation accuracy and ranking, and backup credential handling), menu
 tidying, and a cleanup of dead code and generated artifacts.
 
-The Windows desktop/EXE compatibility from v1.0.6 is retained. The currently
-available packaged Windows build remains the [v1.0.6 release](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6);
-this source update does not add a new Windows installer.
-
 ## 1.0.6
 
-The packaged Windows build added a native window and installer shortcuts.
-Store downloads, encrypted backups, read aloud, reset, updates and inline
-BibleProject video were made to work in that build. The current downloadable
-Windows executable remains the [v1.0.6 release](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6).
-The Flatpak and source installs keep their existing behaviour.
+BibleProject videos play inline again: the Mux stream extractor accepts the
+current `1080p.mp4` naming and stale metadata caches are invalidated. The AI
+Assistant no longer carries an "Optional" badge. The Flatpak and source
+installs keep all of their existing behaviour.
 
 ## Since 1.0.1
 

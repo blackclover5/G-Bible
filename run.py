@@ -13,7 +13,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 import webbrowser
 from pathlib import Path
 
@@ -52,11 +51,7 @@ def _use_venv() -> None:
         home = os.environ.get("GBIBLE_HOME")
         venv = (Path(home) / ".venv") if home else (
             Path(__file__).resolve().parent / ".venv")
-    # Windows virtualenvs keep their interpreter in Scripts\\python.exe;
-    # POSIX ones use bin/python.  Check both so the launcher works on either.
-    py = venv / "Scripts" / "python.exe"
-    if not py.is_file():
-        py = venv / "bin" / "python"
+    py = venv / "bin" / "python"
     if not py.is_file():
         return
     try:
@@ -91,23 +86,14 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="run the self-test and exit")
     ap.add_argument("--rust-status", action="store_true", help="show whether the optional Rust core is active")
     ap.add_argument("--sync", action="store_true", help="refresh the Store catalogues")
-    ap.add_argument("--desktop", action="store_true",
-                    help="open a native window instead of the system browser")
     args = ap.parse_args()
-    if args.check and getattr(sys, "frozen", False):
-        # The self-test source is not part of the bundle, so fail clearly
-        # instead of raising ModuleNotFoundError on G-Bible.exe --check.
-        print("--check is available only in a source install.")
-        return 1
     if args.rust_status:
         from gbible import native
         print(native.status())
         return 0
-    desktop = args.desktop or os.environ.get("GBIBLE_DESKTOP") == "1"
-
     from gbible import db
     # app/reset records its request and exits; the files are removed here,
-    # before any connection holds them open (required on Windows).
+    # before any connection holds them open.
     if db.apply_pending_reset():
         print("G-Bible reset applied: starting with a fresh library.")
     db.init()
@@ -153,10 +139,7 @@ def main() -> int:
         return 1
 
     url = f"http://{args.host}:{args.port}/"
-    if desktop:
-        print(f"G-Bible {_GBIBLE_VERSION}")
-    else:
-        print(f"G-Bible {_GBIBLE_VERSION}  ->  {url}")
+    print(f"G-Bible {_GBIBLE_VERSION}  ->  {url}")
     print(f"Library: {db.app_dir()}")
 
     # The genealogy is read out of the Bible text on first use, which takes a
@@ -245,43 +228,6 @@ def main() -> int:
         except Exception as exc:                      # never block startup
             print(f"Positional indexer not started: {exc}", flush=True)
     threading.Thread(target=_indexer, daemon=True).start()
-
-    desktop = args.desktop or os.environ.get("GBIBLE_DESKTOP") == "1"
-    if desktop:
-        # Native window mode: serve in the background, open a window, and
-        # return when the window closes.  Falls back to the browser if the
-        # webview library is not available in this environment.
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        time.sleep(0.5)
-        try:
-            import webview
-
-            # The in-app updater now lives behind the local API
-            # (app/update/check|prepare|apply), so the native window and the
-            # browser use exactly the same check-and-install path. A js_api
-            # object is still required by pywebview, but it needs no methods.
-            class GBibleAPI:
-                pass
-
-            api = GBibleAPI()
-            # Exports (notes, backup archives, outlines, ...) are <a download>
-            # links.  WebView2 cancels every download unless this is enabled;
-            # with it on, Windows shows a normal Save-As dialog.
-            webview.settings['ALLOW_DOWNLOADS'] = True
-            print(f"Downloads enabled: {webview.settings['ALLOW_DOWNLOADS']}", flush=True)
-            webview.create_window("G-Bible", url, width=1280, height=860, js_api=api)
-            webview.start()
-        except Exception as exc:
-            print(f"Desktop window unavailable ({exc}); opening browser.")
-            if not args.no_open:
-                webbrowser.open(url)
-            try:
-                httpd.serve_forever()
-            except KeyboardInterrupt:
-                print("\nStopped.")
-        httpd.shutdown()
-        httpd.server_close()
-        return 0
 
     print("Ctrl-C to stop.")
     if not args.no_open:

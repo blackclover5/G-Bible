@@ -66,9 +66,6 @@ reset-requested
 # Built AppImages
 *.AppImage
 
-# Local Windows packaging output
-/windows/
-
 # Download cache for the catalogue builders (tools/build_ccel_fathers.py and
 # friends).  A build re-downloads only what is missing, so keeping these between
 # runs is worth a few hundred megabytes; committing them is not.

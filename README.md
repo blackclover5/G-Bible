@@ -16,8 +16,8 @@ The current version is **1.0.7**.
 
 ## Quick start
 
-1. **Install and launch** — use the [Flatpak](#linux--flatpak), the
-   [Windows EXE](#windows--exe), or [run from source](#run-from-source).
+1. **Install and launch** — use the [Flatpak](#linux--flatpak) or
+   [run from source](#run-from-source) below.
 2. **Install a Bible** — on first launch, pick from the optional recommended
    starter library, or go to **Library → Resource store** and install one.
 3. **Start studying** — open **Workspace**, then try **Layouts → Start from a
@@ -53,23 +53,6 @@ Your database, modules, notes and voice model live outside the read-only
 bundle, so they survive updates. **About → Check for Updates** stages a newer
 source tree; quit and reopen G-Bible to use it.
 
-### Windows — EXE
-
-The latest packaged Windows build currently available is from the
-[**v1.0.6 release**](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6).
-Download `G-Bible.exe` and run it — no Python installation is needed. It opens
-in a native window using Edge WebView2 (installed with Edge on most Windows
-10/11 machines). The v1.0.7 source changes are not packaged as a new Windows
-installer in this repository.
-
-Your library, notes, backups and settings live in `%LOCALAPPDATA%\G-Bible\`,
-not beside the executable. Back up that folder to keep your study. Startup
-messages and errors go to `%LOCALAPPDATA%\G-Bible\launcher.log`.
-
-The optional offline read-aloud voice is installed from **Read aloud settings →
-Install voice model** using a Python 3.10+ interpreter on the machine. Browser
-speech works without it.
-
 ### Run from source
 
 You need **Python 3.10 or newer**. The app itself uses only the standard
@@ -102,7 +85,6 @@ Useful launcher options:
 | `python3 run.py --check` | Run the built-in self-test and exit |
 | `python3 run.py --rust-status` | Report whether the optional Rust search core is active |
 | `python3 run.py --sync` | Reload the bundled Store catalogues (custom repos may fetch) |
-| `python3 run.py --desktop` | Start in desktop-window mode when `pywebview` is installed |
 
 ---
 

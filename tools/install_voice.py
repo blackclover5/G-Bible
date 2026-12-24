@@ -60,16 +60,14 @@ def _venv_path() -> Path:
 
 
 VENV = _venv_path()
-# Windows virtualenvs use Scripts\\python.exe; POSIX ones use bin/python.
-PY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+PY = VENV / "bin" / "python"
 
 KITTEN_WHEEL = ("https://github.com/KittenML/KittenTTS/releases/download/"
                 "0.8.1/kittentts-0.8.1-py3-none-any.whl")
 
 #: Installed normally: each of these publishes a wheel for 3.11 through 3.13.
-# onnxruntime 1.32.x crashes with an access violation on import on some Windows
-# machines (the installer's self-check dies with no message).  1.20.1 is stable
-# with the kitten-tts-nano ONNX model and is what the voice was tested with.
+# 1.20.1 is stable with the kitten-tts-nano ONNX model and is what the voice was
+# tested with.
 WHEELS = ["numpy", "onnxruntime==1.20.1", "huggingface_hub", "soundfile", "num2words",
           "spacy>=3.8.7", "espeakng_loader", "joblib", "dlinfo", "attrs",
           "segments", "regex", "addict", "Unidecode", "certifi"]

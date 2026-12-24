@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -12,6 +14,13 @@ import run as launcher
 
 
 class VenvTests(unittest.TestCase):
+    def test_desktop_mode_option_is_removed(self):
+        with mock.patch.object(launcher.sys, "argv", ["run.py", "--desktop"]), \
+                 contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as exc:
+                launcher.main()
+        self.assertEqual(exc.exception.code, 2)
+
     def test_broken_venv_is_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             bindir = Path(tmp) / "bin"

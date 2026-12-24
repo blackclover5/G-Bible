@@ -283,30 +283,9 @@ def _tts_install(parts, q):
     script = root / "tools" / "install_voice.py"
 
     def voice_python() -> list[str]:
-        """A real interpreter to build the voice venv with.
-
-        A frozen Windows exe is an executable, not a Python interpreter.
-        Find the Python that built the app instead of starting another copy.
-        """
-        if not getattr(sys, "frozen", False):
-            return [sys.executable]
+        """A real interpreter to build the voice venv with."""
         override = os.environ.get("GBIBLE_VOICE_PYTHON", "").strip()
-        if override:
-            return [override]
-        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData/Local")
-        candidates: list[Path] = []
-        for base in (Path(local) / "Programs" / "Python", Path("C:/Program Files")):
-            if base.is_dir():
-                candidates.extend(p / "python.exe" for p in base.glob("Python3*")
-                                  if (p / "python.exe").is_file())
-        if candidates:
-            import re
-            return [str(max(candidates, key=lambda p: tuple(
-                int(n) for n in re.findall(r"\d+", p.parent.name)) or (0,)))]
-        launcher = Path(os.environ.get("WINDIR", "C:/Windows")) / "py.exe"
-        if launcher.is_file():
-            return [str(launcher), "-3"]
-        raise RuntimeError("Python 3.10+ is needed to install the voice")
+        return [override] if override else [sys.executable]
 
     jid = "job_" + uuid.uuid4().hex[:16]
     _remember_job(jid, {"state": "running", "message": "starting",
@@ -316,11 +295,10 @@ def _tts_install(parts, q):
         state = "done"
         msg = "Voice installed."
         try:
-            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
             proc = subprocess.run(
                 [*voice_python(), str(script)],
                 cwd=str(root), capture_output=True, text=True,
-                errors="replace", timeout=1800, creationflags=flags)
+                errors="replace", timeout=1800)
             if proc.returncode != 0:
                 state = "error"
                 tail = (proc.stderr or proc.stdout or "").strip()
