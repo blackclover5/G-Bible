@@ -53,9 +53,8 @@ class SettingsBackendTests(unittest.TestCase):
             result = _app_reset([], {"confirm": "RESET"})
             time.sleep(1.1)
         self.assertTrue(result["ok"])
-        # Reset is deferred: the endpoint only records the request, because
-        # Windows cannot delete a database that is still open.  The next start
-        # applies it before opening a connection.
+        # Reset is deferred: the endpoint only records the request.  The next
+        # start applies it before opening a connection.
         self.assertTrue((self.home / db.RESET_MARKER).is_file())
         for name in ("api-credentials.json", "sync-credentials.json",
                      "github-token.json", "error-log.jsonl"):

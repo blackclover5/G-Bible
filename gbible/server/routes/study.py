@@ -285,9 +285,8 @@ def _tts_install(parts, q):
     def voice_python() -> list[str]:
         """A real interpreter to build the voice venv with.
 
-        A frozen Windows exe *is* an executable, not a Python interpreter, so
-        `[sys.executable, script]` silently starts a second copy of G-Bible
-        and installs nothing.  Find the Python that built the app instead.
+        A frozen Windows exe is an executable, not a Python interpreter.
+        Find the Python that built the app instead of starting another copy.
         """
         if not getattr(sys, "frozen", False):
             return [sys.executable]
@@ -868,17 +867,6 @@ def _sense_lexicon(parts, q):
         limit=int(q.get("limit") or 10)))
 
 
-# ------------------------------------------------------------------ Community Tags
-# Community-sourced tags that can be shared across users.
-@endpoint("community-tags")
-def _community_tags(parts, q):
-    return _ok(**study.community_tags(
-        action=q.get("action", "list"),
-        tag=q.get("tag", ""),
-        module_id=q.get("module_id", ""),
-        ref=q.get("ref", "")))
-
-
 # ------------------------------------------------------------------ Personal Books
 # Import user's own books (PDF, EPUB, text) as personal modules.
 @endpoint("personal-books")
@@ -887,35 +875,6 @@ def _personal_books(parts, q):
         action=q.get("action", "list"),
         path=q.get("path", ""),
         book_id=q.get("book_id", "")))
-
-
-# ------------------------------------------------------------------ Courses
-# Video/audio course player and course library.
-@endpoint("courses")
-def _courses(parts, q):
-    return _ok(**study.courses(
-        action=q.get("action", "list"),
-        course_id=q.get("course_id", ""),
-        lesson_id=q.get("lesson_id", ""),
-        title=q.get("title", ""),
-        description=q.get("description", ""),
-        author=q.get("author", ""),
-        lesson_title=q.get("lesson_title", ""),
-        content=q.get("content", ""),
-        video_url=q.get("video_url", ""),
-        audio_url=q.get("audio_url", ""),
-        completed=q.get("completed", "1")))
-
-
-# ------------------------------------------------------------------ Draw on Screen
-# Drawing annotation overlay on Bible text.
-@endpoint("draw-on-screen")
-def _draw_on_screen(parts, q):
-    return _ok(**study.draw_on_screen(
-        action=q.get("action", "list"),
-        drawing_id=q.get("drawing_id", ""),
-        title=q.get("title", ""),
-        data=q.get("data", "")))
 
 
 # ------------------------------------------------------------------ Print/Export

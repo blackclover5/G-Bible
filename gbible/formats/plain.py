@@ -16,7 +16,6 @@ from typing import Iterator
 
 from .. import canon, markup
 from ..indexer import UnitIn
-from ..markup import Seg
 
 
 # --------------------------------------------------------------------------

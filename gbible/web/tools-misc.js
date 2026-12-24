@@ -1,77 +1,3 @@
-const Quotations = {
-  async load(main) {
-    const term = String(main._q || '').trim();
-    const lim = main._lim || 8;
-    let h = '<div class="dash-card"><div class="dash-h">Quotations</div>'
-      + '<div class="tiny muted" style="margin-bottom:8px">Short lines from '
-      + 'your installed books that mention a word. The whole unit is quoted, '
-      + 'never trimmed to fit.</div>'
-      + '<div class="org-new"><input id="q-term" placeholder="a word or phrase"'
-      + ' value="' + esc(term) + '" style="flex:1">'
-      + '<input id="q-limit" type="number" min="1" max="50" value="' + esc(lim)
-      + '" style="width:64px" title="How many">'
-      + '<button class="btn primary" id="q-go">Find</button></div>';
-    main.innerHTML = h + '<div id="q-out"></div>';
-    const go = () => {
-      main._q = $('#q-term').value;
-      main._lim = $('#q-limit').value;
-      this.load(main);
-    };
-    $('#q-go').onclick = go;
-    $('#q-term').onkeydown = (e) => { if (e.key === 'Enter') go(); };
-    const out = $('#q-out');
-    if (!term) {
-      out.innerHTML = '<div class="empty">Type a word.</div>';
-      return;
-    }
-    out.innerHTML = '<div class="st-loading">Looking…</div>';
-    const r = await api('quotations', { q: term, limit: lim });
-    if (!r.ok) { out.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
-    const items = r.items || [];
-    if (!items.length) {
-      out.innerHTML = '<div class="empty">Nothing short enough to quote '
-        + 'mentions “' + esc(term) + '”.</div>';
-      return;
-    }
-    out.innerHTML = '<div class="tiny muted" style="margin:8px 0">'
-      + items.length + ' line' + (items.length === 1 ? '' : 's') + ' · '
-      + esc(r.note || '') + '</div>'
-      + items.map((q, i) => '<div class="dash-card"><blockquote class="st-body">'
-        + esc(q.quote) + '</blockquote>'
-        + '<div class="tiny muted">— ' + esc(q.source || '')
-        + (q.title ? ' <i>' + esc(q.title) + '</i>' : '')
-        + (q.ref ? ' · ' + esc(q.ref) : '') + '</div>'
-        + '<div class="row" style="gap:6px;margin-top:6px">'
-        + '<button class="btn tiny" data-qcopy="' + i + '">Copy</button>'
-        + '<button class="btn tiny" data-qnote="' + i + '">To notes</button>'
-        + '</div></div>').join('');
-    out.querySelectorAll('[data-qcopy]').forEach(b => b.onclick = async () => {
-      const q = items[+b.dataset.qcopy];
-      await Clipboard.write(q.quote + '\n\n— '
-        + [q.source, q.title, q.ref].filter(Boolean).join(', '));
-    });
-    out.querySelectorAll('[data-qnote]').forEach(b => b.onclick = async () => {
-      const q = items[+b.dataset.qnote];
-      const r = await post('notes/save', { kind: 'note',
-        title: q.title || q.source || 'Quotation',
-        body: '> ' + q.quote.split('\n').join('\n> ') + '\n\n— '
-          + [q.source, q.title, q.ref].filter(Boolean).join(', ') });
-      if (!r || r.ok === false) {
-        toast((r && r.error) || 'Could not save the note.', 'err'); return;
-      }
-      toast('Saved as a note.');
-    });
-  },
-};
-
-/* ======================================================== Syntax tree
- *
- * Dependency search over an imported CoNLL-U treebank.
- *
- * This reads a *stored* analysis and nothing else.  No treebank installed
- * means an empty panel saying so -- not a guess built from the sentence
- * diagram, which is a different thing derived from different sources and is
- * labelled as such where it appears. */
 const SyntaxTree = {
   async load(body) {
     body.innerHTML = '<div class="dash-card"><div class="dash-h">Syntax'
@@ -341,7 +267,7 @@ const NoteHistory = {
       e.preventDefault();
       const v = rows[+a.dataset.nhRestore];
       if (!v) return;
-      if (!confirm('Restore the version saved ' + this.when(v.saved_at)
+      if (!await askYes('Restore the version saved ' + this.when(v.saved_at)
                    + '? The current version is kept in history.')) return;
       const out = await post('notes/restore', { id, revision_id: v.id });
       if (!out || out.ok === false || out.restored === false) {

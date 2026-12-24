@@ -39,8 +39,6 @@ import xml.etree.ElementTree as ET  # nosec B405
 from .. import canon
 from ..markup import Seg, unescape
 
-_OSIS_NS = "{http://www.bibletechnologies.net/2003/OSIS/namespace}"
-
 
 def sniff_usfx(data: bytes) -> bool:
     return b"<usfx" in data[:4096]

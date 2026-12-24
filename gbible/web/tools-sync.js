@@ -128,7 +128,7 @@ const Sync = {
     const applyDeletes = !!(del && del.checked);
     let out = await post('sync/preview', { apply_deletes: applyDeletes ? 1 : 0 });
     if (out && out.ok === false && /passphrase|encrypted/i.test(out.error || '')) {
-      const pw = prompt('This backup is encrypted. Enter the passphrase to preview it:');
+      const pw = await askText('This backup is encrypted. Enter the passphrase to preview it:');
       if (!pw) return;
       out = await post('sync/preview', {
         passphrase: pw, apply_deletes: applyDeletes ? 1 : 0 });
@@ -407,7 +407,7 @@ const Sync = {
     const what = applyDeletes
       ? ' Records deleted on the other device will also be removed here.'
       : ' Non-conflicting changes are merged; where you both edited the same field, your copy stays.';
-    if (!confirm('Restore from ' + target + '?' + what)) return;
+    if (!await askYes('Restore from ' + target + '?' + what)) return;
     const result = $('#bk-result'); const preview = $('#bk-preview');
     if (preview) { preview.style.display = 'none'; preview.innerHTML = ''; }
     if (!result) return;
@@ -418,7 +418,7 @@ const Sync = {
                                           include_settings: settings });
     if (!out || out.ok === false) {
       if (/passphrase|encrypted/i.test((out && out.error) || '')) {
-        const pw = prompt('This backup is encrypted. Enter the passphrase:');
+        const pw = await askText('This backup is encrypted. Enter the passphrase:');
         if (pw) {
           result.innerHTML = '<div class="tiny">Restoring from ' + esc(target) + '…</div>';
           out = await post('sync/restore', {
@@ -475,7 +475,7 @@ const Sync = {
       if (!preview) return;
       if (!info || info.ok === false) {
         if (/passphrase|encrypted/i.test((info && info.error) || '')) {
-          const pw = prompt('This backup is encrypted. Enter the passphrase:');
+          const pw = await askText('This backup is encrypted. Enter the passphrase:');
           if (pw === null) {
             preview.innerHTML = '<div class="st-body" style="color:var(--error)">Restore cancelled.</div>';
             return;
@@ -881,7 +881,7 @@ const Sync = {
     if (r.skipped) {
       const unknown = r.skipped === 'unknown-metered';
       const label = r.error || r.last_error || 'Sync was skipped.';
-      if (!confirm(label + (unknown
+      if (!await askYes(label + (unknown
         ? '\n\nSync anyway? The connection may be metered.'
         : '\n\nSync anyway?'))) { toast(label, 'warn'); return; }
       if (hadButton) { btn.disabled = true; btn.textContent = 'Syncing…'; }

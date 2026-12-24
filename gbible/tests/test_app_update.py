@@ -14,7 +14,25 @@ from pathlib import Path
 from gbible import appupdate
 
 
+def _native_environment():
+    """Clear host Flatpak markers so these tests see a plain source install.
+
+    A test runner may itself be a Flatpak (FLATPAK_ID set by the harness).  The
+    updater then writes to the data folder instead of the test's app root, and
+    the apply/rollback assertions fail for a reason that has nothing to do with
+    the code under test.  PackagedInstallTests sets its own markers deliberately
+    and does not use this helper.
+    """
+    return mock.patch.dict(os.environ, {
+        "FLATPAK_ID": "", "FLATPAK_SANDBOX": "", "GBIBLE_PACKAGED": ""})
+
+
 class UpdateCheckTests(unittest.TestCase):
+    def setUp(self):
+        env = _native_environment()
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_newer_release_is_detected(self):
         payload = json.dumps({
             "tag_name": "v9.9.9", "html_url": "https://example.test/release",
@@ -41,6 +59,9 @@ class UpdateCheckTests(unittest.TestCase):
 
 class UpdateApplyTests(unittest.TestCase):
     def setUp(self):
+        env = _native_environment()
+        env.start()
+        self.addCleanup(env.stop)
         self.home = tempfile.mkdtemp(prefix="gbible-upd-")
         self.root = Path(self.home) / "app"
         self.root.mkdir()

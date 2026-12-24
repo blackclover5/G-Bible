@@ -11,7 +11,7 @@ const Favorites = {
       $('#fv-clear').onclick = async () => {
         const mods = (S.modules || []).filter(m => m.favorite);
         if (!mods.length) { toast('There is nothing to unfavorite.', 'warn'); return; }
-        if (!confirm('Unfavorite all ' + mods.length + ' modules?')) return;
+        if (!await askYes('Unfavorite all ' + mods.length + ' modules?')) return;
         const rs = await Promise.all(mods.map(m =>
           api('favorites', { action: 'set', id: m.id, value: '0' })));
         if (rs.some(r => !r || r.ok === false)) {

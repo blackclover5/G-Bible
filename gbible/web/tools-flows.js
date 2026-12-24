@@ -161,7 +161,7 @@ const Flows = {
       this.paint(host, wf);
     };
     $('#wf-del', host).onclick = async () => {
-      if (!confirm('Delete "' + wf.name + '"?')) return;
+      if (!await askYes('Delete "' + wf.name + '"?')) return;
       const r = await api('workflow', { action: 'delete', id: wf.id });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the workflow.', 'err'); return; }
       this.current = '';
@@ -199,7 +199,7 @@ const Flows = {
   },
 
   async capture() {
-    const name = prompt('Name this workflow',
+    const name = await askText('Name this workflow',
       'Workflow: ' + ((S.layout && S.layout.name) || 'workspace'));
     if (!name) return;
     const r = await api('workflow', { action: 'capture', name });

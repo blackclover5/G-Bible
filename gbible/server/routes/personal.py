@@ -215,8 +215,7 @@ def _app_reset(parts, q):
     """Wipe the local database and installed modules, mirroring reset-gbible.
 
     The server exits after responding so the files can be removed safely; the
-    user restarts G-Bible afterwards.  Windows will not unlink a database file
-    while a connection is open, so the deletion is done at the next start,
+    user restarts G-Bible afterwards.  The deletion is done at the next start,
     before any connection is made (see db.apply_pending_reset).
     """
     if q.get("confirm") != "RESET":

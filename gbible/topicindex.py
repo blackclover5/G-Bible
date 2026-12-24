@@ -41,7 +41,7 @@ from __future__ import annotations
 import json
 import re
 
-from . import canon, db, taxonomy
+from . import canon, db
 
 #: A book token, then chapter:verse.  The same shape as the reference pattern
 #: elsewhere in the app; kept separate so this module has no import cycle with

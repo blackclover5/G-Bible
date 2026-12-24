@@ -514,8 +514,11 @@ def prev_ref(ref: Ref, scheme: str = "KJV") -> Ref:
             if ref.verse > 1:
                 return Ref(bk.osis, ref.chapter, ref.verse - 1)
             if ref.chapter > 1:
-                cc = chapter_count(scheme, bk.osis)
-                return Ref(bk.osis, ref.chapter - 1, verse_count(scheme, bk.osis, cc) or 1)
+                # The verse count of the chapter we are moving *into*, not the
+                # last chapter of the book.  Using chapter_count() here landed
+                # on Genesis 1:26 when stepping back from Genesis 2:1.
+                prev = ref.chapter - 1
+                return Ref(bk.osis, prev, verse_count(scheme, bk.osis, prev) or 1)
         else:
             cc = chapter_count(scheme, bk.osis)
             if cc:
@@ -791,7 +794,6 @@ def parse_osis_ref(s: str) -> RefRange | None:
 
 # Groups -------------------------------------------------------------------
 
-TESTAMENTS = ("OT", "NT", "AP")
 
 
 def normalise_strongs(raw: str) -> str:

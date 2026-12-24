@@ -110,8 +110,13 @@ def _scan_candidates(mods: list[Module], fts_terms: list[Term],
     """
     conn = db.connect()
     groups = [_term_stems(t) for t in fts_terms]
-    groups = [g for g in groups if g]
-    if not groups:
+    # A wildcard term cannot be tested against stems: `love*` must reach
+    # `loved`, whose stem is `lov`, and `*ove` must reach `above`.  Keep the
+    # folded surface patterns alongside the LIKE needles for those terms.
+    wild_groups = [([db.fold(w) for w in t.wild_patterns]
+                    if t.wild_patterns else None) for t in fts_terms]
+    pairs = [(g, wg) for g, wg in zip(groups, wild_groups) if g]
+    if not pairs:
         return {}
     # Narrow per term, OR across terms.  A term requires ALL of its own stems --
     # a quoted phrase contains every word it quotes -- so ANDing them is still
@@ -126,7 +131,7 @@ def _scan_candidates(mods: list[Module], fts_terms: list[Term],
         if not m or not m.id or not _module_needs_scan(m.id):
             continue
         clauses, like = [], []
-        for g in groups:
+        for g, _wg in pairs:
             clauses.append("(" + " AND ".join(
                 "text LIKE ? ESCAPE '\\'" for _ in g) + ")")
             like += ["%" + w.replace("\\", "\\\\").replace("%", "\\%")
@@ -136,10 +141,21 @@ def _scan_candidates(mods: list[Module], fts_terms: list[Term],
         for r in conn.execute(
                 f"SELECT key, text FROM unit WHERE module_id=? AND ({where})",
                 [m.id, *like]):
-            seen = {db.token_key(w[0]) for w in db.words(r["text"] or "")}
-            # All of a term's stems, because all of them have to be there for the
-            # term to match at all.  See `_term_stems`.
-            if any(all(w in seen for w in g) for g in groups):
+            toks = db.words(r["text"] or "")
+            seen = {db.token_key(w[0]) for w in toks}
+            folded = {db.fold(w[0]) for w in toks}
+            # One wildcard pattern can satisfy a term on its own; otherwise all
+            # of a term's stems have to be there.  See `_term_stems`.
+            ok = False
+            for g, wg in pairs:
+                if wg:
+                    if any(_wild_match(p, [f]) for f in folded for p in wg):
+                        ok = True
+                        break
+                elif all(w in seen for w in g):
+                    ok = True
+                    break
+            if ok:
                 hits[r["key"]] = r
         out[m.id] = hits
     return out
@@ -175,7 +191,6 @@ class QueryError(Exception):
 
 AND, OR, NOT = "AND", "OR", "NOT"
 
-_PROX_UNITS = ("WORDS", "CHARS", "CHARS_LITERAL")
 
 _DATATYPES = {
     "bible", "reference", "ref", "crossref", "strongs", "strong", "lemma",
@@ -197,7 +212,13 @@ class Term:
     # the FTS expression silently loses every hit whose stem differs from the
     # printed word.
     raw: list[str] = dcfield(default_factory=list)
+    #: The query's surface tokens with their original case, for Match case.
+    #: `raw` is folded for FTS, so it cannot answer a case-sensitive question.
+    raw_surface: list[str] = dcfield(default_factory=list)
     wildcards: bool = False
+    #: Query words with their * and ? intact.  `raw` and `words` drop those
+    #: characters, which made every wildcard query match nothing at all.
+    wild_patterns: list[str] = dcfield(default_factory=list)
     phrases: list[list[str]] = dcfield(default_factory=list)  # quoted runs (stemmed)
     raw_phrases: list[list[str]] = dcfield(default_factory=list)  # surface form
     field: str = ""                 # heading / title / bible / surface / ...
@@ -694,11 +715,15 @@ def _make_term(parts: list[str], phrases: list[list[str]],
         t.phrases = [p_ for p_ in phrases if p_]
         t.raw_phrases = [x for x in raw_phrases if x]
     t.wildcards = "*" in joined or "?" in joined
+    if t.wildcards:
+        t.wild_patterns = [w for w in joined.split()
+                           if "*" in w or "?" in w]
     toks = []
     for w in joined.split():
         toks.extend(db.words(w))
     t.words = [db.token_key(w) for w, _a, _b in toks]
     t.raw = [db.fold(w) for w, _a, _b in toks]
+    t.raw_surface = [w for w, _a, _b in toks]
     if t.words and not t.datatype:
         rr = canon.parse_ref(joined)
         # A bare book name ("Joshua", "John", "Ruth") is a word a reader
@@ -918,11 +943,15 @@ def _fts_expr(term: Term, opts: SearchOpts) -> str:
     # engine "always stems".  It does not: it stems only under that toggle, and
     # widening by default turned every plain word into a prefix scan over a large
     # part of the library for no gain in correctness.
-    source = term.raw or term.words
+    source = term.wild_patterns or term.raw or term.words
     for i, w in enumerate(source):
-        if w.endswith("*") or w.endswith("?"):
-            core = w.rstrip("*?")
-            parts.append(f'"{core.replace(chr(34), "")}"*' if core else '"a"*')
+        if "*" in w or "?" in w:
+            # FTS5 only does prefix queries, so an internal or leading wildcard
+            # is widened to its prefix.  An empty prefix means no narrowing at
+            # all -- the exact pass still applies the real pattern.
+            core = re.split(r"[*?]", w, maxsplit=1)[0]
+            if core:
+                parts.append(f'"{core.replace(chr(34), "")}"*')
             continue
         if opts.match_all_forms and term.words:
             stem = term.words[min(i, len(term.words) - 1)]
@@ -1398,6 +1427,15 @@ def search(q: str | Query, opts: SearchOpts | None = None) -> dict:
     else:
         query = q
     query.warnings.extend(fuzzy_notes)
+    # FTS5 has no leading-wildcard operator, and falling back to a full text
+    # scan of a multi-million-unit library takes minutes.  Say so instead of
+    # returning an empty answer that looks like "nobody said that".
+    if any(w[:1] in ("*", "?")
+           for t in query.terms for w in t.wild_patterns):
+        query.warnings.append(
+            "A leading * or ? is not supported by the fast index, so results "
+            "may be incomplete. Put the wildcard at the end of the word "
+            "(lord*, not *ord).")
     if query.root is None:
         return {"ok": True, "hits": [], "total": 0, "ms": 0, "query": query.raw,
                 "warnings": ["empty query"], "groups": {}, "group_meta": {}}
@@ -1975,11 +2013,30 @@ def _ref_units(conn, mid: str, rr: canon.RefRange) -> list:
 # --------------------------------------------------------------------------
 
 def _positions(text: str, words: list[str], *, fold_only: bool = False,
-               wildcards: bool = False, key: str = "",
+               case_only: bool = False, wildcards: bool = False, key: str = "",
                toks: list | None = None) -> list[tuple[int, int, int]]:
     """Matching word positions as (word_index, char_start, char_len)."""
     toks = toks if toks is not None else _tokens(text, key)
     out: list[tuple[int, int, int]] = []
+    if wildcards:
+        # The pattern is the query word with its * / ? intact, and it must be
+        # compared with the folded surface form.  Comparing it with a stemmed
+        # token key (the old code) lost the wildcard and matched nothing.
+        fold_fn = db.fold_case if case_only else db.fold
+        patterns = [fold_fn(w) for w in words]
+        for i, (w, cs, ce) in enumerate(toks):
+            if any(_wild_match(p, [fold_fn(w)]) for p in patterns):
+                out.append((i, cs, ce - cs))
+        return out
+    if case_only:
+        # Match case must not go through db.fold(): that lowercases both the
+        # needle and the token, so "God" matched "god" and the toggle did
+        # nothing.  fold_case keeps punctuation/diacritic folding but not case.
+        kset = {db.fold_case(w) for w in words}
+        for i, (w, cs, ce) in enumerate(toks):
+            if db.fold_case(w) in kset:
+                out.append((i, cs, ce - cs))
+        return out
     keys = [db.fold(w) for w in words] if fold_only else words
     kset = set(keys)
     for i, (w, cs, ce) in enumerate(toks):
@@ -1988,10 +2045,7 @@ def _positions(text: str, words: list[str], *, fold_only: bool = False,
                 out.append((i, cs, ce - cs))
             continue
         k = db.token_key(w)
-        if wildcards and ("*" in k or "?" in k):
-            if _wild_match(k, keys):
-                out.append((i, cs, ce - cs))
-        elif k in kset:
+        if k in kset:
             out.append((i, cs, ce - cs))
     return out
 
@@ -2054,7 +2108,10 @@ def _term_match(term: Term, text: str, *, match_case: bool,
     tkey = f"{key}|t" if key else ""
     if term.field in ("heading", "title"):
         # field: scoping -- the term is looked for in the tagged heading only
-        got = _positions(title, term.words or [], wildcards=term.wildcards)
+        got = _positions(title,
+                         (term.wild_patterns if term.wildcards
+                          else term.words or []),
+                         wildcards=term.wildcards)
         return [(0, h[1], h[2]) for h in got]
     hits: list[tuple[int, int, int]] = []
     # The unit's title is searchable too: FTS5 indexes it, and a hymn whose
@@ -2113,32 +2170,38 @@ def _term_match(term: Term, text: str, *, match_case: bool,
     # here.  Adding the possessive forms to the exact pass puts all three on the
     # same side instead of leaving a known disagreement in place.
     exact_needles = [w for f in forms for w in (f, f + "'s", f + "\u2019s")]
-    if match_case and not match_all_forms:
-        for w in exact_needles:
-            hits += _positions(text, [w], fold_only=True, key=key, toks=toks)
+    # `forms` is folded for FTS, so it cannot carry the case the reader typed.
+    # Match case uses the surface tokens captured at parse time instead.
+    surface = term.raw_surface or [w for w, _a, _b in db.words(term.text)]
+    case_needles = [w for f in surface for w in (f, f + "'s", f + "\u2019s")]
+    if term.wildcards:
+        for w in (term.wild_patterns or [term.text]):
+            hits += _positions(text, [w], wildcards=True, case_only=match_case,
+                               key=key, toks=toks)
+    elif match_case and not match_all_forms:
+        for w in case_needles:
+            hits += _positions(text, [w], case_only=True, key=key, toks=toks)
     elif match_all_forms:
         for w in form_stems:
             hits += _positions(text, [w], fold_only=False,
                               key=key, toks=toks)
-    elif term.wildcards:
-        # A wildcard needle is a pattern, not a word, so it goes down the
-        # stem-comparing path where `_wild_match` can apply it.
-        for w in forms:
-            hits += _positions(text, [db.fold(w)], wildcards=True, key=key,
-                               toks=toks)
     else:
         for w in exact_needles:
             hits += _positions(text, [w], fold_only=True, key=key, toks=toks)
     if title:
-        for w in (exact_needles if not (term.wildcards or match_all_forms)
-                  else forms):
+        title_needles = (term.wild_patterns if term.wildcards else
+                         case_needles if match_case and not match_all_forms else
+                         exact_needles if not match_all_forms else forms)
+        for w in title_needles:
             if term.wildcards:
-                th = _positions(title, [db.fold(w)], wildcards=True,
-                                key=tkey)
+                th = _positions(title, [w], wildcards=True,
+                                case_only=match_case, key=tkey)
             elif match_all_forms:
                 # The stem, not the stem of the stem: see `form_stems`.
                 th = _positions(title, [db.stem(db.fold(w)) if term.raw else w],
                                 key=tkey)
+            elif match_case and not match_all_forms:
+                th = _positions(title, [w], case_only=True, key=tkey)
             else:
                 th = _positions(title, [w], fold_only=True, key=tkey)
             for h in th:
@@ -2583,7 +2646,6 @@ def _snippet(row, query: Query, opts: SearchOpts, key: str = "") -> tuple[str, s
 
 
 def _context(m: Module, row, n: int) -> list[dict]:
-    from . import library as lib
     conn = db.connect()
     out = []
     if m.reader == "verse" and row["book"]:
@@ -2764,20 +2826,6 @@ def idf(term: str) -> float:
     return math.log(1.0 + (n - df + 0.5) / (df + 0.5))
 
 
-def _term_positions(toks: list, wanted: set[str]) -> dict[str, list[int]]:
-    """Folded-token positions for every wanted term, in one pass.
-
-    One tokenisation per hit rather than one per term: a candidate that matched
-    six query terms should cost one walk of its text, not six.
-    """
-    out: dict[str, list[int]] = {}
-    if not wanted:
-        return out
-    for i, (w, _cs, _cl) in enumerate(toks):
-        f = db.fold(w)
-        if f in wanted:
-            out.setdefault(f, []).append(i)
-    return out
 
 
 def _proximity_bonus(pos: dict[str, list[int]]) -> float:

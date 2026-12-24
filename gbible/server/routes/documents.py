@@ -23,15 +23,6 @@ def _clipping(parts, q):
     return _ok(clippings=docs.clippings())
 
 
-@endpoint("quotations")
-def _quotations(parts, q):
-    try:
-        lim = int(q.get("limit") or 8)
-    except ValueError:
-        lim = 8
-    return _ok(**docs.quotations(q.get("q", ""), lim))
-
-
 @endpoint("questions")
 def _questions(parts, q):
     return _ok(**docs.study_questions(q.get("ref", "")))

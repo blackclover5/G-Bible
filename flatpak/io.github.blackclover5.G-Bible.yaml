@@ -15,6 +15,11 @@ finish-args:
   # WebKit's GStreamer backend needs the session audio server to make any
   # sound. Without this the WAV is synthesised correctly but nothing is heard.
   - --socket=pulseaudio
+  # WebKitGTK's speechSynthesis talks to speech-dispatcher through a socket in
+  # XDG_RUNTIME_DIR. Without this the object exists but getVoices() is empty.
+  # The host still has to run speech-dispatcher; the bundled local voice does
+  # not depend on it and is the reliable choice in a sandbox.
+  - --filesystem=xdg-run/speech-dispatcher
   - --device=dri
   # Shared study folders and a reader's local audio live in the real home.
   # Without this the sandbox sees only its private XDG_DATA_HOME, so a

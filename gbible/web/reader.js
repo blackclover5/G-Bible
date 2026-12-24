@@ -343,6 +343,8 @@ const Reader = {
             document.querySelectorAll('.verse.selected').forEach(x => x.classList.remove('selected'));
             sp.classList.add('selected');
             sp.setAttribute('aria-pressed', 'true');
+            if (typeof Study !== 'undefined' && Study.followPanes)
+              Study.followPanes(it.label, p.id);
             toast('Selected ' + it.label);
           }
         };
@@ -376,6 +378,12 @@ const Reader = {
         };
         Reader.decorate(sp, m, it);
         Highlights.mark(sp, m.id, it.key, it.extra && it.extra.osis);
+        /* A commentary/article verse can hold a whole essay. Mark its
+         * sentences so read-aloud moves through it sentence by sentence,
+         * exactly as it moves verse by verse in a Bible. */
+        if (!m.is_bible && typeof Speech !== 'undefined' && Speech._chunks) {
+          this.markSentences(sp, it.key, Speech._chunks(it.text || ''));
+        }
         /* A tagged verse says so.  A tag the reader cannot see is a tag they
          * will forget, and the point of tagging a passage rather than
          * highlighting it is that the tag outlives the translation. */
@@ -1188,6 +1196,75 @@ const Reader = {
     await Workspace.propagate(p);
   },
 
+  /* Give each speakable sentence its own element in a non-Bible verse pane.
+   *
+   * Adam Clarke and other verse-anchored commentaries are reader='verse' too,
+   * but one item holds the whole comment on a verse. Read aloud splits those
+   * into sentences; without sentence elements the voice marker could only
+   * light up the entire verse again. Bibles never get these spans -- their
+   * verses are already the right unit. */
+  markSentences(root, key, pieces) {
+    if (!root || !pieces || pieces.length < 2) return;
+    const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
+    const raw = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue) continue;
+      if (node.parentElement && node.parentElement.closest('a.vnum')) continue;
+      for (let i = 0; i < node.nodeValue.length; i++) {
+        raw.push({ node, offset: i, ch: node.nodeValue[i] });
+      }
+    }
+    let stream = '';
+    const spans = [];
+    raw.forEach((ch, i) => {
+      if (/\s/.test(ch.ch)) {
+        if (stream && stream[stream.length - 1] === ' ') {
+          spans[spans.length - 1].end = i + 1;
+          return;
+        }
+        stream += ' ';
+      } else {
+        stream += ch.ch;
+      }
+      spans.push({ start: i, end: i + 1 });
+    });
+    const lower = stream.toLowerCase();
+    const found = [];
+    let at = 0;
+    pieces.forEach((piece, idx) => {
+      const q = norm(piece);
+      if (q.length < 2) return;
+      const hit = lower.indexOf(q.toLowerCase(), at);
+      if (hit < 0) return;
+      found.push({ from: spans[hit].start, to: spans[hit + q.length - 1].end,
+                   idx });
+      at = hit + q.length;
+    });
+    // Work backwards: splitting a text node must not invalidate offsets for
+    // sentences that come before it in the same node.
+    found.reverse().forEach(seg => {
+      const parts = [];
+      raw.slice(seg.from, seg.to).forEach(ch => {
+        const last = parts[parts.length - 1];
+        if (last && last.node === ch.node && last.end === ch.offset) last.end++;
+        else parts.push({ node: ch.node, start: ch.offset, end: ch.offset + 1 });
+      });
+      parts.reverse().forEach(p => {
+        const n = p.node;
+        if (!n.parentNode) return;
+        if (p.end < n.nodeValue.length) n.splitText(p.end);
+        const middle = p.start > 0 ? n.splitText(p.start) : n;
+        const wrap = document.createElement('span');
+        wrap.className = 'sentence';
+        wrap.dataset.k = key + '#' + seg.idx;
+        middle.parentNode.replaceChild(wrap, middle);
+        wrap.appendChild(middle);
+      });
+    });
+  },
+
   /* Re-render every open pane.  Adding or removing a highlight has to repaint
    * the text to show it, and there is no cheaper way than a redraw. */
   async repaint() {
@@ -1403,7 +1480,12 @@ const Reader = {
   wordMenu(e, sp, m, it) {
     /* Find the word under the pointer using character position, and look up
      * its Strong's number from the verse's span table. */
-    const selection = window.getSelection ? String(window.getSelection() || '') : '';
+    // A right-click can collapse the live selection before this handler runs
+    // (WebKitGTK does), so fall back to the last real selection recorded on
+    // selectionchange.  Without it the highlight stored an empty quote and
+    // looked like it did nothing at all.
+    const selection = (window.getSelection ? String(window.getSelection() || '') : '')
+                      || S.lastSelection || '';
     const selectedText = selection.replace(/\s+/g, ' ').trim();
     const targetEl = e.target && e.target.nodeType === Node.TEXT_NODE
       ? e.target.parentElement : e.target;
@@ -1467,8 +1549,13 @@ const Reader = {
     const unitKey = it.key || '';
     const ref = it.label || '';
     /* The selection was captured before Study.wordMenu builds and focuses its
-     * context-menu buttons: focusing a button can collapse the live selection. */
-    Study.wordMenu(e.clientX, e.clientY, word, m, unitKey, ref, selectedText,
+     * context-menu buttons: focusing a button can collapse the live selection.
+     * With no text selection at all, highlight the whole verse -- the pane's
+     * own context-menu handler already did this, but the verse-span handler
+     * below stops that event, so without this fallback right-clicking a verse
+     * and choosing "Highlight selection" just asked for a selection. */
+    const highlightText = selectedText || (it && it.text) || '';
+    Study.wordMenu(e.clientX, e.clientY, word, m, unitKey, ref, highlightText,
       strongs, pos);
   },
 

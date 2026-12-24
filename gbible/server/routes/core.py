@@ -227,7 +227,7 @@ def _ai_chat(parts, q):
             smart_query=(_flag(q.get("smart_query"))
                          if "smart_query" in q else None),
             context=_ai_context(q),
-            max_sources=int(q["max_sources"]) if q.get("max_sources") else None,
+            max_sources=_source_budget(q.get("max_sources")),
             web_token=q.get("web_token", ""),
             deep_research=(_flag(q.get("deep_research"))
                            if "deep_research" in q else None),
@@ -276,7 +276,7 @@ def _ai_action(parts, q):
             scope=q.get("scope") if "scope" in q else None,
             smart_query=(_flag(q.get("smart_query"))
                          if "smart_query" in q else None),
-            max_sources=int(q["max_sources"]) if q.get("max_sources") else None,
+            max_sources=_source_budget(q.get("max_sources")),
         )
     except ai.AiError as e:
         return _ai_error(e)
@@ -317,7 +317,7 @@ def _ai_sermon(parts, q):
             provider_id=q.get("provider") or None,
             model=q.get("model") or None,
             use_library=(_flag(q["use_library"]) if "use_library" in q else None),
-            max_sources=int(q["max_sources"]) if q.get("max_sources") else None,
+            max_sources=_source_budget(q.get("max_sources")),
         )
     except ai.AiError as e:
         return _ai_error(e)
@@ -338,7 +338,7 @@ def _ai_topic(parts, q):
             question=q.get("question", "") or q.get("q", ""),
             provider_id=q.get("provider") or None,
             model=q.get("model") or None,
-            max_sources=int(q["max_sources"]) if q.get("max_sources") else None,
+            max_sources=_source_budget(q.get("max_sources")),
             module_ids=ai.guide_scope_modules(q.get("scope") or ""),
         )
     except ai.AiError as e:
@@ -362,7 +362,7 @@ def _ai_topic_questions(parts, q):
             topic=q.get("topic", ""),
             provider_id=q.get("provider") or None,
             model=q.get("model") or None,
-            max_sources=int(q["max_sources"]) if q.get("max_sources") else None,
+            max_sources=_source_budget(q.get("max_sources")),
             module_ids=ai.guide_scope_modules(q.get("scope") or ""),
         )
     except ai.AiError as e:
@@ -385,7 +385,7 @@ def _ai_fact_questions(parts, q):
             lens=q.get("lens", "") or "",
             provider_id=q.get("provider") or None,
             model=q.get("model") or None,
-            max_sources=int(q["max_sources"]) if q.get("max_sources") else None,
+            max_sources=_source_budget(q.get("max_sources")),
             module_ids=ai.guide_scope_modules(q.get("scope") or ""),
         )
     except ai.AiError as e:

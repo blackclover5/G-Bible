@@ -54,8 +54,6 @@ import re
 import threading
 from collections import OrderedDict
 
-from . import db
-
 MODEL = "en_core_web_sm"
 
 _install_hint = (
@@ -136,13 +134,11 @@ def stats() -> dict:
 # ------------------------------------------------------------------ relations
 
 #: spaCy dependency labels that mean "the object of the verb above it".
-OBJECT_DEPS = frozenset({"dobj", "obj", "iobj", "dative", "attr", "oprd"})
 SUBJECT_DEPS = frozenset({"nsubj", "nsubjpass", "csubj", "expl"})
 #: Labels that are arguments *of a preposition*, not of the verb directly.  Kept
 #: apart because "in his name" is a prepositional object and the word above
 #: "in" is the verb -- but the relation a reader wants to see is that it hangs
 #: off the verb by way of a preposition.
-PREP_OBJ_DEPS = frozenset({"pobj", "pobj", "dobj"})
 
 ROLE_LABELS = {
     "dobj": "direct object of the verb",
@@ -185,7 +181,6 @@ def role_label(dep: str) -> str:
 _REF_PREFIX = re.compile(r"^\s*(?:[1-3]?\s?[A-Za-z]+\s+)?[\d:.\-]+\s+")
 _STRONGS = re.compile(r"\b[GHD]\d{3,5}\b")
 _MORPH = re.compile(r"\b[A-Z]{1,3}\d{1,4}[a-z]?\b")
-_WORDY = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 
 def clean(text: str) -> str:

@@ -112,7 +112,7 @@ const Ai = {
       await Ai.openChat(b.dataset.open);
     });
     $$('#modal-body [data-rename]').forEach(b => b.onclick = async () => {
-      const title = prompt('Name this conversation:', (b.closest('.org-card')
+      const title = await askText('Name this conversation:', (b.closest('.org-card')
         .querySelector('b') || {}).textContent || '');
       if (!title || !title.trim()) return;
       await post('ai/chats', { action: 'rename', id: b.dataset.rename,
@@ -120,7 +120,7 @@ const Ai = {
       Ai.recent();
     });
     $$('#modal-body [data-del]').forEach(b => b.onclick = async () => {
-      if (!confirm('Delete this conversation? It cannot be recovered.')) return;
+      if (!await askYes('Delete this conversation? It cannot be recovered.')) return;
       await post('ai/chats', { action: 'delete', id: b.dataset.del });
       if (b.dataset.del === Ai.chatId) {
         Ai.chatId = '';
@@ -1010,7 +1010,7 @@ const Ai = {
   /* Translate asks for its target first, because "Arabic" and "Hebrew" are not
    * things to guess at from the text. */
   async translateText(text, label) {
-    const target = prompt('Translate into which language?', 'English');
+    const target = await askText('Translate into which language?', 'English');
     if (!target || !target.trim()) return;
     return Ai.ask('translate', text, label, target.trim());
   },
@@ -1325,6 +1325,7 @@ const Ai = {
           deep_research: req.deep_research !== undefined
             ? req.deep_research : !!((Ai.settings && Ai.settings.deep_research)),
           web_token: req.web_token || '',
+          web_approved: !!req.web_approved,
         }),
       });
       if (!r.ok) {
@@ -1645,7 +1646,7 @@ const AiSettings = {
     body.appendChild(el('div', 'n', 'Assistant installation'));
     const offBtn = el('button', 'btn danger', 'Disable AI Assistant');
     offBtn.onclick = async () => {
-      if (!confirm('Disable the AI Assistant? Its controls will disappear '
+      if (!await askYes('Disable the AI Assistant? Its controls will disappear '
                    + 'from the app. Conversations and provider keys are kept; '
                    + 'you can enable it again here later.')) return;
       const r = await post('ai/setup/disable', {});
@@ -1760,7 +1761,7 @@ const AiSettings = {
       clear.title = 'Erase the record. It stays on this machine and is not sent '
         + 'anywhere, but the numbers are yours to clear.';
       clear.onclick = async () => {
-        if (!confirm('Forget all recorded usage?')) return;
+        if (!await askYes('Forget all recorded usage?')) return;
         await post('ai/usage', { reset: true });
         toast('Usage cleared');
         this.renderUsage();

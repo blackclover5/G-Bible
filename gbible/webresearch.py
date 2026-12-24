@@ -90,7 +90,6 @@ SITES: tuple[dict, ...] = (
      "sitemap": "https://bibleproject.com/en/sitemap.xml"},
 )
 
-MAX_SITES = 3
 #: Bounded follow-up: read up to six pages, but never more than this many
 #: requests per question.  Approved sites are still allowed sites; the cap and
 #: the pause are about being a polite reader, not about distrust of the sites.
@@ -111,11 +110,6 @@ _PENDING: dict[str, dict] = {}
 _DONE: dict[str, dict] = {}
 _SESSION: dict[str, bool] = {"allowed": False}
 _INDEX: dict[str, tuple[float, list[str]]] = {}
-
-_HOST = re.compile(
-    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
-
 
 # --------------------------------------------------------------------------
 # Short-lived consent: memory only and consumed by the next plan.
@@ -142,9 +136,9 @@ def _choose_sites(query: str) -> list[dict]:
         score = sum(1 for t in s["topics"] if t in q)
         scored.append((score, s))
     scored.sort(key=lambda x: -x[0])
-    # There are only four sites.  Rank them so the most relevant is tried
-    # first, but try all of them: a good page from a "lower ranked" site is
-    # still better than no page at all.
+    # The site list is short.  Rank them so the most relevant is tried first,
+    # but try all of them: a good page from a "lower ranked" site is still
+    # better than no page at all.
     return [s for _score, s in scored]
 
 

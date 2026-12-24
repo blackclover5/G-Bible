@@ -40,7 +40,7 @@ const Canvas = {
     this._wired = true;
     $('#cv-board').onchange = (e) => this.open(e.target.value);
     $('#cv-newboard').onclick = async () => {
-      const name = prompt('Board name:', 'New study');
+      const name = await askText('Board name:', 'New study');
       if (!name) return;
       const r = await post('canvas/board', { action: 'create', name });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not create the board.', 'err'); return; }
@@ -49,7 +49,7 @@ const Canvas = {
     $('#cv-renameboard').onclick = async () => {
       if (!this.board) return;
       const b = this.boards.find(x => x.id === this.board);
-      const name = prompt('Rename board:', b ? b.name : 'Board');
+      const name = await askText('Rename board:', b ? b.name : 'Board');
       if (!name) return;
       const r = await post('canvas/board', { action: 'rename',
         board: this.board, name });
@@ -57,7 +57,7 @@ const Canvas = {
       this.load();
     };
     $('#cv-delboard').onclick = async () => {
-      if (!this.board || !confirm('Delete this board and its cards?')) return;
+      if (!this.board || !await askYes('Delete this board and its cards?')) return;
       const r = await post('canvas/board', { action: 'remove', board: this.board });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the board.', 'err'); return; }
       this.board = null;
@@ -66,8 +66,8 @@ const Canvas = {
     };
     $('#cv-addtext').onclick = () => this.addNode('text');
     $('#cv-addheading').onclick = () => this.addNode('heading');
-    $('#cv-addverse').onclick = () => {
-      const ref = prompt('Passage reference (e.g. John 3:16):', '');
+    $('#cv-addverse').onclick = async () => {
+      const ref = await askText('Passage reference (e.g. John 3:16):', '');
       if (!ref) return;
       this.addNode('verse', ref);
     };
@@ -153,9 +153,9 @@ const Canvas = {
     this.render();
   },
 
-  deleteCard(n) {
+  async deleteCard(n) {
     if (!n) { toast('Select a card first.', 'warn'); return; }
-    if (!confirm('Delete this card and its links?')) return;
+    if (!await askYes('Delete this card and its links?')) return;
     this.nodes = this.nodes.filter(x => x !== n);
     this.edges = this.edges.filter(e => e.from !== n.id && e.to !== n.id);
     if (this.selected === n) this.selected = null;

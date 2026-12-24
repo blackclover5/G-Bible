@@ -48,11 +48,10 @@ rather than a caveat.
 
 from __future__ import annotations
 
-import json
 import re
 import time
 
-from . import db, taxonomy
+from . import db
 
 # --------------------------------------------------------------- styles ---
 
@@ -365,21 +364,6 @@ def _sentences(*parts: str) -> str:
     return " ".join(out)
 
 
-def _end(parts: list[str]) -> str:
-    """Join parts and end with exactly one period.
-
-    Assembling "n.d." and then adding a full stop of your own is how a citation
-    ends up printed as "n.d..".
-    """
-    out = ""
-    for x in parts:
-        x = x.strip()
-        if not x:
-            continue
-        out = (out + " " + x) if out else x
-    if not out:
-        return ""
-    return out if out.endswith(".") else out + "."
 
 
 def _year_for(meta: dict) -> str:

@@ -801,40 +801,6 @@ const Study = {
     await render();
   },
 
-  async openReferenceScanner() {
-    modal('Reference Scanner', '<div class="st-loading">Paste text…</div>',
-      [{ label: 'Close', cls: 'btn' }]);
-    let text = '';
-    const render = async () => {
-      const seq = ++this._scanSeq;
-      const r = await api('reference/scan', { text });
-      if (seq !== this._scanSeq) return;
-      let h = '<div style="margin:6px 0"><textarea id="rs-text" rows="6" style="width:100%" placeholder="Paste a paragraph containing Bible references…">' + esc(text) + '</textarea>'
-        + '<button class="btn" id="rs-go" style="margin-top:6px">Scan</button></div>';
-      if (!r || r.ok === false) {
-        h += '<div class="warn">' + esc((r && r.error) || 'Could not scan that text.') + '</div>';
-      } else {
-        const refs = r.refs || [];
-        h += '<div class="tiny muted">' + refs.length + ' reference'
-          + (refs.length === 1 ? '' : 's') + ' found.</div>'
-          + '<div class="st-body" style="max-height:40vh;overflow:auto;margin-top:8px">';
-        refs.forEach(x => {
-          h += '<div class="st-note"><div class="st-t">' + esc(x.label) + '</div>'
-            + '<div class="tiny"><a href="#" data-ref="' + esc(x.label) + '">Open passage</a></div></div>';
-        });
-        if (!refs.length) h += '<div class="tiny muted">No references found.</div>';
-        h += '</div>';
-      }
-      $('#modal-body').innerHTML = h;
-      const ta = $('#rs-text');
-      ta.oninput = () => { text = ta.value; };
-      $('#rs-go').onclick = () => { text = ta.value; render(); };
-      // No blur re-render: it replaced the result links before a click could land.
-    };
-    // initial with empty text
-    await render();
-  },
-
   async openNamesForGod() {
     modal('Names for God', '<div class="st-loading">Loading…</div>',
       [{ label: 'Close', cls: 'btn' }]);
@@ -859,40 +825,6 @@ const Study = {
       a.onclick = (e) => { e.preventDefault(); Study.openFact(a.dataset.fact); };
     });
     this.wire($('#modal-body'));
-  },
-
-  async openSenseSearch() {
-    modal('Sense Search', '<div class="st-loading">…</div>',
-      [{ label: 'Close', cls: 'btn' }]);
-    let concept = '';
-    const seq = ++this._senseSeq;
-    const run = async () => {
-      const r = await api('study/sensesearch', { q: concept });
-      if (seq !== this._senseSeq) return;
-      let h = '<div style="margin:6px 0;display:flex;gap:6px">'
-        + '<input id="ss-q" type="search" placeholder="concept, e.g. love, covenant" value="' + esc(concept) + '" style="flex:1">'
-        + '<button class="btn" id="ss-go">Search</button></div>';
-      if (!r.ok) {
-        h += '<div class="st-body">' + esc(r.error || 'Failed') + '</div>';
-      } else {
-        h += '<div class="tiny muted">' + esc(r.note || '') + '</div>';
-        h += '<div class="tiny muted" style="margin:4px 0">Strong\'s: ' + (r.numbers || []).join(', ') + '</div>';
-        h += '<div class="st-body" style="max-height:50vh;overflow:auto;margin-top:6px">';
-        (r.verses || []).forEach(v => {
-          h += '<div class="st-note"><div class="st-t">' + esc(v.ref) + '</div>'
-            + '<div class="st-body">' + esc(v.text) + '</div>'
-            + '<div class="tiny"><a href="#" data-ref="' + esc(v.ref) + '">Open</a></div></div>';
-        });
-        if (!(r.verses || []).length) h += '<div class="tiny muted">No verses.</div>';
-        h += '</div>';
-      }
-      $('#modal-body').innerHTML = h;
-      const inp = $('#ss-q');
-      inp.onkeydown = (e) => { if (e.key === 'Enter') { concept = inp.value; run(); } };
-      $('#ss-go').onclick = () => { concept = inp.value; run(); };
-      inp.focus();
-    };
-    await run();
   },
 
   /* Inline search: find a word inside the resource that is open in a pane.
@@ -1889,7 +1821,7 @@ body.innerHTML = h;
       if (here && !here.preset) {
         const del = el('button', 'btn tiny danger', 'delete guide');
         del.onclick = async () => {
-          if (!confirm('Delete the guide "' + here.name + '"?')) return;
+          if (!await askYes('Delete the guide "' + here.name + '"?')) return;
           const res = await post('guide/delete', { name: here.id });
           closeModal();
           toast(res.ok ? 'Guide deleted.'
@@ -2382,77 +2314,179 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
   },
 
   /* =============================================== New Testament use of OT */
-  _ouSeq: 0,
-
-  ouMods() {
-    // Rebuild whenever the view opens: modules can be installed or removed,
-    // and a once-only build left stale or empty selects for the session.
-    const mods = (S.modules || []).filter(m => m.type === 'Bible');
-    ['#ou-nt', '#ou-ot'].forEach((q) => {
-      const sel = $(q);
-      if (!sel) return;
-      const keep = sel.value;
-      sel.innerHTML = mods.map(m =>
-        '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
-      if (mods.some(m => m.id === keep)) sel.value = keep;
-    });
-    return mods;
+  /* The pane's toolbar, for the render helpers called from its body. */
+  _ouTools(body) {
+    return body && body.parentElement
+      ? body.parentElement.querySelector('.pane-tools') : null;
   },
 
-  async loadNtuSeOt() {
-    if (S.view !== 'ntuseot') return;
-    this.ouMods();
+  /* A workspace pane, not a separate screen: it sits beside Bibles,
+   * dictionaries and guides, so a verse can be read while its quotations are
+   * checked.  Every control is scoped to this pane by class, so several panes
+   * can show different translations or verses at the same time. */
+
+  async openNtuSeOtPane(opts) {
+    opts = opts || {};
+    return Workspace.openStudyPane(opts.tile, 'ntuseot', {
+      nt: opts.nt || '', ot: opts.ot || '',
+      ref: opts.ref || '', mode: opts.mode || 'list' });
+  },
+
+  ntuPane(tools, body, p) {
+    p.cursor = p.cursor || {};
+    const mkSel = (cls, label) => {
+      const l = el('label', 'tiny', label + ' ');
+      const s = el('select', 'ou-mod ' + cls);
+      s.setAttribute('aria-label', label + ' Bible for NT Use of OT');
+      l.appendChild(s); return l;
+    };
+    tools.appendChild(mkSel('ou-nt', 'NT'));
+    tools.appendChild(mkSel('ou-ot', 'OT'));
+    const find = el('button', 'btn tiny ou-find', 'Find unlisted');
+    const back = el('button', 'btn tiny ou-back', 'Reference list');
+    const vref = el('input', 'refbox ou-vref');
+    vref.placeholder = 'e.g. Matt 1:21';
+    vref.setAttribute('aria-label', 'Verse to check');
+    const borrow = el('button', 'btn tiny ou-borrow', 'Borrowed');
+    tools.appendChild(find); tools.appendChild(back);
+    tools.appendChild(vref); tools.appendChild(borrow);
+    tools.appendChild(this.followControl(p));
+
+    const save = () => { if (Reader.saveNow) Reader.saveNow(p); };
+    const setMode = (mode) => {
+      p.cursor.mode = mode; save(); this.ntuRender(tools, body, p);
+    };
+    [tools.querySelector('.ou-nt'), tools.querySelector('.ou-ot')].forEach(s => {
+      s.onchange = () => {
+        p.cursor.nt = tools.querySelector('.ou-nt').value;
+        p.cursor.ot = tools.querySelector('.ou-ot').value;
+        setMode('list');
+      };
+    });
+    find.onclick = () => setMode('unlisted');
+    back.onclick = () => setMode('list');
+    borrow.onclick = () => {
+      const ref = vref.value.trim();
+      if (!ref) { toast('Type a verse first.', 'warn'); return; }
+      p.cursor.ref = ref; setMode('verse');
+    };
+    vref.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); borrow.click(); } };
+    this.ntuRender(tools, body, p);
+  },
+
+  async ntuRender(tools, body, p) {
+    const seq = (body._ouSeq || 0) + 1;
+    body._ouSeq = seq;
     /* Ask the server which installed Bibles actually carry both testaments,
      * rather than guessing from a name or a unit count. */
     const cap = await api('ntuseot/modules');
+    if (body._ouSeq !== seq) return;
     const usable = ((cap && cap.both) || []).map(m => m.id);
-    if (usable.length) {
-      if (!usable.includes($('#ou-nt').value)) $('#ou-nt').value = usable[0];
-      if (!usable.includes($('#ou-ot').value)) $('#ou-ot').value = usable[0];
-      if (this._ouWantModule && usable.includes(this._ouWantModule)) {
-        $('#ou-nt').value = this._ouWantModule;
-        $('#ou-ot').value = this._ouWantModule;
-      }
+    const opts = usable.length
+      ? usable : (S.modules || []).filter(m => m.type === 'Bible').map(m => m.id);
+    const ntSel = tools.querySelector('.ou-nt'), otSel = tools.querySelector('.ou-ot');
+    const fill = (sel, want) => {
+      const keep = want && opts.includes(want) ? want
+        : (opts.includes(sel.value) ? sel.value : (opts[0] || ''));
+      sel.innerHTML = opts.map(id => {
+        const m = modById(id);
+        return '<option value="' + esc(id) + '">' + esc(m ? m.name : id) + '</option>';
+      }).join('');
+      if (keep) sel.value = keep;
+      return keep;
+    };
+    p.cursor.nt = fill(ntSel, p.cursor.nt);
+    p.cursor.ot = fill(otSel, p.cursor.ot);
+    tools.querySelector('.ou-back').hidden = p.cursor.mode !== 'unlisted'
+      && p.cursor.mode !== 'verse';
+    tools.querySelector('.ou-find').hidden = p.cursor.mode === 'unlisted';
+    const vref = tools.querySelector('.ou-vref');
+    if (p.cursor.ref && !vref.value) vref.value = p.cursor.ref;
+    const nt = p.cursor.nt, ot = p.cursor.ot;
+    if (!nt || !ot) {
+      body.innerHTML = '<div class="empty">No installed Bible carries both '
+        + 'testaments, so there is nothing to compare.</div>';
+      return;
     }
-    if (this._ouWantRef && $('#ou-vref')) $('#ou-vref').value = this._ouWantRef;
-    this._ouWantRef = ''; this._ouWantModule = '';
-    const nt = $('#ou-nt').value, ot = $('#ou-ot').value;
-    const host = $('#ou-results');
-    host.innerHTML = '<div class="loading">Checking every reference against the text…</div>';
-    const seq = ++this._ouSeq;
-    const r = await api('ntuseot/list', { nt, ot });
-    if (seq !== this._ouSeq) return;
-    host.innerHTML = '';
-    if (!r.ok) { host.appendChild(el('div', 'warn', esc(r.error))); return; }
-    $('#ou-head').innerHTML = esc(r.nt) + ' / ' + esc(r.ot)
-      + ' · ' + r.verified_count + ' verified quotations · '
-      + r.allusion_count + ' allusions · ' + r.listed + ' references checked';
-    (r.notes || []).forEach(n => host.appendChild(el('div', 'notice', esc(n))));
+    if (p.cursor.mode === 'unlisted') return this.ntuUnlisted(body, p, nt, ot, seq);
+    if (p.cursor.mode === 'verse') return this.ntuBorrowed(body, p, nt, ot, seq);
+    return this.ntuList(body, p, nt, ot, seq);
+  },
 
+  /* Render one side of a comparison as verse lines, with the words that
+   * carried the match marked.  Long ranges start collapsed so a five-chapter
+   * passage does not bury the rest of the pane; "Show all" opens it in place. */
+  ntuPassage(verses, label, shared, total) {
+    const set = new Set((shared || []).map(w => String(w).toLowerCase()));
+    const mark = (s) => String(s || '').split(/([^\W\d_]+(?:['\u2019][^\W\d_]+)*)/u)
+      .map(part => {
+        const h = esc(part);
+        return set.has(part.toLowerCase()) ? '<mark>' + h + '</mark>' : h;
+      }).join('');
+    const list = (verses && verses.length) ? verses : [{ label, text: label }];
+    const lim = list.length > 3 ? 2 : list.length;
+    let h = '<div class="ou-verse-list">'
+      + list.map((v, i) => '<div class="ou-verse'
+          + (i >= lim ? ' ou-extra' : '') + '"'
+          + (i >= lim ? ' hidden' : '')
+          + '><span class="vnum">' + esc(v.label) + '</span>'
+          + mark(v.text) + '</div>').join('')
+      + '</div>';
+    if (total && total > list.length) {
+      const more = total - list.length;
+      h += '<div class="tiny muted">… ' + more + ' more verse'
+        + (more === 1 ? '' : 's') + ' in this passage</div>';
+    }
+    if (list.length > lim) {
+      h += '<button type="button" class="btn tiny ou-more">Show all '
+        + list.length + ' verses</button>';
+    }
+    return h;
+  },
+
+  ntuWire(host) {
+    host.querySelectorAll('.ou-more').forEach(b => b.onclick = () => {
+      const col = b.closest('.ou-col') || b.parentElement;
+      const extras = Array.from(col.querySelectorAll('.ou-extra'));
+      const open = !!(extras.length && extras[0].hidden);
+      extras.forEach(x => { x.hidden = !open; });
+      b.textContent = open ? 'Show fewer verses' : 'Show all verses';
+    });
+    host.querySelectorAll('a.ou-ref').forEach(a => a.onclick = (e) => {
+      e.preventDefault();
+      Reader.openRefAnywhere(a.textContent);
+    });
+  },
+
+  async ntuList(body, p, nt, ot, seq) {
+    body.innerHTML = '<div class="loading">Checking every reference against the text…</div>';
+    const r = await api('ntuseot/list', { nt, ot });
+    if (body._ouSeq !== seq) return;
+    body.innerHTML = '';
+    if (!r.ok) { body.appendChild(el('div', 'warn', esc(r.error))); return; }
+    body.appendChild(el('div', 'ou-head', esc(r.nt) + ' / ' + esc(r.ot)
+      + ' · ' + r.verified_count + ' verified quotations · '
+      + r.allusion_count + ' allusions · ' + r.listed + ' references checked'));
+    (r.notes || []).forEach(n => body.appendChild(el('div', 'notice', esc(n))));
     if (r.unverified && r.unverified.length) {
       const d = el('div', 'notice');
       d.innerHTML = '<b>' + r.unverified_count + ' references were rejected</b> and are '
         + 'not shown: ' + r.unverified
           .map(u => esc(u.nt + ' → ' + u.ot)).join(', ');
-      host.appendChild(d);
+      body.appendChild(d);
     }
-
     const section = (title, rows, cls) => {
       if (!rows.length) return;
-      host.appendChild(el('h3', '', esc(title) + ' (' + rows.length + ')'));
+      body.appendChild(el('h3', '', esc(title) + ' (' + rows.length + ')'));
       const box = el('div', 'ou-list');
       rows.forEach(q => {
         const row = el('div', 'ou-item ' + cls);
         const head = el('div', 'ou-h');
-        const a = el('a', 'ref', q.nt_label);
-        a.href = '#';
-        a.onclick = (e) => { e.preventDefault(); Reader.openRefAnywhere(q.nt_label); };
-        head.appendChild(a);
+        const a = el('a', 'ref ou-ref', q.nt_label);
+        a.href = '#'; head.appendChild(a);
         head.appendChild(el('span', 'arrow', '→'));
-        const b = el('a', 'ref', q.ot_label);
-        b.href = '#';
-        b.onclick = (e) => { e.preventDefault(); Reader.openRefAnywhere(q.ot_label); };
-        head.appendChild(b);
+        const b = el('a', 'ref ou-ref', q.ot_label);
+        b.href = '#'; head.appendChild(b);
         /* Base this on shared passages, not on `run`.  An allusion can still
          * share a single word in order -- "1 words in order" is not an
          * explanation of why it is not a quotation. */
@@ -2469,130 +2503,571 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
         }
         row.appendChild(head);
         const two = el('div', 'ou-two');
-        two.innerHTML = '<div><span class="lab">'
-          + esc(q.nt_label) + '</span> ' + esc(q.nt_text) + '</div>'
-          + '<div><span class="lab">' + esc(q.ot_label) + '</span> ' + esc(q.ot_text) + '</div>';
+        const shared = q.shared_words || [];
+        two.innerHTML = '<div class="ou-col"><div class="cap">'
+          + esc(q.nt_label) + '</div>'
+          + this.ntuPassage(q.nt_verses, q.nt_label, shared, q.nt_verse_total)
+          + '</div><div class="ou-col"><div class="cap">'
+          + esc(q.ot_label) + '</div>'
+          + this.ntuPassage(q.ot_verses, q.ot_label, shared, q.ot_verse_total)
+          + '</div>';
         row.appendChild(two);
         box.appendChild(row);
       });
-      host.appendChild(box);
+      body.appendChild(box);
     };
     section('Quotations — the two verses share wording', r.quotations, 'q');
     section('Allusions — a real reference, but these translations word it differently',
             r.allusions, 'a');
-    host.appendChild(el('div', 'st-tools', ''
-      + '<button class="btn" id="ou-find">Find unlisted matches</button>'
-      + '<button class="btn" id="ou-verse">What does this verse borrow?</button>'
-      + '<input type="search" id="ou-vref" placeholder="e.g. Matt 1:21"'
-      + ' style="width:130px">'
+    body.appendChild(el('div', 'st-tools', ''
+      + '<button class="btn ou-find-in">Find unlisted matches</button>'
+      + '<button class="btn ou-borrow-in">What does this verse borrow?</button>'
       + '<span class="tiny muted">Unlisted matches are verses that share '
       + 'wording with the Old Testament but are not on the reference list. '
       + 'They are candidates, not findings.</span>'));
-    $('#ou-find').onclick = () => this.unlisted(nt, ot);
-    $('#ou-verse').onclick = () => this.borrowed(nt, ot);
-    $('#ou-vref').onkeydown = (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); this.borrowed(nt, ot); }
+    body.querySelector('.ou-find-in').onclick = () => {
+      p.cursor.mode = 'unlisted'; if (Reader.saveNow) Reader.saveNow(p);
+      this.ntuRender(this._ouTools(body), body, p);
     };
+    body.querySelector('.ou-borrow-in').onclick = () => {
+      const ref = this._ouTools(body).querySelector('.ou-vref').value.trim();
+      if (!ref) { toast('Type a verse in the pane toolbar first.', 'warn'); return; }
+      p.cursor.ref = ref; p.cursor.mode = 'verse';
+      if (Reader.saveNow) Reader.saveNow(p);
+      this.ntuRender(this._ouTools(body), body, p);
+    };
+    this.ntuWire(body);
   },
 
   /* The reference list is a list.  This is the text: which New Testament
    * verses share wording with an Old Testament verse whether or not anybody
    * wrote the link down.  Every row carries its evidence so a candidate can
    * be judged, and the heading says plainly that it is a candidate. */
-  async unlisted(nt, ot) {
-    const host = $('#ou-results');
-    const prev = host.innerHTML;
-    host.innerHTML = '<div class="loading">Comparing the two testaments…</div>';
+  async ntuUnlisted(body, p, nt, ot, seq) {
+    body.innerHTML = '<div class="loading">Comparing the two testaments…</div>';
     const r = await api('ntuseot/find', { nt, ot, min_hits: 2, limit: 300 });
+    if (body._ouSeq !== seq) return;
     if (!r.ok) {
-      host.innerHTML = prev;
-      toast(r.error || 'Could not compare them.', 'err');
+      body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>';
       return;
     }
-    /* The endpoint's key is `verses`, with the total in `verse_count` and a
-     * `truncated` flag when the window cut it short. */
     const rows = r.verses || [];
-    if (!rows.length) {
-      host.innerHTML = prev;
-      toast('No New Testament verse shares Old Testament wording beyond what '
-        + 'the reference list already records.', '');
-      return;
-    }
-    host.innerHTML = '<div class="st-tools"><button class="btn" id="ou-back">'
-      + '← Back to the reference list</button><span class="tiny muted">'
+    body.innerHTML = '<div class="ou-head">'
       + rows.length + ' verse' + (rows.length === 1 ? '' : 's')
       + (r.truncated ? ' (' + (r.verses || []).length + ' of ' + r.verse_count + ' shown)' : '')
       + ' share wording with the Old Testament and are not on the list. '
-      + 'A candidate is not a quotation: read it before you use it.'
-      /* Parenthesised. Written as `... + cond ? a : b` this parses as
-       * `(... + cond) ? a : b`, so the entire header becomes the *condition*
-       * and innerHTML is assigned just the note -- which is exactly what
-       * happened: a panel containing one sentence of prose and no results. */
-      + ((r.notes || []).length ? ' ' + esc(r.notes[0]) : '')
-      + '</span></div>'
-      + rows.map(x => {
+      + 'A candidate is not a quotation: read it before you use it.</div>'
+      + (rows.length ? rows.map(x => {
         const q = (x.quotes || [])[0] || {};
         return '<div class="ou-item a"><div class="ou-h">'
-          + '<a class="ref" href="#">' + esc(x.label) + '</a>'
+          + '<a class="ref ou-ref" href="#">' + esc(x.label) + '</a>'
           + '<span class="tiny muted">' + (x.run || 0) + ' words in order · '
           + (x.windows || 0) + ' windows · score ' + esc(x.score)
           + (q.ot_label ? ' · from ' + esc(q.ot_label) : '') + '</span></div>'
-          + '<div class="ou-two"><div>' + esc(x.text) + '</div>'
-          + (q.ot_text ? '<div><span class="lab">' + esc(q.ot_label || '')
-            + '</span> ' + esc(q.ot_text) + '</div>' : '') + '</div>'
+          + '<div class="ou-two">'
+          + '<div class="ou-col"><div class="cap">NT</div>'
+          + this.ntuPassage(null, x.label, x.shared || []) + '</div>'
+          + (q.ot_text ? '<div class="ou-col"><div class="cap">'
+            + esc(q.ot_label || '') + '</div>'
+            + this.ntuPassage(null, q.ot_label || '', x.shared || []) + '</div>' : '')
+          + '</div>'
           + ((x.shared || []).length ? '<div class="tiny muted">shared: '
             + esc(x.shared.join(', ')) + '</div>' : '')
           + '</div>';
-      }).join('')
-      + (r.notes || []).slice(1).map(n => '<div class="tiny muted"'
+      }).join('') : '<div class="empty">No unlisted matches found.</div>')
+      + (r.notes || []).map(n => '<div class="tiny muted"'
         + ' style="margin-top:8px">' + esc(n) + '</div>').join('');
-    $('#ou-back').onclick = () => this.loadNtuSeOt();
-    host.querySelectorAll('a.ref').forEach(a => a.onclick = (e) => {
-      e.preventDefault();
-      Reader.openRefAnywhere(a.textContent);
-    });
+    this.ntuWire(body);
   },
 
   /* One verse, and the Old Testament verses it shares wording with. */
-  async borrowed(nt, ot) {
-    const box = $('#ou-vref');
-    const ref = ((box && box.value) || '').trim();
-    if (!ref) { toast('Type a verse first.', 'warn'); return; }
+  async ntuBorrowed(body, p, nt, ot, seq) {
+    const ref = p.cursor.ref || '';
     const r = await api('ntuseot/verse', { nt, ref, ot });
-    if (!r.ok) { toast(r.error || 'Could not read that verse.', 'warn'); return; }
+    if (body._ouSeq !== seq) return;
+    if (!r.ok) { body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
     const matches = r.matches || [];
-    modal('What ' + r.ref + ' borrows',
-      '<div class="st-body">' + esc(r.text) + '</div>'
-      + '<div class="tiny muted" style="margin:6px 0">' + esc(r.module)
+    body.innerHTML = '<div class="ou-head">' + esc(r.ref) + ' · ' + esc(r.module)
       + ' against ' + esc(r.ot_module) + ' · ' + r.words + ' words · '
       + r.count + ' match' + (r.count === 1 ? '' : 'es') + '</div>'
+      + '<div class="ou-item q"><div class="ou-two"><div class="ou-col">'
+      + '<div class="cap">' + esc(r.ref) + '</div>'
+      + '<div class="ou-verse">' + esc(r.text) + '</div></div></div></div>'
       + (matches.length ? matches.map(m =>
           '<div class="ou-item a"><div class="ou-h">'
-          + '<a class="ref" href="#">' + esc(m.ot_label) + '</a>'
+          + '<a class="ref ou-ref" href="#">' + esc(m.ot_label) + '</a>'
           + '<span class="tiny muted">' + (m.run || 0) + ' words in order · '
           + (m.windows || 0) + ' windows · shared: '
           + esc((m.shared || []).join(', ')) + '</span></div>'
-          + '<div class="ou-two"><div>' + esc(m.ot_text) + '</div></div></div>')
+          + '<div class="ou-two"><div class="ou-col"><div class="cap">'
+          + esc(m.ot_label) + '</div>'
+          + this.ntuPassage(null, m.ot_label, m.shared || []) + '</div></div></div>')
           .join('') : '<div class="empty">No shared wording found.</div>')
       + (r.notes || []).map(n => '<div class="tiny muted">'
-        + esc(n) + '</div>').join(''), [{ label: 'Close', cls: 'btn' }]);
-    $$('#modal-body a.ref').forEach(a => a.onclick = (e) => {
+        + esc(n) + '</div>').join('');
+    this.ntuWire(body);
+  },
+
+  /* ============================================ Study tools as Workspace panes */
+  /* Each study tool is a small pane: its input controls live in the toolbar
+   * and its result in the body, so it can sit beside a Bible and follow the
+   * reader's passage without taking over the screen or covering the text. */
+  STUDY_TOOLS: {
+    concordance: 'Concordance',
+    infotool: 'Information tool',
+    insights: 'Insights',
+    refscan: 'Reference Scanner',
+    sensesearch: 'Sense Search',
+    popularquotes: 'Popular quotes',
+    notesverse: 'Notes on this verse',
+    search: 'Search beside the Bible',
+  },
+
+  toolLabel(p) {
+    return (p.cursor && this.STUDY_TOOLS[p.cursor.tool]) || 'Study tool';
+  },
+
+  /* A "Follow" checkbox for a study pane: when on, moving the verse in a
+   * Bible pane refreshes this pane automatically. */
+  followControl(p) {
+    const lab = el('label', 'tiny');
+    const box = el('input');
+    box.type = 'checkbox';
+    box.checked = !!p.cursor.follow;
+    box.setAttribute('aria-label', 'Follow the active verse');
+    lab.appendChild(box);
+    lab.appendChild(document.createTextNode(' follow'));
+    box.onchange = () => {
+      p.cursor.follow = box.checked;
+      if (Reader.saveNow) Reader.saveNow(p);
+    };
+    return lab;
+  },
+
+  /* Called when a linked pane moves to a verse.  Only panes with a verse
+   * field and "Follow" checked are refreshed; sourceId is skipped so a pane
+   * never re-renders itself in response to its own navigation. */
+  async followPanes(ref, sourceId) {
+    if (!ref || !S.layout) return;
+    for (const p of (S.layout.panes || []).slice()) {
+      if (!p.cursor || !p.cursor.follow || p.id === sourceId) continue;
+      let changed = false;
+      if (p.view === 'guide') {
+        if (p.cursor.ref !== ref) { p.cursor.ref = ref; changed = true; }
+      } else if (p.view === 'ntuseot') {
+        // Only the single-verse mode follows; re-running a full library
+        // classification on every verse step would be pointless work.
+        if (p.cursor.mode === 'verse' && p.cursor.ref !== ref) {
+          p.cursor.ref = ref; changed = true;
+        }
+      } else if (p.view === 'studytool') {
+        const tool = p.cursor.tool;
+        if (tool === 'concordance') {
+          const ch = chapterOf(ref);
+          if (p.cursor.ref !== ch) { p.cursor.ref = ch; changed = true; }
+        } else if (tool === 'infotool' || tool === 'insights'
+                   || tool === 'notesverse') {
+          if (p.cursor.ref !== ref) { p.cursor.ref = ref; changed = true; }
+        } else continue;
+      } else continue;
+      if (!changed) continue;
+      const pane = $('.pane[data-pane="' + p.id + '"]');
+      if (pane) await App.fillPane(pane, p);
+    }
+  },
+
+  /* Explicit "sync all panes to this verse": move linked panes and following
+   * study panes together, and leave the reader focused on the source. */
+  async syncPanesToVerse(ref, sourcePane) {
+    if (!ref || !S.layout) return;
+    if (sourcePane) {
+      sourcePane.cursor = Object.assign({}, sourcePane.cursor, { ref });
+      // propagate() moves linked panes and calls followPanes() for us.
+      await Workspace.propagate(sourcePane);
+    } else {
+      await this.followPanes(ref, '');
+    }
+    toast('Panes moved to ' + ref + '.');
+  },
+
+  async openStudyToolPane(tool, opts) {
+    opts = opts || {};
+    return Workspace.openStudyPane(opts.tile, 'studytool',
+      Object.assign({ tool }, opts));
+  },
+
+  /* One gesture from a verse: put the Bible on that verse and split the
+   * workspace so a Passage Guide, NT Use of OT and Information tool sit
+   * beside it, all following the verse. */
+  async openStudySplit(ref, moduleId) {
+    const lay = S.layout;
+    if (!lay) { toast('No workspace open.'); return; }
+    App.show('workspace');
+    const versePane = (lay.panes || []).find(p => p.is_focus
+      && modById(p.module_id) && modById(p.module_id).reader === 'verse')
+      || (lay.panes || []).find(p => modById(p.module_id)
+        && modById(p.module_id).reader === 'verse');
+    const mid = moduleId || (versePane && versePane.module_id)
+      || ((S.modules || []).find(m => m.is_bible) || {}).id || '';
+    if (versePane) await Reader.go(versePane, ref);
+
+    let tree = App.ensureTiles();
+    const baseTile = versePane ? App.tileKey(versePane.tile_id)
+      : App.leafTileIds(tree)[0];
+    if (!baseTile) return;
+    const first = App.splitTile(tree, baseTile, 'row');
+    if (!first) return;
+    const second = App.splitTile(first.tree, first.newId, 'column');
+    if (!second) return;
+    tree = second.tree;
+    S.layout.tiles = tree;
+    await post('workspace/save', {
+      id: lay.id, name: lay.name || 'Layout',
+      tiles: tree, panes: lay.panes });
+    await App.loadWorkspace();
+    await Workspace.openStudyPane(first.newId, 'guide',
+      { ref, guide: 'passage' });
+    await Workspace.openStudyPane(second.newId, 'ntuseot',
+      { mode: 'verse', ref, nt: mid, ot: mid, follow: true });
+    await Workspace.openStudyPane(second.newId, 'studytool',
+      { tool: 'infotool', ref, follow: true });
+    toast('Study panes opened for ' + ref + '.');
+  },
+
+  toolPane(tools, body, p) {
+    p.cursor = p.cursor || {};
+    const fn = this['toolPane_' + p.cursor.tool];
+    if (!fn) { body.innerHTML = '<div class="empty">Unknown study tool.</div>'; return; }
+    fn.call(this, tools, body, p);
+  },
+
+  toolWireRefs(host) {
+    host.querySelectorAll('a[data-ref]').forEach(a => a.onclick = (e) => {
       e.preventDefault();
-      closeModal();
-      App.show('workspace');
-      Reader.openRefAnywhere(a.textContent);
+      Reader.openRefAnywhere(a.dataset.ref);
     });
+  },
+
+  toolEnter(input, run) {
+    input.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); run(); } };
+  },
+
+  toolPane_concordance(tools, body, p) {
+    const sel = el('select', 'tp-mod');
+    sel.setAttribute('aria-label', 'Concordance resource');
+    const ref = el('input', 'refbox tp-ref');
+    ref.placeholder = 'John 3'; ref.setAttribute('aria-label', 'Chapter');
+    const word = el('input', 'tp-word');
+    word.placeholder = 'Word (blank: all)';
+    word.setAttribute('aria-label', 'Word to look up');
+    const go = el('button', 'btn tiny tp-go', 'Look up');
+    const lab = el('label', 'tiny');
+    const chk = el('input'); chk.type = 'checkbox';
+    lab.appendChild(chk); lab.appendChild(document.createTextNode(' tagged'));
+    tools.appendChild(sel); tools.appendChild(ref);
+    tools.appendChild(word); tools.appendChild(go); tools.appendChild(lab);
+    tools.appendChild(this.followControl(p));
+    const mods = this.concordanceMods(p.cursor.id, sel);
+    if (!mods.length) {
+      body.innerHTML = '<div class="empty">No verse-keyed resource installed.</div>';
+      return;
+    }
+    ref.value = p.cursor.ref || 'John 3';
+    word.value = p.cursor.word || '';
+    chk.checked = !!p.cursor.tagged_only;
+    const run = () => {
+      p.cursor.id = sel.value; p.cursor.ref = ref.value.trim() || 'John 3';
+      p.cursor.word = word.value.trim(); p.cursor.tagged_only = chk.checked;
+      if (Reader.saveNow) Reader.saveNow(p);
+      this.chapterConcordance(body, null, p.cursor);
+    };
+    sel.onchange = chk.onchange = go.onclick = run;
+    this.toolEnter(ref, run); this.toolEnter(word, run);
+    run();
+  },
+
+  toolPane_infotool(tools, body, p) {
+    const ref = el('input', 'refbox tp-ref');
+    ref.placeholder = 'e.g. John 3:16';
+    ref.setAttribute('aria-label', 'Reference for the Information tool');
+    const go = el('button', 'btn tiny tp-go', 'Look up');
+    tools.appendChild(ref); tools.appendChild(go);
+    tools.appendChild(this.followControl(p));
+    ref.value = p.cursor.ref || Export.ref() || 'John 3:16';
+    const run = async () => {
+      const q = ref.value.trim();
+      if (!q) return;
+      p.cursor.ref = q; if (Reader.saveNow) Reader.saveNow(p);
+      body.innerHTML = '<div class="loading">Gathering…</div>';
+      const r = await api('info-tool', { ref: q });
+      if (!r.ok) { body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
+      let h = '<div class="st-sec open"><div class="st-h">Info Tool: '
+        + esc(r.ref_label || q) + '</div>';
+      (r.verses || []).forEach(v => {
+        h += '<div class="st-note"><div class="st-t">' + esc(v.ref)
+          + '</div><div class="st-body">' + esc(v.text) + '</div></div>';
+      });
+      if ((r.strongs || []).length)
+        h += '<div class="st-sec"><div class="st-h">Strong\'s Numbers</div>'
+          + esc(r.strongs.join(', ')) + '</div>';
+      if ((r.morphology || []).length)
+        h += '<div class="st-sec"><div class="st-h">Morphology</div>'
+          + esc(r.morphology.join(', ')) + '</div>';
+      if ((r.topics || []).length)
+        h += '<div class="st-sec"><div class="st-h">Topics</div>'
+          + esc(r.topics.join(', ')) + '</div>';
+      if ((r.cross_references || []).length)
+        h += '<div class="st-sec"><div class="st-h">Cross-References</div>'
+          + r.cross_references.map(x => '<a href="#" data-ref="' + esc(x) + '">'
+            + esc(osisToRef(x)) + '</a>').join(', ') + '</div>';
+      if ((r.notes || []).length)
+        h += '<div class="st-sec"><div class="st-h">Notes</div>'
+          + r.notes.map(n => '<div class="st-body">' + esc(n) + '</div>').join('') + '</div>';
+      body.innerHTML = h;
+      this.toolWireRefs(body);
+    };
+    go.onclick = run; this.toolEnter(ref, run);
+    if (p.cursor.ref) run();
+    else body.innerHTML = '<div class="empty">Type a reference and press Enter.</div>';
+  },
+
+  toolPane_insights(tools, body, p) {
+    const ref = el('input', 'refbox tp-ref');
+    ref.placeholder = 'e.g. John 3:16';
+    ref.setAttribute('aria-label', 'Reference for Insights');
+    const go = el('button', 'btn tiny tp-go', 'Insights');
+    tools.appendChild(ref); tools.appendChild(go);
+    tools.appendChild(this.followControl(p));
+    ref.value = p.cursor.ref || Export.ref() || 'John 3:16';
+    const run = async () => {
+      const q = ref.value.trim();
+      if (!q) return;
+      p.cursor.ref = q; if (Reader.saveNow) Reader.saveNow(p);
+      body.innerHTML = '<div class="loading">Gathering…</div>';
+      const r = await api('insights', { ref: q });
+      if (!r.ok) { body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
+      let h = '<div class="st-sec open"><div class="st-h">Insights: ' + esc(r.ref) + '</div>';
+      if (!(r.sections || []).length) h += '<div class="empty">No insights for this reference.</div>';
+      (r.sections || []).forEach(s => {
+        h += '<div class="st-sec"><div class="st-h">' + esc(s.title)
+          + '</div><div class="st-body">' + esc(s.content) + '</div></div>';
+      });
+      body.innerHTML = h;
+      this.toolWireRefs(body);
+    };
+    go.onclick = run; this.toolEnter(ref, run);
+    if (p.cursor.ref) run();
+    else body.innerHTML = '<div class="empty">Type a reference and press Enter.</div>';
+  },
+
+  /* The reader's own notes and highlights for the verse in front of them.
+   * Notes are anchored to a canonical verse, so they follow across
+   * translations; highlights carry book/chapter/verse for the same reason. */
+  toolPane_notesverse(tools, body, p) {
+    const ref = el('input', 'refbox tp-ref');
+    ref.placeholder = 'e.g. John 3:16';
+    ref.setAttribute('aria-label', 'Reference for notes and highlights');
+    const go = el('button', 'btn tiny tp-go', 'Show');
+    const add = el('button', 'btn tiny tp-add', 'Add note');
+    tools.appendChild(ref); tools.appendChild(go);
+    tools.appendChild(add); tools.appendChild(this.followControl(p));
+    ref.value = p.cursor.ref || Export.ref() || 'John 3:16';
+    const mid = p.cursor.module_id || (Export.ref() && (
+      ((S.layout && S.layout.panes) || []).find(x => x.is_focus) || {}).module_id)
+      || ((S.modules || []).find(m => m.is_bible) || {}).id || '';
+    const run = async () => {
+      const q = ref.value.trim();
+      if (!q) return;
+      p.cursor.ref = q; p.cursor.module_id = mid;
+      if (Reader.saveNow) Reader.saveNow(p);
+      body.innerHTML = '<div class="loading">Gathering…</div>';
+      const rr = await api('reference', { ref: q });
+      if (!rr.ok) { body.innerHTML = '<div class="warn">'
+        + esc(rr.error || 'Not a scripture reference.') + '</div>'; return; }
+      const [na, hi] = await Promise.all([
+        api('notes/at', { id: mid, key: rr.key }),
+        api('highlights', {}),
+      ]);
+      const notes = (na && na.notes) || [];
+      const marks = ((hi && hi.highlights) || []).filter(h =>
+        h.book === rr.book && Number(h.chapter) === Number(rr.chapter)
+        && Number(h.verse) === Number(rr.verse));
+      let h = '<div class="st-sec open"><div class="st-h">'
+        + esc(rr.ref) + '</div>';
+      if (notes.length) {
+        h += notes.map(n => '<div class="st-note"><div class="st-t">'
+          + esc(n.title || '(untitled)') + '</div><div class="st-body">'
+          + esc(n.body || '') + '</div></div>').join('');
+      } else {
+        h += '<div class="tiny muted">No notes on this verse yet.</div>';
+      }
+      h += '</div><div class="st-sec open"><div class="st-h">Highlights</div>';
+      h += marks.length
+        ? marks.map(m => '<div class="st-note"><span class="hl-swatch '
+          + 'hl-swatch-' + esc(m.color || 'yellow') + '" title="'
+          + esc(m.color || 'yellow') + '"></span> <span class="st-body">'
+          + esc(m.quote || '') + '</span></div>').join('')
+        : '<div class="tiny muted">No highlights on this verse yet.</div>';
+      body.innerHTML = h + '</div>';
+    };
+    add.onclick = () => {
+      const m = modById(mid);
+      Notes.addHere(m, ref.value.trim(), ref.value.trim());
+    };
+    go.onclick = run; this.toolEnter(ref, run);
+    run();
+  },
+
+  /* A compact library search that stays beside the Bible.  Clicking a hit
+   * opens the passage in the workspace without leaving the results, and a
+   * button hands the query to the full Search view for its extra filters. */
+  toolPane_search(tools, body, p) {
+    const q = el('input', 'refbox tp-concept');
+    q.type = 'search';
+    q.placeholder = 'Words, strongs:G2316, morph:…';
+    q.setAttribute('aria-label', 'Search in this pane');
+    const go = el('button', 'btn tiny tp-go', 'Search');
+    const full = el('button', 'btn tiny tp-full', 'Full search');
+    tools.appendChild(q); tools.appendChild(go); tools.appendChild(full);
+    q.value = p.cursor.q || '';
+    full.onclick = () => {
+      const text = q.value.trim();
+      const box = $('#sq'); if (box) box.value = text;
+      App.show('search'); Search.go();
+    };
+    const run = async () => {
+      const text = q.value.trim();
+      if (!text) { body.innerHTML = '<div class="empty">Type a query and press Enter.</div>'; return; }
+      p.cursor.q = text; if (Reader.saveNow) Reader.saveNow(p);
+      body.innerHTML = '<div class="loading">Searching…</div>';
+      const opts = (S.search && S.search.opts) || {};
+      const r = await api('search', {
+        q: text, scope: opts.scope || '', match_case: !!opts.match_case,
+        match_all_forms: !!opts.match_all_forms,
+        include_resolved: opts.include_resolved ? 1 : 0,
+        context: opts.context || 0, sort: opts.sort || 'relevance',
+        limit: 100 });
+      if (!r.ok) { body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
+      const hits = r.hits || [];
+      let h = '<div class="tiny muted">' + (r.total || 0).toLocaleString()
+        + ' hit' + (r.total === 1 ? '' : 's') + ' · showing '
+        + hits.length.toLocaleString() + '</div>';
+      hits.forEach(x => {
+        h += '<div class="st-note"><div class="st-t"><a href="#" data-ref="'
+          + esc(x.label || x.key) + '">' + esc(x.label || x.key) + '</a>'
+          + ' <span class="tiny muted">' + esc(x.module_name || x.module_id || '')
+          + '</span></div><div class="st-body">' + esc(x.snippet || x.text || '')
+          + '</div></div>';
+      });
+      if (!hits.length) h += '<div class="empty">No matches.</div>';
+      body.innerHTML = h;
+      this.toolWireRefs(body);
+    };
+    go.onclick = run; this.toolEnter(q, run);
+    if (q.value.trim()) run();
+    else body.innerHTML = '<div class="empty">Type a query and press Enter.</div>';
+  },
+
+  toolPane_refscan(tools, body, p) {
+    const run = async () => {
+      const seq = (body._rsSeq || 0) + 1;
+      body._rsSeq = seq;
+      const text = (body.querySelector('.tp-text') || {}).value || '';
+      p.cursor.text = text; if (Reader.saveNow) Reader.saveNow(p);
+      const placeholder = body.querySelector('.tp-results') || body;
+      placeholder.innerHTML = '<div class="loading">Scanning…</div>';
+      const r = await api('reference/scan', { text });
+      if (body._rsSeq !== seq) return;
+      if (!r || r.ok === false) {
+        placeholder.innerHTML = '<div class="warn">'
+          + esc((r && r.error) || 'Could not scan that text.') + '</div>';
+      } else {
+        const refs = r.refs || [];
+        let h = '<div class="tiny muted">' + refs.length + ' reference'
+          + (refs.length === 1 ? '' : 's') + ' found.</div><div class="st-body">';
+        refs.forEach(x => {
+          h += '<div class="st-note"><div class="st-t">' + esc(x.label) + '</div>'
+            + '<div class="tiny"><a href="#" data-ref="' + esc(x.label)
+            + '">Open passage</a></div></div>';
+        });
+        if (!refs.length) h += '<div class="tiny muted">No references found.</div>';
+        placeholder.innerHTML = h + '</div>';
+        this.toolWireRefs(placeholder);
+      }
+    };
+    body.innerHTML = '<textarea class="tp-text" rows="6" style="width:100%"'
+      + ' placeholder="Paste a paragraph containing Bible references…"></textarea>'
+      + '<button class="btn tp-scan" style="margin-top:6px">Scan</button>'
+      + '<div class="tp-results"></div>';
+    const ta = body.querySelector('.tp-text');
+    ta.value = p.cursor.text || '';
+    body.querySelector('.tp-scan').onclick = run;
+    if (ta.value.trim()) run();
+  },
+
+  toolPane_sensesearch(tools, body, p) {
+    const q = el('input', 'tp-concept');
+    q.type = 'search';
+    q.placeholder = 'concept, e.g. love, covenant';
+    q.setAttribute('aria-label', 'Concept to search');
+    const go = el('button', 'btn tiny tp-go', 'Search');
+    tools.appendChild(q); tools.appendChild(go);
+    q.value = p.cursor.q || '';
+    const run = async () => {
+      const concept = q.value.trim();
+      if (!concept) return;
+      p.cursor.q = concept; if (Reader.saveNow) Reader.saveNow(p);
+      body.innerHTML = '<div class="loading">Searching…</div>';
+      const r = await api('study/sensesearch', { q: concept });
+      if (!r.ok) { body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
+      let h = '<div class="tiny muted">' + esc(r.note || '') + '</div>';
+      if ((r.numbers || []).length)
+        h += '<div class="tiny muted" style="margin:4px 0">Strong\'s: '
+          + esc(r.numbers.join(', ')) + '</div>';
+      (r.verses || []).forEach(v => {
+        h += '<div class="st-note"><div class="st-t">' + esc(v.ref)
+          + '</div><div class="st-body">' + esc(v.text)
+          + '</div><div class="tiny"><a href="#" data-ref="' + esc(v.ref)
+          + '">Open</a></div></div>';
+      });
+      if (!(r.verses || []).length) h += '<div class="empty">No verses.</div>';
+      body.innerHTML = h;
+      this.toolWireRefs(body);
+    };
+    go.onclick = run; this.toolEnter(q, run);
+    if (q.value.trim()) run();
+    else body.innerHTML = '<div class="empty">Type a concept and press Enter.</div>';
+  },
+
+  toolPane_popularquotes(tools, body, p) {
+    const go = el('button', 'btn tiny tp-go', 'Refresh');
+    tools.appendChild(go);
+    const run = async () => {
+      body.innerHTML = '<div class="loading">Gathering…</div>';
+      const r = await api('popular-quotes', {});
+      if (!r.ok) { body.innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
+      let h = '<div class="tiny muted">' + esc(r.metric || '') + '</div>';
+      if (!(r.quotes || []).length) h += '<div class="empty">No cross-references to rank.</div>';
+      (r.quotes || []).forEach(q => {
+        h += '<div class="st-note"><div class="st-t"><a href="#" data-ref="'
+          + esc(q.ref) + '">' + esc(q.ref) + '</a></div><div class="st-body">'
+          + esc(q.text) + '</div><div class="tiny muted">' + esc(q.count)
+          + ' cross-references' + (q.module ? ' · ' + esc(q.module) : '') + '</div></div>';
+      });
+      body.innerHTML = h;
+      this.toolWireRefs(body);
+    };
+    go.onclick = run;
+    run();
   },
 
   _cgSeq: 0,
 
-  /* Populate the resource picker, with the verse-capable resources first:
-   * a concordance over a lexicon is a list of headwords, which is true but
-   * rarely what someone opening this view wanted. */
-  concordanceMods(preferId) {
-    // Rebuild on every visit: the module list can change, and caching it once
-    // left an empty or stale picker for the rest of the session.
-    const keep = preferId || ($('#cg-mod') && $('#cg-mod').value) || '';
+  /* Populate a resource picker, with verse-capable resources first: a
+   * concordance over a lexicon is a list of headwords, which is true but
+   * rarely what someone opening this tool wanted. */
+  concordanceMods(preferId, sel) {
+    const keep = preferId || (sel && sel.value) || '';
     /* Only resources keyed by verse.  The picker listed every installed module,
      * so Strong's Exhaustive Concordance appeared in it -- and choosing it gave
      * "No words matched", because its 14,199 entries are keyed by Strong's
@@ -2604,87 +3079,71 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
       .filter(m => m.type !== 'Concordance' && m.reader !== 'article')
       .slice().sort((a, b) =>
         rank(a) - rank(b) || (a.name || '').localeCompare(b.name || ''));
-    const sel = $('#cg-mod');
-    if (!sel) return mods;
-    sel.innerHTML = mods.map(m =>
-      '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
-    const first = mods.find(m => m.id === keep)
-      || mods.find(m => m.type === 'Bible' && m.has_strongs)
-      || mods.find(m => m.type === 'Bible') || mods[0];
-    if (first) sel.value = first.id;
+    if (sel) {
+      sel.innerHTML = mods.map(m =>
+        '<option value="' + esc(m.id) + '">' + esc(m.name) + '</option>').join('');
+      const first = mods.find(m => m.id === keep)
+        || mods.find(m => m.type === 'Bible' && m.has_strongs)
+        || mods.find(m => m.type === 'Bible') || mods[0];
+      if (first) sel.value = first.id;
+    }
     return mods;
   },
 
-  async loadConcordance() {
-    if (S.view !== 'concordance') return;   // App.show() drives this
-    this.concordanceMods();
-    const id = $('#cg-mod').value;
-    const ref = ($('#cg-ref').value || 'John 3').trim();
-    const word = ($('#cg-word').value || '').trim();
-    if (!id) return;
-    $('#cg-results').innerHTML = '<div class="loading">Indexing\u2026</div>';
-    await this.openChapterConcordance(id, ref, word, $('#cg-tagged').checked);
+  /* Shared by the pane renderer.  `head` may be null when the caller shows
+   * its own heading. */
+  async chapterConcordance(body, head, opts) {
+    const seq = ++this._cgSeq;
+    body._cgSeq = seq;
+    body.innerHTML = '<div class="loading">Indexing…</div>';
+    const res = await api('concordance', {
+      id: opts.id || '', ref: opts.ref || 'John 3',
+      word: opts.word || '', tagged_only: !!opts.tagged_only });
+    if (body._cgSeq !== seq) return;
+    this.paintChapterConcordance(body, head, res);
   },
 
-  /* The concordance lives in its own view so a chapter's 149 entries can be
-   * scanned without pushing the reader out of the way. */
-  /* Named distinctly from the existing Study.openConcordance(num, offset),
-   * which pages through a Strong's lexicon article.  Two methods of the same
-   * name on one object: the later silently replaced the earlier, and this one
-   * was simply unreachable. */
-  async openChapterConcordance(moduleId, ref, word, taggedOnly) {
-    const m = modById(moduleId);
-    if (!m) { toast('That resource is not available.'); return; }
-    if (!$('#v-concordance')) return;
-    /* Deliberately does not call App.show().  show() is what triggers
-     * loadConcordance(), which calls this -- so switching views from in here
-     * re-entered and the pane sat on "Indexing…" forever.  Navigation belongs
-     * to the caller. */
-    this.concordanceMods();
-    $('#cg-mod').value = moduleId;
-    if (ref) $('#cg-ref').value = ref;
-    if (word !== undefined) $('#cg-word').value = word;
-    if (taggedOnly !== undefined) $('#cg-tagged').checked = !!taggedOnly;
-    const seq = ++this._cgSeq;
-    const res = await api('concordance', { id: moduleId, ref: $('#cg-ref').value,
-      word: $('#cg-word').value || '', tagged_only: $('#cg-tagged').checked });
-    if (seq !== this._cgSeq) return;   // a newer request has already painted
-    const host = $('#cg-results');
+  paintChapterConcordance(host, head, res) {
     host.innerHTML = '';
-    if (!res.ok) { host.appendChild(el('div', 'warn', esc(res.error))); return; }
-    $('#cg-head').innerHTML = '<b>' + esc(res.module) + '</b> \u00b7 ' + esc(res.ref)
-      + ' \u00b7 ' + res.distinct + ' distinct word'
-      + (res.distinct === 1 ? '' : 's') + ' \u00b7 ' + res.occurrences + ' uses'
-      + (res.tagged_words ? ' \u00b7 ' + res.tagged_words + ' tagged' : '');
+    if (!res || !res.ok) {
+      host.appendChild(el('div', 'warn', esc((res && res.error) || 'Failed')));
+      return;
+    }
+    if (head) {
+      head.innerHTML = '<b>' + esc(res.module) + '</b> · ' + esc(res.ref)
+        + ' · ' + res.distinct + ' distinct word'
+        + (res.distinct === 1 ? '' : 's') + ' · ' + res.occurrences + ' uses'
+        + (res.tagged_words ? ' · ' + res.tagged_words + ' tagged' : '');
+    }
     (res.notes || []).forEach(n => host.appendChild(el('div', 'notice', esc(n))));
-
-    if (!res.entries.length) {
+    if (!res.entries || !res.entries.length) {
       host.appendChild(el('div', 'empty', 'No words matched.'));
       return;
     }
     const list = el('div', 'cg-list');
     res.entries.forEach(e => {
       const row = el('div', 'cg-entry');
-      const head = el('div', 'cg-e');
-      const forms = e.forms.map(f => f.word).slice(0, 5).join(', ');
-      head.innerHTML = '<span class="n">' + e.count + '</span>'
+      const h = el('div', 'cg-e');
+      const forms = (e.forms || []).map(f => f.word).slice(0, 5).join(', ');
+      h.innerHTML = '<span class="n">' + e.count + '</span>'
         + (e.strongs ? '<span class="s">' + esc(e.strongs.split(' ')[0]) + '</span>' : '')
         + '<span class="w">' + esc(forms) + '</span>'
-        + (e.forms.length > 1 ? '<span class="tiny muted">' + e.forms.length + ' forms</span>' : '')
+        + ((e.forms || []).length > 1
+           ? '<span class="tiny muted">' + e.forms.length + ' forms</span>' : '')
         + (e.tagged ? '' : '<span class="tiny muted" title="no Strong\'s tagging; matched by spelling">spelling</span>');
       if (e.strongs) {
-        head.onclick = (ev) => {
+        h.onclick = (ev) => {
           if (ev.target.closest('.n')) return;
           // The document-level popup closer listens on this same click; without
           // stopping it the entry opens and is hidden in the same turn.
           ev.preventDefault(); ev.stopPropagation();
           Popup.strongs(e.strongs.split(' ')[0], ev.clientX, ev.clientY);
         };
-        head.title = 'Open the lexicon entry';
+        h.title = 'Open the lexicon entry';
       }
-      row.appendChild(head);
+      row.appendChild(h);
       const occ = el('div', 'cg-occ');
-      e.occurrences.forEach(o => {
+      (e.occurrences || []).forEach(o => {
         const line = el('div', 'cg-line');
         const ref = el('a', 'ref', o.ref);
         ref.href = '#';
@@ -2692,8 +3151,7 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
         line.appendChild(ref);
         const txt = el('span', 'txt');
         txt.appendChild(document.createTextNode(o.before));
-        const mk = el('b', '', o.word);
-        txt.appendChild(mk);
+        txt.appendChild(el('b', '', o.word));
         txt.appendChild(document.createTextNode(o.after));
         line.appendChild(txt);
         occ.appendChild(line);
@@ -2971,6 +3429,16 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
         });
         row.appendChild(swatches);
       }
+      if (it.remove) {
+        const rm = el('button', 'btn tiny danger', 'Remove');
+        rm.title = 'Remove the highlight here';
+        rm.onclick = (e) => {
+          e.stopPropagation(); dismiss();
+          Promise.resolve(it.remove())
+            .catch(err => toast((err && err.message) || String(err), 'err'));
+        };
+        row.appendChild(rm);
+      }
       m.appendChild(row);
     });
     document.body.appendChild(m);
@@ -3079,6 +3547,8 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
       items.push({ section: 'THIS WORD' });
       items.push({ label: 'Copy word', fn: () => Clipboard.write(word) });
       if (topicTerm) {
+        items.push({ label: 'Search in a pane: ' + topicTerm,
+          fn: () => Study.openStudyToolPane('search', { q: topicTerm }) });
         items.push({ label: 'Topics: ' + topicTerm,
                      fn: () => Study.openFact(topicTerm) });
         items.push({ label: 'Dictionary: ' + topicTerm,
@@ -3121,23 +3591,13 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
       items.push({ label: 'Cross-references for ' + ref,
                    fn: () => Study.openCrossrefs(ref) });
       items.push({ label: 'What this verse takes from the Old Testament',
-        fn: () => {
-          // App.show() already loads this view.  Pass the passage through
-          // state instead of running a second full classification.
-          Study._ouWantRef = ref;
-          Study._ouWantModule = m ? m.id : '';
-          App.show('ntuseot');
-        } });
+        fn: () => Study.openNtuSeOtPane({
+          nt: m ? m.id : '', ot: m ? m.id : '',
+          ref: ref, mode: 'verse' }) });
       items.push({ label: 'Concordance for this chapter',
-                   // Set the fields *before* switching view: App.show() is what
-                   // triggers the load, so switching first fetched the defaults
-                   // and then ran a second request to correct them.
-                   fn: () => {
-                     if (m.reader === 'verse') $('#cg-mod').value = m.id;
-                     $('#cg-ref').value = chapterOf(ref);
-                     $('#cg-word').value = '';
-                     App.show('concordance');
-                   } });
+                   fn: () => Study.openStudyToolPane('concordance', {
+                     id: m.reader === 'verse' ? m.id : '',
+                     ref: chapterOf(ref) }) });
       items.push({ label: 'Study questions for this passage',
                    fn: () => Study.openQuestions(ref) });
       items.push({ label: 'Everything a cross-reference table links it to',
@@ -3211,6 +3671,12 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
                    fn: () => Diagram.openFlow(ref, m.id) });
 
       items.push({ section: 'OPEN IN STUDY PANES' });
+      items.push({ label: 'Study this passage in panes',
+        fn: () => this.openStudySplit(ref, m ? m.id : '') });
+      items.push({ label: 'Sync panes to this verse',
+        fn: () => this.syncPanesToVerse(ref,
+          ((S.layout && S.layout.panes) || []).find(p => p.is_focus)
+          || ((S.layout && S.layout.panes) || []).find(p => m && p.module_id === m.id)) });
       if (strongs) {
         items.push({ label: 'Word Study: ' + strongs,
           fn: () => Reader.openWordStudyPane(strongs) });
@@ -3253,8 +3719,13 @@ $('#cmp-scanout').innerHTML = (s.verses || []).slice(0, 12).map(v =>
         },
         fn: async (color) => {
           await Highlights.add(m.id, unitKey, ref, color, selText, '');
-          await Reader.repaint();
-        } });
+        },
+        // No confirmation: removing a mark is easy to undo by highlighting
+        // the verse again, and a prompt here hides the colour choices.
+        remove: Highlights.rows.some(h => h.module_id === m.id
+                                      && h.unit_key === unitKey)
+          ? () => Highlights.removeAt(m.id, unitKey, selText) : null,
+      });
       items.push({ label: 'Note on this verse',
                    fn: () => Notes.addHere(m, unitKey, ref, word) });
       items.push({ label: (m.is_bible ? 'Tag this verse…' : 'Tag this…'),

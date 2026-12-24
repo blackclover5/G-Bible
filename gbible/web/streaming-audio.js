@@ -55,7 +55,7 @@ const StreamingAudio = {
       await App.loadWorkspace();
     };
     $$('#modal-body button[data-remove]').forEach(b => b.onclick = async () => {
-      if (!confirm('Remove this streaming audio module? No files are deleted.')) return;
+      if (!await askYes('Remove this streaming audio module? No files are deleted.')) return;
       const a = await api('audio/stream/remove', { id: b.dataset.remove });
       if (a && a.ok !== false) { toast('Removed.'); StreamingAudio.open(); }
       else toast(messageText((a && a.error) || 'Could not remove.'), 'err');

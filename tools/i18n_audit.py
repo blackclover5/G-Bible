@@ -13,7 +13,6 @@ from __future__ import annotations
 import ast
 import html
 import re
-import sys
 from html.parser import HTMLParser
 from pathlib import Path
 

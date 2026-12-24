@@ -129,7 +129,7 @@ class AppearanceContractTests(unittest.TestCase):
     def test_colour_pickers_guard_contrast(self):
         js = (WEB / "appearance.js").read_text(encoding="utf-8")
         for needle in ("_contrast(", "showContrast()", "app-contrast",
-                       "aria-live=\"polite\"", "4.5:1", "confirm("):
+                       "aria-live=\"polite\"", "4.5:1", "askYes("):
             self.assertIn(needle, js)
 
 

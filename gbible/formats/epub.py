@@ -45,7 +45,6 @@ import io
 import posixpath
 import re
 import zipfile
-from pathlib import Path
 from typing import Iterator
 from xml.etree import ElementTree  # nosec B405
 
@@ -496,7 +495,3 @@ def _roman_int(s: str) -> int:
         total += -v if v < prev else v
         prev = max(prev, v)
     return total
-
-
-def load_file(path: Path, **kw) -> tuple[dict, Iterator[UnitIn]]:
-    return load(path.read_bytes(), **kw)

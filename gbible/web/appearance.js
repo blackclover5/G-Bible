@@ -119,24 +119,25 @@ const Appearance = {
       + (typeof I18n !== 'undefined' ? I18n.control() : '')
       + (typeof Notifications !== 'undefined' ? Notifications.control() : '')
       + '</div>',
-      [{ label: 'Save', cls: 'primary', hidePrint: true, fn: () => {
-        const o = {
-          theme: $('#app-theme').value,
-          bodyFont: $('#app-body-font').value,
-          bodySize: Math.min(32, Math.max(13, Number($('#app-body-size').value || 15))),
-          bodyColor: $('#app-body-color').value,
-          headingFont: $('#app-head-font').value,
-          headerSize: Math.min(40, Math.max(14, Number($('#app-head-size').value || 18))),
-          headerColor: $('#app-head-color').value,
-        };
-        const c = this.showContrast();
-        if (c && !c.ok && !confirm('Body or header text falls below 4.5:1 contrast. Save these colours anyway?')) return;
-        this.apply(o);
-        this.init();
-        closeModal();
-      } },
+      [{ label: 'Save', cls: 'primary', hidePrint: true, close: false,
+         fn: async () => {
+          const o = {
+            theme: $('#app-theme').value,
+            bodyFont: $('#app-body-font').value,
+            bodySize: Math.min(32, Math.max(13, Number($('#app-body-size').value || 15))),
+            bodyColor: $('#app-body-color').value,
+            headingFont: $('#app-head-font').value,
+            headerSize: Math.min(40, Math.max(14, Number($('#app-head-size').value || 18))),
+            headerColor: $('#app-head-color').value,
+          };
+          const c = this.showContrast();
+          if (c && !c.ok && !await askYes('Body or header text falls below 4.5:1 contrast. Save these colours anyway?')) return;
+          this.apply(o);
+          this.init();
+          closeModal();
+        } },
       { label: 'Reset', cls: 'btn', close: false, fn: () => {
-        // Native JavaScript dialogs are unreliable inside WebView2 windows.
+        // In-app dialogs work consistently across browsers and embedded views.
         modal('Reset appearance',
           '<div class="st-body">Reset all appearance settings to defaults?</div>',
           [ { label: 'Cancel', fn: () => {} },

@@ -14,11 +14,10 @@ on, but the text of those modules stays on each reader's own device.
 
 from __future__ import annotations
 
-import json
 import time
 import uuid
 
-from . import db, notes as notes_mod, organise, docs as docs_mod
+from . import db, notes as notes_mod, docs as docs_mod
 
 
 PACK_SCHEMA = 1
@@ -104,7 +103,6 @@ def import_pack(payload: dict) -> dict:
         meta = rec.get("meta") or {}
         if isinstance(meta, str):
             try:
-                import json as _j
                 meta = _j.loads(meta)
             except Exception:  # noqa: BLE001
                 meta = {}

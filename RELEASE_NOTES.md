@@ -1,18 +1,36 @@
 # G-Bible — Release Notes
 
-**Version:** 1.0.6
-**Date:** 2026-12-06
+**Version:** 1.0.7
+**Date:** 2026-12-23
 **Status:** Patch release. Free, open source, MIT; no telemetry.
 
 ---
 
-## 1.0.6 — Windows build
+## 1.0.7
 
-This patch adds a packaged Windows application: a native window with an icon
-and shortcuts, built with `windows\build_windows.ps1`. Store downloads,
-encrypted backups, read aloud, reset, updates and BibleProject inline video
-were all made to work in that build. The AI Assistant no longer carries an
-"Optional" badge. The Linux source install keeps all of its existing behaviour.
+Study tools move into the Workspace. New Testament use of the Old Testament,
+Concordance, Information tool, Insights, Reference Scanner, Sense Search,
+Popular quotes, Notes on this verse and Search beside the Bible now open as
+panes beside your Bible, with a Follow toggle so they track the verse you are
+reading. A **Full Study** quickstart and a one-click **Study this passage in
+panes** action set up a complete study split, and the selection card opens
+study tools directly. This release also includes a full security and
+correctness audit (including fixes to XML entity checking, entry-point
+guards, verse navigation, search Match case and wildcards, NT Use of OT
+quotation accuracy and ranking, and backup credential handling), menu
+tidying, and a cleanup of dead code and generated artifacts.
+
+The Windows desktop/EXE compatibility from v1.0.6 is retained. The currently
+available packaged Windows build remains the [v1.0.6 release](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6);
+this source update does not add a new Windows installer.
+
+## 1.0.6
+
+The packaged Windows build added a native window and installer shortcuts.
+Store downloads, encrypted backups, read aloud, reset, updates and inline
+BibleProject video were made to work in that build. The current downloadable
+Windows executable remains the [v1.0.6 release](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6).
+The Flatpak and source installs keep their existing behaviour.
 
 ## Since 1.0.1
 

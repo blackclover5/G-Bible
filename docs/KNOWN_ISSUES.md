@@ -75,7 +75,7 @@ About → Reset G-Bible, and take a copy of `data/` first.
 
 ## Synchronisation
 
-**Sync is still settling.** The engine writes one complete `.gbz` snapshot to a
+**How sync behaves.** The engine writes one complete `.gbz` snapshot to a
 folder or WebDAV/Nextcloud target; restore merges it additively, with an opt-in
 choice to apply deletes. It is not a two-way record-by-record merge: the last
 device to write the file wins the snapshot. Backups are checked against a

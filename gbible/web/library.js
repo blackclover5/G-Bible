@@ -49,7 +49,7 @@ const Store = {
     }
     modal('Recent transfers', h, [
       { label: 'Clear', cls: 'btn danger', close: false, fn: async () => {
-          if (!confirm('Clear the transfer history and the full history log? '
+          if (!await askYes('Clear the transfer history and the full history log? '
             + 'This removes install, removal and error records, not your '
             + 'modules or notes.')) return;
           const r = await api('store/transfers/clear');
@@ -374,7 +374,7 @@ const Store = {
           msg += '\n\nIt is currently open in ' + inUse
             + ' pane(s); those panes will be cleared.';
         }
-        if (!confirm(msg)) return;
+        if (!await askYes(msg)) return;
         const r = await api('store/remove', { id: it.module_id });
         if (r.ok) {
           toast('Removed ' + (r.name || it.title) + ' — back in the catalogue, '
@@ -895,7 +895,7 @@ const Library = {
         }
         const r = el('button', 'btn danger', 'Remove');
         r.onclick = async () => {
-          if (!confirm('Remove "' + m.name + '"?')) return;
+          if (!await askYes('Remove "' + m.name + '"?')) return;
           const x = await api('store/remove', { id: m.id });
           if (x.ok) { toast('Removed.'); await App.loadLibrary(); await App.loadWorkspace(); Library.paint(); }
         };

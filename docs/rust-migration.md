@@ -6,8 +6,8 @@ SQLite database, module files, and public Python interfaces are unchanged.
 
 ## Converted hot-path primitives
 
-The `rust/` crate exposes the following through the `gbible._rust_core` Python
-extension:
+The `rust/` crate exposes the following through the top-level
+`_gbible_rust_core` Python extension:
 
 - Unicode-aware tokenization with Python-compatible character offsets;
 - case/diacritic/typographic normalization;

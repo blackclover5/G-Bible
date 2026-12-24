@@ -125,6 +125,22 @@ def _flag(v) -> bool:
     return str(v).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _source_budget(v) -> int | None:
+    """A request's retrieval budget, clamped to the range the settings allow.
+
+    The settings screen offers 1..30 sources, but the API used to accept any
+    integer: one question with a huge value could scan far more of the library
+    than any UI action would ask for.  Absent or invalid means "use the saved
+    setting" rather than failing the whole request.
+    """
+    if v is None or v == "" or v is False:
+        return None
+    try:
+        return max(1, min(30, int(v)))
+    except (TypeError, ValueError):
+        return None
+
+
 #: The handful of routes that must answer even while AI is switched off: they
 #: report that state and perform the one action that turns it on.
 _AI_SETUP_ROUTES = {

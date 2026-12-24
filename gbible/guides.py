@@ -28,8 +28,6 @@ from . import canon, db, library
 # The 39 and 27 are the New Testament by full name and by short name, which
 # `canon` does not expose as constants -- only the 66, the KJA list, the
 # Catholic list and the apocrypha.
-_NT_FULL = tuple(b.name for b in canon.BOOKS_66 if b.group == "NT")
-_NT_SHORT = tuple(b.short for b in canon.BOOKS_66 if b.group == "NT")
 
 _TAB = {
     "66": (canon.BOOKS_66, "Protestant 66"),

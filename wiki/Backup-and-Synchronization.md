@@ -1,6 +1,6 @@
 # Backup and Synchronization
 
-G-Bible can write a `.gbz` backup to a local folder or a configured WebDAV/Nextcloud target. Synchronization is optional and marked experimental; keep an independent backup while evaluating it.
+G-Bible can write a `.gbz` backup to a local folder or a configured WebDAV/Nextcloud target. Synchronization is optional and writes one snapshot per target; keep an independent backup, and try a throwaway folder before trusting it with two machines.
 
 ## What is included
 

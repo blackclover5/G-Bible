@@ -29,7 +29,6 @@ store less than a JSON value does.
 
 from __future__ import annotations
 
-import re
 import json
 
 from . import canon, db, library

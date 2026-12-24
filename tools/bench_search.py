@@ -11,7 +11,6 @@ Usage: python3 tools/bench_search.py [repeats]
 
 from __future__ import annotations
 
-import statistics
 import sys
 import time
 from pathlib import Path

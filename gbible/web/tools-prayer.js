@@ -84,7 +84,7 @@ const Prayer = {
     $('#pt-use').onclick = async () => {
       const body = $('#pt-body').value.trim();
       if (!body) { toast('The template has no body yet.', 'warn'); return; }
-      const name = prompt('Name this prayer', $('#pt-name').value || 'Prayer');
+      const name = await askText('Name this prayer', $('#pt-name').value || 'Prayer');
       if (!name) return;
       const saved = await post('notes/save', {
         kind: 'prayer', title: name, body,
@@ -103,7 +103,7 @@ const Prayer = {
     });
     const del = $('#pt-delete');
     if (del) del.onclick = async () => {
-      if (!confirm('Delete this prayer template?')) return;
+      if (!await askYes('Delete this prayer template?')) return;
       const r = await post('prayer/template', { action: 'delete', id: this._tpl });
       toast(r.ok ? 'Deleted.' : (r.error || 'Could not delete.'), r.ok ? '' : 'err');
       if (r.ok) { this._tpl = ''; this.load(); }

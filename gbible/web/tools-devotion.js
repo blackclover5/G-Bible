@@ -262,7 +262,7 @@ const DevotionCreator = {
       const id = a.dataset.dcDelete;
       const card = a.closest('.org-card');
       const name = card ? card.querySelector('b').textContent : 'this devotion';
-      if (!confirm('Delete "' + name + '"? Its daily entries are removed from your library. This cannot be undone.')) return;
+      if (!await askYes('Delete "' + name + '"? Its daily entries are removed from your library. This cannot be undone.')) return;
       const res = await post('devotion/delete', { module_id: id });
       if (!res.ok) { toast(res.error || 'Could not delete.', 'err'); return; }
       toast('Deleted "' + name + '".');

@@ -114,8 +114,6 @@ _STRINGS = {
         'Data': 'Datos',
 
         'Charts': 'Gráficos',
-        'Community Tags': 'Etiquetas de la comunidad',
-        'Draw on Screen': 'Dibujar en pantalla',
         'Media search': 'Buscar multimedia',
         'Questions & Answers': 'Preguntas y respuestas',
         'Sermon Starter': 'Iniciador de sermones',
@@ -275,8 +273,6 @@ _STRINGS = {
         'Data': 'Données',
 
         'Charts': 'Graphiques',
-        'Community Tags': 'Étiquettes communautaires',
-        'Draw on Screen': 'Dessiner à l’écran',
         'Media search': 'Recherche multimédia',
         'Questions & Answers': 'Questions et réponses',
         'Sermon Starter': 'Préparation de sermon',
@@ -390,8 +386,6 @@ _STRINGS = {
         'Export…': 'Exportieren…',
 
         'Charts': 'Diagramme',
-        'Community Tags': 'Community-Tags',
-        'Draw on Screen': 'Auf Bildschirm zeichnen',
         'Media search': 'Mediensuche',
         'Questions & Answers': 'Fragen & Antworten',
         'Sermon Starter': 'Sermon-Starter',
@@ -452,8 +446,6 @@ _STRINGS = {
         'Export…': 'Exportar…',
 
         'Charts': 'Gráficos',
-        'Community Tags': 'Etiquetas da comunidade',
-        'Draw on Screen': 'Desenhar na tela',
         'Media search': 'Buscar mídia',
         'Questions & Answers': 'Perguntas e respostas',
         'Sermon Starter': 'Iniciador de sermão',

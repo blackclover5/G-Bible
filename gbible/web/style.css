@@ -943,6 +943,20 @@ eu-details, .eu-details { margin: 8px 0; }
 .pane.reading .verse.speaking {
   opacity: 1; font-weight: 600; background: transparent; box-shadow: none;
 }
+/* Non-Bible verse panes (commentaries) get a span per spoken sentence. The
+ * parent verse carries reading-here so it is not dimmed with the rest. */
+.pane.reading .verse.reading-here { opacity: 1; }
+.sentence.speaking {
+  opacity: 1; font-weight: 600;
+  background: rgba(91, 124, 255, .28);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 2px;
+}
+.sentence.selected {
+  background: rgba(91, 124, 255, .16);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 2px;
+}
 .vnum {
   font-size: 0.68em; color: var(--accent); font-weight: 700;
   vertical-align: super; font-family: var(--mono); margin: 0 1px 0 3px;
@@ -1793,9 +1807,23 @@ a.tl-person:hover { color: var(--accent); }
 .ou-h .arrow { color: var(--dim); }
 .ou-h .chip.warn { color: #b06a1a; border: 1px solid rgba(201,146,26,0.5);
   border-radius: 8px; padding: 0 6px; font-size: 10.5px; }
-.ou-two { font-size: 12.5px; line-height: 1.55; }
-.ou-two > div { margin: 2px 0; }
+.ou-head { font-size: 12px; color: var(--fg-2); margin: 4px 0 8px; }
+.ou-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  font-size: 12.5px; line-height: 1.55; }
+.ou-two > div { min-width: 0; margin: 2px 0; }
 .ou-two .lab { color: var(--dim); font-size: 11px; margin-right: 5px; }
+.ou-col { background: var(--bg-1, transparent); border: 1px solid var(--line-2);
+  border-radius: var(--r-sm, 4px); padding: 6px 8px; }
+.ou-col .cap { color: var(--dim); font-size: 11px; font-weight: 600;
+  margin-bottom: 4px; }
+.ou-verse { margin: 3px 0; }
+.ou-verse .vnum { color: var(--dim); font-size: 11px; margin-right: 5px; }
+.ou-verse mark { background: var(--mark); color: #241c00; border-radius: 2px;
+  padding: 0 1px; }
+.ou-more { margin-top: 5px; }
+.pane-tools select.ou-mod { max-width: 160px; }
+.pane-tools input.tp-word, .pane-tools input.tp-concept { min-width: 120px; }
+@media (max-width: 700px) { .ou-two { grid-template-columns: 1fr; } }
 
 /* ------------------------------------------------------------------ integrity warning */
 .integrity-warn { margin: 6px 0 0; padding: 8px 12px; font-size: 12px;

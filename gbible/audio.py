@@ -170,8 +170,13 @@ def _cue_ref(text: str) -> str:
     text = (text or "").strip()
     if not text or not re.search(r"[A-Za-z]", text):
         return ""
+    # A caption usually names the verse and then quotes it ("John 3:16 For God
+    # so loved...").  parse_ref only accepts a line that is nothing but a
+    # reference, so it dropped exactly the useful cues; find the reference in
+    # the text instead and parse that.
     try:
-        rr = canon.parse_ref(text)
+        found = next(iter(canon.scan_refs(text)), None)
+        rr = canon.parse_ref(str(found.get("ref") or "")) if found else None
     except Exception:
         return ""
     f = next(iter(rr.refs()), None) if rr else None
@@ -180,12 +185,6 @@ def _cue_ref(text: str) -> str:
     return f.osis_id()
 
 
-def _cue_ref_label(key: str) -> str:
-    """A human label for a cue key, for the note text."""
-    parts = str(key or "").split(".")
-    if len(parts) >= 3:
-        return f"{parts[0]} {parts[1]}:{parts[2]}"
-    return ".".join(parts)
 
 
 def find_cues(folder: str) -> list[str]:

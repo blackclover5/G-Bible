@@ -16,6 +16,7 @@ const SelCard = {
     this.key = key || '';
     this.label = label || '';
 
+    const wordLike = /^[GH]\d{1,5}[a-z]?$/i.test(text.trim());
     const node = this.node || (this.node = $('#selcard') || this.build());
     node.innerHTML = '<div class="quote">' + esc(text.length > 900
       ? text.slice(0, 900) + '…' : text) + '</div>'
@@ -29,6 +30,10 @@ const SelCard = {
       + '<button id="sc-quote">Quote only</button>'
       + '<button id="sc-note">Note</button>'
       + '<button id="sc-list">Word list</button>'
+      + '<button id="sc-info">Info tool</button>'
+      + '<button id="sc-insights">Insights</button>'
+      + '<button id="sc-conc">Concordance</button>'
+      + (wordLike ? '<button id="sc-wordstudy">Word study</button>' : '')
       + (aiOff() ? '' : '<button id="sc-ai">Explain</button>')
       + '<button id="sc-more">More…</button>'
       + '</div>'
@@ -108,6 +113,26 @@ const SelCard = {
         this.moduleId, this.key);
       this.hide();
       if (w) toast('Added to ' + w.name + '.');
+    });
+    on('sc-info', () => {
+      this.hide();
+      Study.openStudyToolPane('infotool', { ref: this.label, follow: true });
+    });
+    on('sc-insights', () => {
+      this.hide();
+      Study.openStudyToolPane('insights', { ref: this.label, follow: true });
+    });
+    on('sc-conc', () => {
+      const t = this.text.trim();
+      const word = (t.length <= 30 && !/\s/.test(t)) ? t : '';
+      this.hide();
+      Study.openStudyToolPane('concordance', {
+        id: this.moduleId, ref: chapterOf(this.label) || this.label,
+        word, follow: true });
+    });
+    on('sc-wordstudy', () => {
+      this.hide();
+      Reader.openWordStudyPane(this.text.trim());
     });
     on('sc-more', () => this.more());
     /* Explain / summarise / translate all land in the assistant panel, which
@@ -212,7 +237,7 @@ const SelCard = {
     modal('Add to a passage list', body, [
       { label: 'Cancel', cls: 'btn' },
       { label: 'New list', cls: 'btn', close: false, fn: async () => {
-        const name = prompt('Name the new list', this.label || 'Passages');
+        const name = await askText('Name the new list', this.label || 'Passages');
         closeModal();
         if (!name) return;
         const made = await api('passagelist', { action: 'save', name });

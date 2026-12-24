@@ -12,9 +12,8 @@ required" rather than presenting a wall of credentials.
 from __future__ import annotations
 
 import json
-import re
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from typing import Any
 
 from .. import db
@@ -177,7 +176,7 @@ APIS: list[Api] = [
         "http://www.stepbible.org", False, AUTH_NONE, "", "n/a",
         "http://www.stepbible.org/wiki/index.php?title=Step_Bible_copyrights",
         "Free for non-commercial use; redistribution restricted",
-        "Windows desktop application with its own interlinear data (morphology, "
+        "Desktop application with its own interlinear data (morphology, "
         "Strong's, Hebrew/Aramaic glosses). Not redistributable -- install it "
         "separately and read the files directly. This app will read its data "
         "files if you point it at them, but it cannot download them.", "", "own"),

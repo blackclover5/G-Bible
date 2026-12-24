@@ -585,26 +585,21 @@ of 2/4, for entries larger than 64 KiB. `MinimumVersion=1.8` required.
 
 ### Verified mirror indexes (HTTP 200)
 
-* `https://crosswire.org/ftpmirror/pub/sword/packages/` — contains only `mac/`, `rawzip/`, `win/`
+* `https://crosswire.org/ftpmirror/pub/sword/packages/` — contains only `mac/` and `rawzip/`
 * `https://crosswire.org/ftpmirror/pub/sword/packages/rawzip/` — **463 `.zip` files**
-* `https://crosswire.org/ftpmirror/pub/sword/packages/win/` — 235 `.zip` files
 * `https://crosswire.org/ftpmirror/pub/sword/packages/mac/` — 229 `.zip` files
 * `https://crosswire.org/ftpmirror/pub/sword/raw/` — the **uncompressed** tree
   (`mods.d/`, `mods.d.tar.gz`, `modules/`, `packages/`, `tmp/`, `zipup.sh`, `locales.d/`);
   `.../raw/modules/texts/ztext/kjv/` serves `nt.bzs nt.bzv nt.bzz ot.bzs ot.bzv ot.bzz` individually
 * `https://crosswire.org/ftpmirror/pub/sword/raw/mods.d/2babdict.conf` — 200 `text/plain`
-* `https://crosswire.org/ftpmirror/pub/sword/frontend/win32/` — `latest-is-v1.7.3`,
-  `v0.0/ v1.0/ v1.2/ v1.4/ v1.5/ v1.7/`
 * `https://ebible.org/sword/zip/` — browsable (`aai2009eb.zip`, `engweb2025eb.zip`, ...)
 
 `https://ftp.sword-tools.org/pub/sword/packages/` -> **DNS failure** (host does not resolve).
 Do not use it; use `crosswire.org/ftpmirror`.
 
-### `win/` vs `rawzip/` — important
+### `rawzip/` is the importer source
 
-`win/*.zip` is a self-extracting **Inno Setup / InstallShield installer** (verified:
-`win/KJV.zip` is 4,724,029 bytes and its zip entries are `DATA.TAG` and `SETUP.INI` — an
-installer stub, not a plain zip). **`rawzip/` is the plain zip and is what an importer wants.**
+`rawzip/` holds plain zips of the module files and is what an importer wants.
 
 ### Real `rawzip/` filenames (463, verified listing)
 
@@ -672,16 +667,11 @@ The popular description is wrong for the current CrossWire tree:
 
 * **The 463 `rawzip/*.zip` module packages contain NO `install.conf`** — verified by unzipping
   four of them. They are pure `mods.d/...` + `modules/...` trees.
-* The `win/*.zip` and `mac/*.zip` variants are **self-extracting installers**, not
-  `install.conf` packages.
-* An `install.conf` appears in **CrossWire update bundles** (the `frontend/win32/v1.7/`
-  releases, e.g. `sword-win32-1.7.3.exe`), currently only shipped as `.exe`. It is an INI
-  consumed by SWORD's `installmgr` (and JSword's `InstallManager`) to drive unattended
-  multi-module installation/update, with `[General]` and per-module sections.
-* I could **not** fetch a live `install.conf` to quote verbatim — every current distribution
-  path ships `.exe` instead. **If you need update-bundle support you must shell out to
-  `sword`'s `installmgr`/`diatheke` or parse the installer stub; there is no longer a
-  plain-zip update package on `crosswire.org`.**
+* An `install.conf` appeared in **CrossWire update bundles** as an INI consumed by
+  SWORD's `installmgr` (and JSword's `InstallManager`) to drive unattended multi-module
+  installation/update, with `[General]` and per-module sections.
+* I could **not** fetch a live `install.conf` to quote verbatim; there is no current
+  plain-zip update package on `crosswire.org`.
 * `installmgr` is **not** a valid `.conf` key in the current wiki spec. The valid keys are
   exactly those in §1.2.
 * `zip -r -D zip/mybook.zip mods.d/mybook.conf modules/genbook/rawgenbooks/mybook` is the
@@ -1055,9 +1045,8 @@ e-Sword 9 Converter's README:
 | `.lst` Verse List | `.lstx` |
 | (never converted) Illustrations | `.ill` |
 
-Current release: **e-Sword v15.2.0**, free,
-`https://www.e-sword.com/files/e-sword_1520_setup.exe` (200, 57,136,261 bytes, InstallShield
-stub; `7z` cannot open it and it yields no plain strings — the payload is compressed).
+Current release: **e-Sword v15.2.0**, free. The formats below are verified from real
+module files rather than from an application installer.
 
 ## 3.1 e-Sword 9+ (`.bblx`) — VERIFIED from a real module
 
@@ -1226,12 +1215,11 @@ Verified 404/403:
 
 Live e-Sword pages (all 200): `/`, `/downloads.html`, `/faq.html`, `/tutorial.html`,
 `/links.html`, `/history.html`, `/changes.html`, `/index.html`.
-`downloads.html` links only `files/e-sword_1520_setup.exe` and `links/berean.html`.
+`downloads.html` links only to `links/berean.html` and to the application installer, not
+to a module catalogue.
 
 **Conclusion:** e-Sword's in-app "Download" catalogue is fetched by the e-Sword
-client from an endpoint no longer served from a discoverable public path. The installer EXE
-is an opaque InstallShield blob (no extractable strings; `7z` refuses it), so the URL could
-not be recovered from it either.
+client from an endpoint no longer served from a discoverable public path.
 
 Practical alternatives for an importer (all verified reachable):
 
@@ -1264,7 +1252,7 @@ auth wall (BibleSupport, E-Sword Library) or a JS interstitial; both e-Sword dow
 **Reasonable but unverified assumption:** the extension strongly implies `bz` = **bzip2**, so
 `.bzu` is very likely a bzip2 stream that decompresses to the loose module files (the
 `.bbl`/`.cmt`/... data triple **plus** the `.mod` metadata) — a single-file distribution
-wrapper for what the installer would otherwise scatter into `C:\Program Files\e-Sword\`.
+wrapper for the loose files an installed application would otherwise keep in its data folder.
 File-type databases (filesuffix.com, datatypes.net) describe `.bzz` as an "E-Sword Bible
 Module file ... used in the Data category", but those pages are auto-generated and cite no
 primary source.
@@ -1272,7 +1260,7 @@ primary source.
 **Close the gap in 10 minutes:**
 
 ```bash
-# 1. obtain any .bzu (BibleSupport over plain HTTP, or copy from an e-Sword install dir)
+# 1. obtain any .bzu (BibleSupport over plain HTTP, or copy from an existing installation)
 curl -o mod.bzu 'http://www.biblesupport.com/...'
 file mod.bzu
 
@@ -2122,10 +2110,8 @@ Every row was fetched with a browser `User-Agent` on 2026-09-26.
 |---|---|---|---|
 | `https://crosswire.org/ftpmirror/pub/sword/packages/` | 200 | `text/html` 1302 | `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">` |
 | `https://crosswire.org/ftpmirror/pub/sword/packages/rawzip/` | 200 | `text/html` | `Index of /ftpmirror/pub/sword/packages/rawzip` (463 `.zip`) |
-| `https://crosswire.org/ftpmirror/pub/sword/packages/win/` | 200 | `text/html` | `Index of .../packages/win` (235 `.zip`) |
 | `https://crosswire.org/ftpmirror/pub/sword/packages/mac/` | 200 | `text/html` | `Index of .../packages/mac` (229 `.zip`) |
 | `https://crosswire.org/ftpmirror/pub/sword/packages/rawzip/KJV.zip` | 200 | `application/zip` 4,026,621 | `PK` + `modules/texts/ztext/kjv/nt.bzs` |
-| `https://crosswire.org/ftpmirror/pub/sword/packages/win/KJV.zip` | 200 | `application/zip` 4,724,029 | `PK` + `DATA.TAG`, `SETUP.INI` (installer stub) |
 | `https://crosswire.org/ftpmirror/pub/sword/packages/rawzip/Barnes.zip` | 200 | `application/zip` 5,812,827 | `PK` |
 | `https://crosswire.org/ftpmirror/pub/sword/packages/rawzip/2BabDict.zip` | 200 | `application/zip` 16,960 | `PK` |
 | `https://crosswire.org/ftpmirror/pub/sword/packages/rawzip/StrongsGreek.zip` | 200 | `application/zip` 561,494 | `PK` |
@@ -2135,8 +2121,6 @@ Every row was fetched with a browser `User-Agent` on 2026-09-26.
 | `https://crosswire.org/ftpmirror/pub/sword/raw/mods.d/2babdict.conf` | 200 | `text/plain` 360 | `[2BabDict]` then `DataPath=./modules/lexdict/rawld/2babdict/2babdict` then `ModDrv=RawLD` |
 | `https://crosswire.org/ftpmirror/pub/sword/raw/mods.d/strongsgreek.conf` | 200 | `text/plain` 1,593 | `## Sword module configuration file` |
 | `https://crosswire.org/ftpmirror/pub/sword/raw/modules/lexdict/` | 200 | `text/html` | `rawld/ rawld4/ zld/` |
-| `https://crosswire.org/ftpmirror/pub/sword/frontend/win32/` | 200 | `text/html` 2,106 | `latest-is-v1.7.3 v0.0/ v1.0/ v1.2/ v1.4/ v1.5/ v1.7/` |
-| `https://crosswire.org/ftpmirror/pub/sword/frontend/win32/v1.7/` | 200 | `text/html` 1,229 | `sword-starter-win32-1.7.3.exe`, `sword-win32-1.7.3.exe` |
 | `https://crosswire.org/ftpmirror/pub/sword/updates/` | **404** | | |
 | `https://ftp.sword-tools.org/pub/sword/packages/` | **ERR** | | DNS `Name or service not known` |
 | `https://wiki.crosswire.org/DevTools:conf_Files` | 200 | `text/html` | `DevTools:conf Files - CrossWire Bible Society` |
@@ -2180,8 +2164,7 @@ Every row was fetched with a browser `User-Agent` on 2026-09-26.
 | URL | Status | Content-Type / bytes | First bytes |
 |---|---|---|---|
 | `https://www.e-sword.com/` | 200 | `text/html` 12,852 | `<!DOCTYPE html>` + `<title>e-Sword: Free Bible Study for the PC</title>` |
-| `https://www.e-sword.com/downloads.html` | 200 | `text/html` 10,257 | links `files/e-sword_1520_setup.exe` |
-| `https://www.e-sword.com/files/e-sword_1520_setup.exe` | 200 | `application/octet-stream` 57,136,261 | `MZ` (PE / InstallShield stub) |
+| `https://www.e-sword.com/downloads.html` | 200 | `text/html` 10,257 | links to the application installer and `links/berean.html` |
 | `https://www.e-sword.com/faq.html` | 200 | `text/html` 8,701 | e-Sword FAQ |
 | `https://www.e-sword.com/tutorial.html` | 200 | `text/html` 16,722 | e-Sword tutorial |
 | `https://www.e-sword.com/history.html` | 200 | `text/html` 20,265 | release history |

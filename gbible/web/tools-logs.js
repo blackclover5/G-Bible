@@ -51,7 +51,7 @@ const Logs = {
     const forget = $('#logs-gh-forget');
     if (forget) forget.onclick = async (e) => {
       e.preventDefault();
-      if (!confirm('Forget G-Bible\u2019s GitHub authorization? You can re-authorize anytime.')) return;
+      if (!await askYes('Forget G-Bible\u2019s GitHub authorization? You can re-authorize anytime.')) return;
       const r = await post('logs/report/forget', {});
       toast(!r || r.ok === false
         ? ((r && r.error) || 'Could not sign out.')
@@ -68,7 +68,7 @@ const Logs = {
   _wireFooter() {
     const clear = $('#logs-clear');
     if (clear && !clear.onclick) clear.onclick = async () => {
-      if (!confirm('Clear the error log? This can not be undone.')) return;
+      if (!await askYes('Clear the error log? This can not be undone.')) return;
       this._pollStop = true;
       const r = await post('logs/clear', {});
       toast(!r || r.ok === false
@@ -110,7 +110,7 @@ const Logs = {
     // If this machine is already authorised, no ceremony — file directly.
     const status = await api('logs/report/status');
     if (status && status.authorized) {
-      const ok = confirm('File this error as a GitHub issue now?\n\n' + title);
+      const ok = await askYes('File this error as a GitHub issue now?\n\n' + title);
       if (!ok) return;
       return this._fileIssue(title, body);
     }

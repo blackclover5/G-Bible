@@ -23,8 +23,15 @@ except ImportError:
     venv_python = ROOT / ".venv" / (
         "Scripts/python.exe" if os.name == "nt" else "bin/python")
     if venv_python.exists():
-        os.execv(str(venv_python),
-                 [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]])
+        try:
+            probe = subprocess.run([str(venv_python), "-c", "pass"],
+                                   stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            probe = None
+        if probe is not None and probe.returncode == 0:
+            os.execv(str(venv_python),
+                     [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]])
     raise SystemExit("Bandit is not installed; install requirements-test.txt.")
 
 EXCLUDED = ",".join(str(ROOT / p) for p in (

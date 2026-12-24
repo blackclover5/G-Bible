@@ -39,13 +39,6 @@ from . import morphs
 
 parse_code = morphs.decode
 PARTS_OF_SPEECH = morphs.PARTS_OF_SPEECH
-NOUNS_GENDER = dict(morphs.OSHB_GENDER)
-NOUNS_NUMBER = dict(morphs.OSHB_NUMBER)
-NOUNS_STATE = dict(morphs.OSHB_STATE)
-VERBS_CONJ = dict(morphs.OSHB_HEBREW_STEM)
-VERBS_TENSE = {k: v[0] for k, v in morphs.OSHB_VERB_TYPE.items()}
-VERB_LETTERS = dict(VERBS_TENSE)
-PARTICIPLE_STEM = {k: "participle" for k in morphs.OSHB_HEBREW_STEM}
 
 #: The authoritative filter vocabulary (canonical, Logos-style feature names).
 _FILTERS = morphs.FILTER_KEYS
@@ -731,7 +724,6 @@ def pattern(module_id: str, terms: list[dict], *, ref: str = "", max_gap: int = 
 ORIGINAL_LANGS = {"hbo", "he", "heb", "grc", "el", "ell", "cop", "arc",
                   "syc", "egy"}
 
-_LEMMA_RE = re.compile(r"^[A-Za-z]+$")
 
 def _pick_script(rows, script: str, num: str) -> tuple:
     """Decide which language's occurrences to show, and say so.

@@ -13,9 +13,8 @@ import json
 import re
 import time
 import urllib.parse
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 from .. import db, library, placement, taxonomy
 
@@ -975,8 +974,8 @@ def add_repo(source: str, *, name: str = "") -> dict:
     if url.startswith("file://"):
         from urllib.request import url2pathname
         parts = urllib.parse.urlsplit(url)
-        # urlsplit keeps the slash before a Windows drive letter and leaves
-        # escapes intact; url2pathname turns it into a real Windows path.
+        # urlsplit leaves escapes intact; url2pathname decodes them into a
+        # filesystem path that the local repository can read.
         path = url2pathname(urllib.parse.unquote(parts.path))
         local_path = _P("//" + parts.netloc + path) if parts.netloc else _P(path)
     elif _P(url).is_file():
@@ -1073,9 +1072,6 @@ def add_repo(source: str, *, name: str = "") -> dict:
             "items": r.get("items", 0), "added": True}
 
 
-add_repository = add_repo
-
-
 def repo_removal_preview(repo_id: str) -> dict:
     """What removing this repository would touch, before anything happens."""
     r = REPO_BY_ID.get(repo_id)
@@ -1117,10 +1113,6 @@ def human_size(n) -> str:
 # --------------------------------------------------------------------------
 # Install / remove
 # --------------------------------------------------------------------------
-
-class InstallError(Exception):
-    pass
-
 
 def install(repo_id: str, item_id: str, *, fmt: str = "",
             force: bool = False, progress_factory=None) -> dict:

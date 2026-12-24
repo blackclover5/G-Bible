@@ -17,7 +17,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
-from . import canon, coref, db, library, markup, taxonomy, topicindex
+from . import canon, coref, db, library, markup, topicindex
 from .markup import Seg
 
 
@@ -420,10 +420,6 @@ class Indexer:
         return []
 
 
-def _span_for(char_i: int, length: int) -> tuple[int, int]:
-    """Marker span as a permille fraction of the unit, so `IN` / `INTERSECTS`
-    can be evaluated without knowing the unit's length up front."""
-    return char_i * 1000, (char_i + max(1, length)) * 1000
 
 
 def _split_xref(v: str) -> list[str]:

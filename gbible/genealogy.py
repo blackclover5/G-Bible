@@ -117,7 +117,6 @@ STOP = {
 }
 
 NAME_RE = re.compile(r"[A-Z][A-Za-z']*")
-STOP_RE = "|".join(sorted(STOP, key=len, reverse=True))
 
 
 def _norm(name: str) -> str:

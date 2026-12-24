@@ -2,11 +2,12 @@
 G-Bible is an offline-first, local-only Bible study application. There is no account, no server-side service and no telemetry, so the security surface is small — but your study data, notes and any API keys you add are personal, and we take their protection seriously.
 **Supported Versions**
 Security fixes are made against the latest stable release. Older releases may be left behind when a newer one changes the backup or database format.
-Version	Supported
-1.0.x	:white_check_mark:
-0.9.x	:x:
-< 0.9	:x:
-The version currently shipped is 1.0.6 (see pyproject.toml). If you are running an older release, update through About → Check for Updates before reporting an issue, and check that the problem still occurs.
+| Version | Supported |
+| --- | --- |
+| 1.0.x | :white_check_mark: |
+| 0.9.x | :x: |
+| < 0.9 | :x: |
+The version currently shipped is 1.0.7 (see pyproject.toml). If you are running an older release, update through About → Check for Updates before reporting an issue, and check that the problem still occurs.
 
 **Reporting a Vulnerability**
 Please do not open a public GitHub issue for a security vulnerability. Public issues can expose the problem before a fix is available.
@@ -44,7 +45,7 @@ Problems with WebDAV/Nextcloud sync, update checks, or in-place update file hand
 **Security practices worth knowing**
 Network access happens only when you ask for it: installing resources, syncing, contacting an AI provider you configured, approved web research, update checks, or optional error reporting. There is no telemetry.
 API keys you add are stored in data/api-credentials.json with restrictive file permissions (0600 on Unix). Ordinary sync backups do not include them; an encrypted export is required to carry AI settings and keys.
-Standard .gbz sync backups are unencrypted — treat the file like a password and store it somewhere you trust.
+Standard .gbz sync backups are unencrypted — treat the file as sensitive data and store it somewhere you trust.
 The AI assistant is disabled by default and bundles no model; cloud use requires your own key, and web research asks for permission first.
 Restore is additive: differing records keep the version already on the machine, and deletions are applied only if you explicitly opt in.
 Error logs contain only the app's own faults, with paths normalised and no personal data; reporting an error always requires you to press the button.

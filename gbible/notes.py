@@ -18,7 +18,7 @@ import json
 import time
 import uuid
 
-from . import db, library
+from . import db
 
 KINDS = ("note", "journal", "sermon", "prayer")
 

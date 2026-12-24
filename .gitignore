@@ -25,9 +25,6 @@ sync-credentials.json
 # they are metadata -- title, author, licence, URL -- not any of the works.
 # See tools/selftest.py, "Nothing redistributable is committed".
 
-# Windows app build (local packaging only; the source app runs everywhere)
-/windows/
-
 # Python
 __pycache__/
 *.py[cod]
@@ -50,6 +47,8 @@ venv/
 *.db-wal
 *.db-shm
 *.log
+error-log.jsonl
+reset-requested
 *.gbz
 *.gbz.enc
 *.env
@@ -67,6 +66,9 @@ venv/
 # Built AppImages
 *.AppImage
 
+# Local Windows packaging output
+/windows/
+
 # Download cache for the catalogue builders (tools/build_ccel_fathers.py and
 # friends).  A build re-downloads only what is missing, so keeping these between
 # runs is worth a few hundred megabytes; committing them is not.
@@ -80,9 +82,6 @@ venv/
 Untitled.jpg
 Icon.jpg
 .gradio/
-
-# OS noise
-Thumbs.db
 
 # Rust build artifacts (root or nested, e.g. rust/target/)
 target/
