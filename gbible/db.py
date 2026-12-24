@@ -42,9 +42,8 @@ def app_dir() -> Path:
 
 
 #: Written by app/reset and consumed at the next start, before any connection
-#: is opened.  Windows will not unlink a database file that is still open, so
-#: doing the deletion in the running server used to report success and remove
-#: nothing -- the app had to exit first.
+#: is opened.  Deleting the database while the running server still holds it
+#: open could report success and leave files behind, so the app exits first.
 RESET_MARKER = "reset-requested"
 
 
@@ -1112,10 +1111,20 @@ def set_setting(key: str, value) -> None:
     conn.commit()
 
 
+#: The history table is a short "recent activity" log, not a record.  Without a
+#: cap it grew for the life of the library -- every install, removal, index and
+#: blocked request added a row -- even though the UI only ever shows 100.
+MAX_HISTORY = 2000
+
+
 def log_history(kind: str, text: str, payload=None) -> None:
     conn = connect()
     conn.execute("INSERT INTO history(at,kind,text,payload) VALUES(?,?,?,?)",
                  (time.time(), kind, text, json.dumps(payload or {})))
+    conn.execute(
+        "DELETE FROM history WHERE id < ("
+        "SELECT COALESCE(MIN(id), 0) FROM "
+        "(SELECT id FROM history ORDER BY id DESC LIMIT ?))", (MAX_HISTORY,))
     conn.commit()
 
 
@@ -1339,6 +1348,21 @@ def fold(word: str) -> str:
 
 
 import unicodedata  # noqa: E402  -- used by fold() on the search hot path
+
+
+def fold_case(word: str) -> str:
+    """``fold()`` without the case fold, for the search engine's Match case mode.
+
+    Typographic punctuation and diacritics still fold -- a reader asking for a
+    capitalised word with an accent is not asking to match a different spelling
+    -- but the letters keep the case they were written with.
+    """
+    w = word.translate(_FOLD_PUNCT)
+    if not w.isascii():
+        w = "".join(ch for ch in unicodedata.normalize("NFD", w)
+                    if not unicodedata.combining(ch))
+    return w
+
 
 _FOLD_CACHE: dict[str, str] = {}
 _KEY_CACHE: dict[str, str] = {}

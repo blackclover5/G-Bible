@@ -34,7 +34,7 @@ import json
 import re
 import time
 from bisect import bisect_left
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from . import canon, clause, db, library
 
@@ -214,19 +214,6 @@ def parse_when(params: dict) -> tuple[date | None, date | None, list[int], str |
         if 0 <= w <= 6:
             wk.append(w)
     return start, finish, wk, None
-
-
-def add_months(d: date, months: int) -> date:
-    """Calendar-month addition with end-of-month clamping, as the dropdown means it."""
-    month = d.month - 1 + months
-    year, month = divmod(month, 12)
-    year += d.year
-    try:
-        return date(year, month + 1, d.day)
-    except ValueError:
-        nxt = date(year + (month + 1) // 12, (month + 1) % 12 + 1, 1) if month == 11 \
-            else date(year, month + 2, 1)
-        return nxt - timedelta(days=1)
 
 
 # -------------------------------------------------------------- partitioning --

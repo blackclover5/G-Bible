@@ -182,17 +182,29 @@ const WordLists = {
       name: l.name, note: $('#wl-note', host).value }, 'Saved.');
     const ren = $('#wl-rename', host);
     if (ren) ren.onclick = () => {
-      const name = prompt('Name this list', l.name);
-      if (name) act('wordlist', { action: 'save', id: l.id, name }, 'Renamed.');
+      modal('Rename word list',
+        '<input id="wl-rename-name" style="width:100%" value="' + esc(l.name) + '">',
+        [{ label: 'Cancel', fn: () => {} },
+         { label: 'Rename', cls: 'primary', close: false, fn: () => {
+           const name = ($('#wl-rename-name').value || '').trim();
+           if (!name) { toast('Give the list a name.', 'warn'); return; }
+           closeModal();
+           act('wordlist', { action: 'save', id: l.id, name }, 'Renamed.');
+         } }]);
     };
     const del = $('#wl-del', host);
-    if (del) del.onclick = async () => {
-      if (!confirm('Delete "' + l.name + '"?  The occurrences come back if you '
-                 + 'run the search again; anything you kept by hand goes with it.'))
-        return;
-      await act('wordlist', { action: 'delete', id: l.id }, 'Deleted.');
-      this.current = '';
-      this.load();
+    if (del) del.onclick = () => {
+      modal('Delete word list',
+        '<div class="st-body">Delete \u201c' + esc(l.name) + '\u201d? The '
+        + 'occurrences come back if you run the search again; anything you '
+        + 'kept by hand goes with it.</div>',
+        [{ label: 'Cancel', fn: () => {} },
+         { label: 'Delete', cls: 'danger', close: false, fn: async () => {
+           closeModal();
+           await act('wordlist', { action: 'delete', id: l.id }, 'Deleted.');
+           this.current = '';
+           this.load();
+         } }]);
     };
     const pl = $('#wl-pl', host);
     if (pl) pl.onclick = async () => {
@@ -243,37 +255,61 @@ const WordLists = {
     });
   },
 
-  /* Add one occurrence by hand, from a selection or a search hit.  Resolves to
-   * the list that actually received it, so callers can name it in a toast. */
+  /* Add one occurrence by hand, from a selection or a search hit. Resolves to
+   * the list that actually received it, so callers can name it in a toast.
+   * All naming happens in the app's own dialog: browser prompt() is not
+   * dependable in the embedded WebKit view. */
   async addOccurrence(text, label, moduleId, key) {
-    if (!this.lists || !this.lists.length) {
-      const name = prompt('No word lists yet. Name this one:', text.slice(0, 40));
-      if (!name) return null;
+    const term = String(text || '').trim();
+    const suggested = term.slice(0, 40) || 'Word list';
+    const makeNew = async (name) => {
       const made = await api('wordlist', { action: 'from-results', name,
-        hits: [{ term: text, module_id: moduleId, key, label }] });
+        hits: [{ term, module_id: moduleId, key, label }] });
       if (!made.ok) { toast(made.error || 'Could not make a list.', 'err'); return null; }
       this.current = made.list.id;
       await this.load();
       return made.list;
+    };
+    const nameDialog = (message) => new Promise((resolve) => {
+      modal('New word list',
+        '<div class="st-body">' + message + '</div>'
+        + '<input id="wl-nl-name" style="width:100%" value="' + esc(suggested) + '">',
+        [{ label: 'Cancel', fn: () => resolve(null) },
+         { label: 'Create', cls: 'primary', close: false, fn: async () => {
+           const name = ($('#wl-nl-name').value || '').trim();
+           if (!name) { toast('Give the list a name.', 'warn'); return; }
+           closeModal();
+           resolve(await makeNew(name));
+         } }]);
+      const bg = $('#modal-bg');
+      const onBg = (e) => {
+        if (e.target.id === 'modal-bg') {
+          bg.removeEventListener('click', onBg, true);
+          resolve(null);
+        }
+      };
+      bg.addEventListener('click', onBg, true);
+    });
+    if (!this.lists || !this.lists.length) {
+      return nameDialog('No word lists yet. Name one to keep “'
+        + esc((label || term).slice(0, 60)) + '”.');
     }
     return new Promise((resolve) => {
       let settled = false;
       const settle = (v) => { if (!settled) { settled = true; resolve(v); } };
       modal('Add to a word list',
-        '<div class="st-body">Which list should hold '
-        + '<b>' + esc((label || 'this occurrence')) + '</b>?</div>'
-        + '<div id="wl-pick"></div>', [
-        { label: 'Cancel', cls: 'btn', fn: () => settle(null) },
-        { label: 'New list', cls: 'btn', close: false, fn: async () => {
-          const name = prompt('Name the new list', text.slice(0, 40));
-          closeModal();
-          if (!name) { settle(null); return; }
-          const made = await api('wordlist', { action: 'from-results', name,
-            hits: [{ term: text, module_id: moduleId, key, label }] });
-          if (made.ok) { this.current = made.list.id; await this.load(); }
-          settle(made.ok ? made.list : null);
-        } }]);
-      // Dismissing via the backdrop must not leave the caller waiting forever.
+        '<div class="st-body">Which list should hold <b>'
+        + esc((label || term).slice(0, 60)) + '</b>?</div>'
+        + '<div id="wl-pick"></div>'
+        + '<label class="st-lbl">Or name a new list</label>'
+        + '<input id="wl-nl-name" style="width:100%" value="' + esc(suggested) + '">',
+        [{ label: 'Cancel', fn: () => settle(null) },
+         { label: 'New list', cls: 'btn', close: false, fn: async () => {
+           const name = ($('#wl-nl-name').value || '').trim();
+           if (!name) { toast('Give the list a name.', 'warn'); return; }
+           settle(await makeNew(name));
+           closeModal();
+         } }]);
       const bg = $('#modal-bg');
       const onBg = (e) => {
         if (e.target.id === 'modal-bg') {
@@ -292,8 +328,9 @@ const WordLists = {
         const list = this.lists.find(l => l.id === x.dataset.id);
         x.onclick = async () => {
           const r = await api('wordlist', { action: 'pin', id: x.dataset.id,
-            term: text, surface: text, module: moduleId, key, label });
-          closeModal(); settle(r && r.ok ? list : null);
+            term, surface: text, module: moduleId, key, label });
+          settle(r && r.ok !== false ? list : null);
+          closeModal();
           if (!r || r.ok === false) toast((r && r.error) || 'Could not add it.', 'err');
         };
       });
@@ -329,23 +366,37 @@ const WordLists = {
 
   /* Called from the search results: keep what is on screen. */
   async fromResults(hits, name) {
-    const rows = hits.map(h => ({ term: (h.matched && h.matched[0]) || '',
+    const rows = (hits || []).map(h => ({ term: (h.matched && h.matched[0]) || '',
       text: h.text || '', module_id: h.module_id, key: h.key,
       label: h.label, chapter: h.chapter, verse: h.verse }));
-    const n = name || prompt('Name this word list',
-      rows.length ? rows[0].term : 'Word list');
-    if (!n) return;
-    /* POST, not GET.  Four hundred hits with their verse text is a few hundred
+    if (!rows.length) { toast('Nothing to keep.', 'warn'); return; }
+    /* POST, not GET. Four hundred hits with their verse text is a few hundred
        kilobytes, and `api()` puts parameters in the query string -- which came
        back as a "URI too long" HTML page that `response.json()` then choked on,
-       so the button silently did nothing.  Bulk data belongs in a body. */
-    const r = await post('wordlist', { action: 'from-results', name: n,
-                                        hits: rows });
-    if (!r.ok) { toast(r.error || 'Could not save it.', 'err'); return; }
-    toast('Kept ' + rows.length + ' occurrences as "' + n + '".');
-    this.current = r.list.id;
-    App.show('wordlists');
+       so the button silently did nothing. Bulk data belongs in a body. */
+    const make = async (n) => {
+      const r = await post('wordlist', { action: 'from-results', name: n,
+                                         hits: rows });
+      if (!r.ok) { toast(r.error || 'Could not save it.', 'err'); return; }
+      toast('Kept ' + rows.length + ' occurrences as “' + n + '”.');
+      this.current = r.list.id;
+      App.show('wordlists');
+    };
+    if (name) { await make(name); return; }
+    modal('Keep as a word list',
+      '<div class="st-body">Name the list that will hold these '
+      + rows.length + ' occurrences. The examples below are from your search.</div>'
+      + '<input id="wl-keep-name" style="width:100%" value="'
+      + esc(rows[0].term || 'Word list') + '">',
+      [{ label: 'Cancel', fn: () => {} },
+       { label: 'Keep them', cls: 'primary', close: false, fn: async () => {
+         const n = ($('#wl-keep-name').value || '').trim();
+         if (!n) { toast('Give the list a name.', 'warn'); return; }
+         closeModal();
+         await make(n);
+       } }]);
   },
+
 };
 
 /* ============================================================== outlines ===

@@ -1,6 +1,5 @@
 """Issue reporting, backed by a device-flow the reader starts themselves."""
 
-import time
 import urllib.error
 
 from .common import *

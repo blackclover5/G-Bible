@@ -15,7 +15,7 @@ directory (a private `/tmp` mount breaks `flatpak-builder`):
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.flatpak.Builder org.gnome.Platform//49 org.gnome.Sdk//49
 cd G-Bible
-BUILD="$HOME/OC Projects/Newbie-flatpak"
+BUILD="$HOME/g-bible-flatpak"
 flatpak run --user org.flatpak.Builder --disable-rofiles-fuse \
     --state-dir="$BUILD/state" --force-clean \
     --repo="$BUILD/repo" "$BUILD/build" \
@@ -28,7 +28,7 @@ flatpak update --user io.github.blackclover5.G-Bible
 A distributable bundle:
 
 ```bash
-flatpak build-bundle "$HOME/OC Projects/Newbie-flatpak/repo" \
+flatpak build-bundle "$HOME/g-bible-flatpak/repo" \
     G-Bible.flatpak io.github.blackclover5.G-Bible
 flatpak install --user ./G-Bible.flatpak
 ```
@@ -90,6 +90,14 @@ and `run.py` look there too. The Hugging Face model cache is under
 `~/.var/app/io.github.blackclover5.G-Bible/cache/huggingface`. Both locations
 are writable and survive Flatpak updates. `--share=network` covers the wheel
 and model downloads.
+
+The **Computer / browser voice** engine is unreliable inside a Flatpak:
+WebKitGTK's `speechSynthesis` talks to speech-dispatcher, which is often not
+available in the sandbox. The manifest grants access to
+`xdg-run/speech-dispatcher`, but the host still has to run speech-dispatcher
+with a system voice installed. The bundled local voice runs entirely inside the
+sandbox and is the reliable choice; **Auto** prefers it as soon as it is
+installed, and the settings dialog switches to it after a successful install.
 
 ## Sandbox choices
 

@@ -238,7 +238,6 @@ def _strip_md(s: str) -> str:
 # ------------------------------------------------------------------- RTF ---
 
 _RTF_ESC = {"\\": r"\\", "{": r"\{", "}": r"\}"}
-_RTF_UNI = re.compile(r"[^\x20-\x7e]")
 
 
 def rtf_escape(s: str) -> str:

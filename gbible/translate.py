@@ -29,8 +29,6 @@ varies is the URL and how to read the answer out of it.
 from __future__ import annotations
 
 import json
-import re
-import threading
 import time
 import urllib.parse
 import urllib.request

@@ -44,7 +44,7 @@ const LocalAudio = {
       await App.loadWorkspace();
     };
     $$('#modal-body button[data-remove]').forEach(b => b.onclick = async () => {
-      if (!confirm('Remove this audio resource? The files stay on disk.')) return;
+      if (!await askYes('Remove this audio resource? The files stay on disk.')) return;
       const a = await api('audio/remove', { id: b.dataset.remove });
       if (a && a.ok !== false) { toast('Removed.'); LocalAudio.open(); }
       else toast((a && a.error) || 'Could not remove.', 'err');

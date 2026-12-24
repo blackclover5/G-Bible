@@ -1,6 +1,6 @@
 # AI Assistant — Specification
 
-Status: **Phase 4 implemented, with retrieval-quality upgrades.** Retrieval-grounded chat with streaming, a
+Status: **Implemented, with retrieval-quality upgrades.** Retrieval-grounded chat with streaming, a
 provider switcher (local Ollama / LM Studio / llama.cpp, a cloud API, or one of
 the three **free tiers** — Groq, Google AI Studio, OpenRouter), per-provider
 keys, live model discovery with a one-click reachability test, clickable

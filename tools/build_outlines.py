@@ -88,7 +88,6 @@ NOTE = ("These headings are Jamieson, Fausset and Brown's own. JFB is a Reformed
 #: Spine roots that are part of the 66-book canon.  `xiv` is the apocrypha.
 OT_ROOT, NT_ROOT = "x", "xi"
 OT_BOOKS = 39          # Genesis .. Malachi
-NT_BOOKS = 27          # Matthew .. Revelation
 
 _TAG = re.compile(r"<[^>]+>")
 _SC = re.compile(r'<span class="sc">(.*?)</span>', re.S)

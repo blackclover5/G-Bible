@@ -213,7 +213,35 @@ const Workspace = {
     return r.pane;
   },
 
+  /* Study panes that can live beside a resource in any tile. */
+  studyPaneChoices() {
+    return [
+      { label: 'NT Use of OT', view: 'ntuseot' },
+      ...Object.entries((typeof Study !== 'undefined' && Study.STUDY_TOOLS) || {})
+        .map(([tool, label]) => ({ label, view: 'studytool', cursor: { tool } })),
+      { label: 'Passage Guide', view: 'guide', cursor: { guide: 'passage' } },
+      { label: 'Word Study', view: 'wordstudy' },
+      { label: 'Assistant', view: 'ai' },
+    ];
+  },
+
+  async openStudyPane(tile, view, cursor) {
+    const lay = S.layout;
+    if (!lay) { toast('No workspace open.'); return; }
+    const tid = tile || (App.leafTileIds(lay.tiles || [[1.0]])[0] || 't0_0');
+    const r = await post('workspace/pane', {
+      action: 'add', layout: lay.id, module: '', tile: tid,
+      cursor: cursor || {}, view: view, options: {}, link_set: '' });
+    if (!r || r.ok === false || !r.pane) {
+      toast((r && r.error) || 'Could not open that study pane.', 'err'); return;
+    }
+    await App.loadWorkspace();
+    App.show('workspace');
+    App.showPane(tid, r.pane.id);
+  },
+
   async pickModule(tile) {
+    const choices = this.studyPaneChoices();
     const list = S.modules.slice().sort((a, b) =>
       (a.type + a.name).localeCompare(b.type + b.name));
     // The preference is a default, not a lock: it only puts the chosen Bible
@@ -232,15 +260,26 @@ const Workspace = {
       + '<option value="">' + esc(ph) + '</option>'
       + opts.map(o => '<option>' + esc(o) + '</option>').join('') + '</select>';
     modal('Open a resource',
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+      '<div class="menu-group-label">Study panes</div>'
+      + '<div class="pm-panes" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">'
+      + choices.map((c, i) => '<button type="button" class="btn tiny" data-pane="'
+        + i + '">' + esc(c.label) + '</button>').join('')
+      + '</div>'
+      + '<div class="menu-group-label">Resources</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
       + sel('pm-type', types, 'All types')
       + sel('pm-lang', langs, 'All languages')
       + sel('pm-src', srcs, 'All sources')
       + '<input type="search" id="pm-q" placeholder="Search…" style="width:140px">'
       + '<label class="tiny"><input type="checkbox" id="pm-det"> Details</label>'
       + '</div>'
-      + '<div class="store-list" style="max-height:55vh;padding:0" id="pm-list"></div>',
+      + '<div class="store-list" style="max-height:45vh;padding:0" id="pm-list"></div>',
       [{ label: 'Cancel', cls: 'btn' }]);
+    $$('#modal-body [data-pane]').forEach(b => b.onclick = () => {
+      const c = choices[Number(b.dataset.pane)];
+      closeModal();
+      this.openStudyPane(tile, c.view, c.cursor || {});
+    });
     const paint = () => {
       const t = $('#pm-type').value, l = $('#pm-lang').value,
         s = $('#pm-src').value, q = ($('#pm-q').value || '').toLowerCase(),
@@ -359,10 +398,12 @@ const Workspace = {
     const m = modById(p.module_id);
     const title = (m ? m.name : (p.view === 'guide' ? 'Passage'
       : (p.view === 'wordstudy' ? 'Word Study'
-        : (p.view === 'ai' ? 'G-Bible AI' : 'Pane'))))
+        : (p.view === 'ai' ? 'G-Bible AI'
+          : (p.view === 'ntuseot' ? 'NT Use of OT'
+            : (p.view === 'studytool' ? Study.toolLabel(p) : 'Pane'))))))
       + (p.cursor && (p.cursor.ref || p.cursor.number) ? ' — ' + (p.cursor.ref || p.cursor.number) : '');
-    // A native WebView2 window intercepts window.open; render the pane in an
-    // in-app dialog instead so "float pane" works the same in every shell.
+    // Embedded views can intercept window.open; render the pane in an in-app
+    // dialog instead so "float pane" works the same in every shell.
     modal(title,
       '<div class="st-body">' + html + '</div>',
       [ { label: 'Print', close: false, fn: () => {
@@ -455,10 +496,15 @@ const Workspace = {
       const pane = $('.pane[data-pane="' + t.id + '"]');
       if (pane) await App.fillPane(pane, t);
     }
-    /* The Info follow-pane tracks the cursor that just moved. */
+    /* The Info follow-pane and any study panes with Follow on track the
+     * cursor that just moved. */
     try {
       const ref = (p.cursor && p.cursor.ref) || '';
-      if (ref) InfoPane.maybeRefresh(ref);
+      if (ref) {
+        InfoPane.maybeRefresh(ref);
+        if (typeof Study !== 'undefined' && Study.followPanes)
+          await Study.followPanes(ref, p.id);
+      }
     } catch (e) { /* never break linking */ }
   },
 
@@ -607,7 +653,7 @@ const Workspace = {
     });
     $$('#modal-body button[data-del]').forEach(b => b.onclick = async () => {
       const id = b.dataset.del;
-      if (!confirm('Delete this layout? Its panes are removed too.')) return;
+      if (!await askYes('Delete this layout? Its panes are removed too.')) return;
       closeModal(); await this.deleteLayout(id);
     });
     const cl = $('#modal-body button[data-clear]');
@@ -881,7 +927,7 @@ const Search = {
    * reading. */
   async toPassageList(hits) {
     if (!hits || !hits.length) { toast('No results to save.', 'warn'); return; }
-    const name = prompt('Name this passage list',
+    const name = await askText('Name this passage list',
       ((S.search && S.search.q) || 'Passages').slice(0, 40));
     if (!name) return;
     const made = await api('passagelist', { action: 'save', name });
@@ -1045,7 +1091,7 @@ const Search = {
     foot.querySelector('#bq-save').onclick = async () => {
       const q = $('#bq-query').textContent;
       if (!q || q === '(nothing yet)') { toast('Fill something in first.', 'warn'); return; }
-      const name = prompt('Name this search', q.slice(0, 40));
+      const name = await askText('Name this search', q.slice(0, 40));
       if (!name) return;
       const s = await api('search/template', { action: 'save', name: name, query: q });
       if (!s || s.ok === false) { toast((s && s.error) || 'Could not save.', 'err'); return; }

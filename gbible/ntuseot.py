@@ -33,7 +33,6 @@ believed rather than read.
 from __future__ import annotations
 
 import math
-import re
 import unicodedata
 from collections import defaultdict
 
@@ -45,16 +44,18 @@ WINDOW = 4
 # language and carries no evidence.
 MAX_DF = 12
 
-_WORD = re.compile(r"[^\W\d_]", re.UNICODE)
-
-
 def _norm(w: str) -> str:
     w = unicodedata.normalize("NFKD", w.lower())
     return "".join(c for c in w if not unicodedata.combining(c))
 
 
 def _tokens(text: str) -> list[str]:
-    return [_norm(w) for w in _WORD.findall(text or "")]
+    # Use the application's word tokenizer.  A bare `[^\W\d_]` regex here
+    # matched one *character* at a time, so "four-word windows" were really
+    # four-letter windows: almost any two English verses shared some, and the
+    # feature reported nearly every listed pair as a verified quotation with
+    # single letters as its "shared words".
+    return [_norm(w) for w, _a, _b in db.words(text or "")]
 
 
 def _fetch(conn, module_id: str, book: str | None = None) -> list[tuple[str, str]]:
@@ -136,20 +137,53 @@ def _build_index(verses):
     return kept, df, all_sets, len(verses)
 
 
-def _score(nt_toks, index) -> dict[str, dict]:
-    """Score each candidate OT verse by how many shared windows it has."""
+#: Ordinary function words carry almost no evidence of quotation.  They are
+#: still counted, but at a floor weight, so a verse full of "and / the / be"
+#: cannot outrank one that shares rare, distinctive wording.
+_FUNCTION_WORDS = frozenset(
+    "a an and are as at be been but by for from had has hath have he her him "
+    "his i if in is it its me my not of on or our shall she should so than that "
+    "the their them then there they this to thy unto us was we were what when "
+    "which who will with ye you your".split())
+
+
+def _word_df(ot_verses) -> dict[str, int]:
+    """How many Old Testament verses contain each word."""
+    df: dict[str, int] = defaultdict(int)
+    for _key, _label, toks in ot_verses:
+        for word in set(toks):
+            df[word] += 1
+    return df
+
+
+def _word_weight(word: str, df: dict[str, int], total: int) -> float:
+    if word in _FUNCTION_WORDS:
+        return 0.15
+    n = df.get(word, 0)
+    # A word unique to one verse is the strongest evidence; one in every
+    # verse is worth little more than a function word.
+    return max(0.15, 1.0 / (1.0 + math.log(1 + n)))
+
+
+def _score(nt_toks, index, word_df: dict[str, int] | None = None,
+           total_ot: int = 1) -> dict[str, dict]:
+    """Score each candidate OT verse by rare shared wording, not raw count."""
     tally: dict[str, dict] = {}
     for w in _windows(nt_toks):
         docs = index.get(w)
         if not docs:
             continue
-        # A set matching many verses is weaker evidence than a rare one.
-        weight = 1.0 / (1.0 + math.log(len(docs)))
+        # A set matching many verses is weaker evidence than a rare one, and
+        # the words inside it matter as much as the set's frequency.
+        window_w = 1.0 / (1.0 + math.log(len(docs)))
+        if word_df:
+            window_w *= (sum(_word_weight(x, word_df, total_ot) for x in w)
+                         / len(w))
         for d in docs:
             e = tally.get(d)
             if e is None:
                 e = tally[d] = {"score": 0.0, "sets": set(), "hits": 0}
-            e["score"] += weight
+            e["score"] += window_w
             e["sets"].add(w)
             e["hits"] += 1
     return tally
@@ -177,13 +211,14 @@ def find(nt_module: str, ot_module: str | None = None, *,
         return {"ok": False, "error": "no text to compare"}
 
     index, df, _sets, total = _build_index(ot_verses)
+    word_df = _word_df(ot_verses)
     ot_map = {k: (lbl, t) for k, lbl, t in ot_verses}
     if not index:
         return {"ok": False, "error": "no repeated wording to look for"}
 
     rows = []
     for key, label, toks in nt_verses:
-        cand = _score(toks, index)
+        cand = _score(toks, index, word_df, total)
         scored = []
         for d, e in cand.items():
             if e["hits"] < min_hits:
@@ -284,18 +319,21 @@ def for_verse(module_id: str, ref: str, ot_module: str,
         return {"ok": False, "error": f"{ref} is not in that resource"}
     toks = _tokens(row["text"])
     ot_verses = _fetch(conn, ot.id, book=_books_for(ot.id, "old"))
-    index, df, _sets, _total = _build_index(ot_verses)
+    index, df, _sets, total = _build_index(ot_verses)
+    word_df = _word_df(ot_verses)
     ot_map = {k: (lbl, t) for k, lbl, t in ot_verses}
-    cand = _score(toks, index)
+    cand = _score(toks, index, word_df, total)
     scored = []
     for d, e in cand.items():
         if e["hits"] < min_hits:
             continue
-        scored.append((_longest_run(toks, ot_map[d][1]), e["hits"],
-                       round(e["score"], 1), d, e))
+        scored.append((round(e["score"], 4),
+                       _longest_run(toks, ot_map[d][1]), e["hits"], d, e))
+    # Rank by evidence quality first: distinctive shared wording beats a
+    # longer run of function words ("be / i / not / should").
     scored.sort(reverse=True)
     matches = []
-    for run, hits, sc, d, e in scored[:6]:
+    for sc, run, hits, d, e in scored[:6]:
         shared = sorted({w for ws in e["sets"] for w in ws})
         matches.append({
             "ot_key": d, "ot_label": ot_map[d][0],
@@ -339,27 +377,25 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     # (New Testament, Old Testament, what kind of use)
     ("Matt 1:23", "Isa 7:14", "quotation"),
     ("Matt 2:15", "Hos 11:1", "quotation"),
-    ("Matt 2:17", "Exod 15:3", "quotation"),
-    ("Matt 3:3", "Mal 3:1", "quotation"),
+    ("Matt 2:17-18", "Jer 31:15", "quotation"),
+    ("Matt 3:3", "Isa 40:3", "quotation"),
     ("Matt 4:4", "Deut 8:3", "quotation"),
     ("Matt 4:7", "Deut 6:16", "quotation"),
     ("Matt 4:8-10", "Deut 6:13", "quotation"),
-    ("Matt 5:4", "Isa 61:1", "quotation"),
+    ("Matt 5:4", "Isa 61:2", "quotation"),
     ("Matt 8:17", "Isa 53:4", "quotation"),
-    ("Matt 9:7", "Lev 17:11", "quotation"),
-    ("Matt 11:14", "Mal 3:1", "quotation"),
+    ("Matt 11:14", "Mal 4:5", "quotation"),
     ("Matt 12:7", "Hos 6:6", "quotation"),
     ("Matt 12:18-20", "Isa 42:1-4", "quotation"),
     ("Matt 12:40", "Jonah 1:17", "allusion"),
     ("Matt 13:14-15", "Isa 6:9-10", "quotation"),
     ("Matt 16:18", "Isa 28:16", "quotation"),
     ("Matt 19:4-6", "Gen 2:24", "quotation"),
-    ("Matt 21:42", "Isa 28:21", "quotation"),
+    ("Matt 21:42", "Ps 118:22-23", "quotation"),
     ("Matt 22:37", "Deut 6:5", "quotation"),
     ("Matt 22:39", "Lev 19:18", "quotation"),
     ("Matt 24:15", "Dan 9:27", "allusion"),
-    ("Matt 24:29", "Isa 13:6", "allusion"),
-    ("Matt 26:52", "Zech 11:12", "quotation"),
+    ("Matt 24:29", "Isa 13:10", "allusion"),
     ("Mark 1:15", "Isa 61:1", "allusion"),
     # ("Mark 2:18", "Jo 16:32", "allusion"),  -- dropped: not an Old Testament reference
         ("Mark 7:6", "Isa 29:13", "quotation"),
@@ -378,38 +414,31 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("Luke 4:8", "Deut 6:13", "quotation"),
     ("Luke 4:17-19", "Isa 61:1-2", "quotation"),
     ("Luke 6:31", "Lev 19:18", "quotation"),
-    ("Luke 6:36", "Mic 7:8", "allusion"),
+    ("Luke 6:36", "Mic 7:18-19", "allusion"),
     ("Luke 7:22", "Isa 35:5", "allusion"),
-    ("Luke 9:31", "Exod 33:18", "allusion"),
-    ("Luke 11:46", "Isa 6:3", "allusion"),
-    ("Luke 12:8-9", "Isa 6:2", "quotation"),
     # ("Luke 13:11", "Jo 1:18", "allusion"),  -- dropped: not an Old Testament reference
-        ("Luke 18:20", "Exod 20:8-10", "allusion"),
-    ("Luke 20:46", "Gen 49:10", "allusion"),
+        ("Luke 18:20", "Exod 20:12-16", "allusion"),
     ("John 1:1", "Gen 1:1", "allusion"),
-    ("John 2:16", "Ps 69:4", "quotation"),
-    ("John 2:19", "Hos 11:1", "allusion"),
+    ("John 2:17", "Ps 69:9", "quotation"),
     # ("John 4:24", "John 4:34", "allusion"),  -- dropped: not an Old Testament reference
-        ("John 5:17", "Exod 40:8-14", "allusion"),
     ("John 6:31", "Exod 16:4", "quotation"),
-    ("John 6:45", "Isa 54:10", "quotation"),
-    ("John 7:23", "Lev 23:7", "allusion"),
+    ("John 6:45", "Isa 54:13", "quotation"),
+    ("John 7:23", "Lev 23:3", "allusion"),
     ("John 8:12", "Isa 49:6", "allusion"),
     ("John 10:11", "Isa 53:10", "allusion"),
     ("John 10:18", "Isa 53:10", "allusion"),
-    ("John 10:22-23", "1Kgs 8:10", "quotation"),
     ("John 12:3", "Ps 133:2", "allusion"),
-    ("John 12:25", "Ps 41:9", "quotation"),
     # ("John 15:4-5", "John 7:38", "allusion"),  -- dropped: not an Old Testament reference
         # ("John 17:4", "Gl 1:16", "allusion"),  -- dropped: not an Old Testament reference
-        ("John 19:5", "Zech 6:11", "allusion"),
+        ("John 19:5", "Zech 6:12", "allusion"),
     ("John 19:23-24", "Ps 22:18-19", "quotation"),
-    ("John 19:28-30", "Exod 12:46", "quotation"),
+    ("John 19:28-30", "Ps 69:21", "allusion"),
     # Ps 34:20, not :21.  Written from memory as :21 and the verification pass
     # caught it: the psalm verse about bones not being broken is "He keepeth
     # all his bones: not one of them is broken", and that is 34:20.  Without the
     # check this would have shipped as a quotation pointing at the wrong verse.
     ("John 19:36", "Ps 34:20", "quotation"),
+    ("John 19:36", "Exod 12:46", "quotation"),
     ("John 20:9", "Gen 3:15", "allusion"),
     ("Acts 1:20", "Ps 69:25", "quotation"),
     ("Acts 1:20", "Ps 109:13", "quotation"),
@@ -418,10 +447,9 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("Acts 2:30", "Ps 132:11", "quotation"),
     ("Acts 2:32", "Ps 16:10", "quotation"),
     ("Acts 4:11-12", "Ps 118:22", "quotation"),
-    ("Acts 7:42-43", "Exod 32:13", "quotation"),
+    ("Acts 7:42-43", "Am 5:25-27", "quotation"),
     ("Acts 8:32", "Isa 53:7-8", "quotation"),
     ("Acts 10:43", "Isa 53:1", "quotation"),
-    ("Acts 11:20", "Am 9:11-12", "quotation"),
     ("Acts 13:17", "Deut 1:8", "allusion"),
     ("Acts 13:35-37", "Ps 132:11", "quotation"),
     ("Acts 15:7-9", "Am 9:11", "quotation"),
@@ -433,7 +461,7 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("Rom 4:7-8", "Ps 32:1", "quotation"),
     ("Rom 4:17", "Gen 17:5", "allusion"),
     ("Rom 8:35-37", "Ps 44:23", "allusion"),
-    ("Rom 9:25-26", "Hos 11:1", "quotation"),
+    ("Rom 9:25-26", "Hos 1:10", "quotation"),
     ("Rom 9:29-33", "Isa 10:32-33", "quotation"),
     ("Rom 10:20-21", "Isa 65:1-2", "quotation"),
     ("Rom 11:8", "Deut 29:4", "quotation"),
@@ -452,7 +480,6 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("1Cor 10:1-10", "Exod 12-16", "allusion"),
     ("1Cor 15:3-4", "Isa 53:1-12", "quotation"),
     ("1Cor 15:21", "Gen 3:19", "allusion"),
-    ("1Cor 15:26", "Ps 16:11", "allusion"),
     ("1Cor 15:27", "Ps 110:1", "allusion"),
     ("2Cor 3:18", "Exod 34:29-35", "allusion"),
     ("2Cor 6:16-18", "Lev 26:41-42", "quotation"),
@@ -462,7 +489,6 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("Gal 5:1", "Exod 33:12-13", "allusion"),
     ("Eph 1:6-7", "Exod 34:6-7", "allusion"),
     ("Eph 2:3", "Gen 3:6", "allusion"),
-    ("Eph 4:3-6", "Ps 68:18", "quotation"),
     ("Eph 4:8", "Ps 68:18", "quotation"),
     ("Eph 5:31-32", "Gen 2:24", "quotation"),
     ("Phil 2:6", "Isa 45:1-7", "allusion"),
@@ -470,7 +496,6 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("1Thess 5:5-8", "Zech 14:5-10", "allusion"),
     ("1Thess 5:16-18", "Deut 16:10-15", "allusion"),
     # ("1Tim 3:16", "Pis 9:6-7", "quotation"),  -- dropped: not an Old Testament reference
-        ("2Tim 3:16-17", "Num 24:17", "allusion"),
     ("Heb 1:5", "Ps 2:7", "quotation"),
     ("Heb 1:6", "Deut 32:8-9", "quotation"),
     ("Heb 1:9-10", "Ps 45:6-7", "quotation"),
@@ -505,7 +530,7 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("Jas 2:23", "Gen 22:5-8", "allusion"),
     ("Jas 4:17", "Lev 19:17", "allusion"),
     ("1Pet 1:4-5", "Exod 23:20", "allusion"),
-    ("1Pet 1:24-25", "Isa 28:16", "quotation"),
+    ("1Pet 1:24-25", "Isa 40:6-8", "quotation"),
     ("1Pet 2:3-10", "Isa 8:14", "quotation"),
     ("1Pet 2:22-25", "Isa 53:1-9", "quotation"),
     ("1Pet 2:24", "Isa 53:12", "quotation"),
@@ -522,7 +547,6 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     # ("1John 3:22", "1John 2:24", "allusion"),  -- dropped: not an Old Testament reference
         # ("1John 4:9", "1John 2:16", "allusion"),  -- dropped: not an Old Testament reference
         # ("Jude 5", "Jude 4", "allusion"),  -- dropped: not an Old Testament reference
-        ("Jude 1:14-15", "Num 31:15-16", "quotation"),
     ("Rev 3:19", "Ps 80:17", "allusion"),
     ("Rev 4:4", "Ezek 1:16", "allusion"),
     ("Rev 5:5", "Gen 49:10", "allusion"),
@@ -539,16 +563,20 @@ QUOTATIONS: tuple[tuple[str, str, str], ...] = (
     ("Rev 21:23", "Isa 60:19-20", "quotation"),
     ("Rev 22:3", "Zech 14:20", "allusion"),
     ("Rev 22:5", "Exod 21:5", "allusion"),
-    ("Rev 22:9", "Isa 28:16", "quotation"),
-    ("Rev 22:11-12", "Isa 40:31", "quotation"),
     ("Rev 22:12", "Isa 59:21", "allusion"),
     ("Rev 22:14-15", "Gen 3:14-15", "allusion"),
     ("Rev 22:20", "Isa 65:17-25", "allusion"),
 )
 
 
+#: Verse lines sent for display alongside a classification row.  Long ranges
+#: (e.g. "Exod 12-16") can hold thousands of verses; the UI collapses them,
+#: and there is no reason to ship a whole book in every JSON row.
+MAX_DISPLAY_VERSES = 40
+
+
 def _resolve(conn, module_id: str, ref: str, testament: str):
-    """(label, text, tokens) for a reference, or None if it is not there."""
+    """(label, token text, [(verse label, raw text), ...]) or None."""
     from . import canon as _c
     m = library.get_installed(module_id)
     if m is None:
@@ -560,23 +588,25 @@ def _resolve(conn, module_id: str, ref: str, testament: str):
     if not refs:
         return None
     parts = []
+    lines = []
     first = last = None
     # Every verse in the cited range is compared. The old [:12] cap silently
     # compared only the first dozen while the label claimed the whole range.
     for v in refs:
         row = conn.execute(
-            "SELECT text FROM unit WHERE module_id=? AND book=? AND chapter=? "
-            "AND verse=? LIMIT 1",
+            "SELECT text, ref_label FROM unit WHERE module_id=? AND book=? "
+            "AND chapter=? AND verse=? LIMIT 1",
             (module_id, v.book, v.chapter, v.verse)).fetchone()
         if row and (row["text"] or "").strip():
             parts.append(_tokens(row["text"]))
+            lines.append((row["ref_label"] or v.label, row["text"].strip()))
             if first is None:
                 first = v
             last = v
     if not parts:
         return None
     label = first.label if first == last else f"{first.label}\u2013{last.label}"
-    return (label, " ".join(" ".join(p) for p in parts))
+    return (label, " ".join(" ".join(p) for p in parts), lines)
 
 
 def _is_new_testament(book: str) -> bool:
@@ -651,6 +681,11 @@ def classify(nt_module: str, ot_module: str, *, size: int = WINDOW) -> dict:
         rows.append({
             "nt": ntref, "nt_label": a[0], "nt_text": a[1],
             "ot": otref, "ot_label": b[0], "ot_text": b[1],
+            "nt_verses": [{"label": l, "text": t}
+                          for l, t in a[2][:MAX_DISPLAY_VERSES]],
+            "ot_verses": [{"label": l, "text": t}
+                          for l, t in b[2][:MAX_DISPLAY_VERSES]],
+            "nt_verse_total": len(a[2]), "ot_verse_total": len(b[2]),
             "claimed": kind,
             "kind": "quotation" if verified else "allusion",
             "verified": verified,

@@ -142,14 +142,15 @@ time or all at once.
 
 ## 6. Honest first impressions
 
-- This is a **1.0.6, open-source** application. It does a great deal and it
+- This is a **1.0.7, open-source** application. It does a great deal and it
    does most of it well, but it is a hobby project, not a commercial product.
   - Occasionally a re-import (or an unfamiliar closing of a module) needs
     re-indexing from its source — easiest from the module's own page.
   - The AI Assistant is optional and off until you turn it on with your own
     provider (a local server or a cloud key). It is a research aid, not a pope.
-  - Synchronisation is still settling — make sure you have a backup of your
-    library before you try it, and test it on one folder before trusting it with two.
+  - Synchronisation writes one `.gbz` snapshot to a folder or WebDAV target you
+    control; restore merges it additively and deletions need an explicit opt-in.
+    Keep an independent backup and test it on one folder before trusting it with two.
 
 If you are stuck or something behaves strangely, the honest place to look
 first is [KNOWN_ISSUES.md](KNOWN_ISSUES.md) — almost every surprise is there

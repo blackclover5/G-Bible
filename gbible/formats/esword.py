@@ -13,19 +13,15 @@ only robust approach -- the same thing And Bible does.
 from __future__ import annotations
 
 import bz2
-import json
 import re
 import sqlite3
-import tempfile
-import zipfile
 from pathlib import Path
 from typing import Iterator
 
 from .. import canon, markup
 from ..indexer import UnitIn
 from ..markup import Seg
-from . import sword
-from .sword import Conf, SwordError, ZText, read_rawld
+from .sword import SwordError, ZText
 
 
 # --------------------------------------------------------------------------

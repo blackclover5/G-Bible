@@ -23,10 +23,6 @@ from ..indexer import UnitIn
 from ..markup import Seg
 
 
-class UsfmError(Exception):
-    pass
-
-
 # A USFM marker: \name, optionally prefixed with the "plus" delimiter (\+w) so
 # older parsers do not recognise it.  eBible emits \+w around every Strong's-
 # tagged word, so the delimiter has to be part of the token, not a literal.
@@ -317,17 +313,3 @@ def usfm_from_text(raw: str, *, usfm_id: str = "", name: str = "",
 def _bookfile_sort(n: str) -> tuple:
     m = re.match(r"(?:^|/)(\d{2})-", n)
     return (int(m.group(1)) if m else 99, n)
-
-
-def usfm_from_dir(root: Path, *, keep_notes: bool = True) -> Iterator[UnitIn]:
-    for p in sorted(root.rglob("*.usfm")):
-        raw = p.read_text(encoding="utf-8", errors="replace")
-        m_id = re.search(r"^\\id\s+(\S+)", raw, re.M)
-        doc = UsfmDoc(raw, usfm_id=m_id.group(1) if m_id else "",
-                      keep_notes=keep_notes)
-        if doc.book is None:
-            b = canon.lookup_book(p.stem.split("-")[0])
-            if b is None:
-                continue
-            doc.book = b
-        yield from doc.units()

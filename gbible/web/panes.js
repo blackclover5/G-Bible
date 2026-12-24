@@ -439,38 +439,130 @@ const Highlights = {
     // empty quote, so the highlight appeared to do nothing at all.
     const sel = window.getSelection();
     const live = sel ? sel.toString() : '';
-    const quote = String(forced || live || '').replace(/\s+/g, ' ').trim();
+    // The last real selection is the final fallback: embedded engines can
+    // collapse the live one before the menu button is clicked, which used to
+    // leave the quote empty and the highlight silently unsaved.
+    const quote = String(forced || live || S.lastSelection || '')
+      .replace(/\s+/g, ' ').trim();
     if (quote.length < 2) {
-      toast('Select some text first, then right-click and choose '
-            + 'Highlight selection.', 'warn');
+      toast('Select some text, or right-click a verse to highlight all of it.',
+            'warn');
       return;
     }
     // An optional label lets a reader group highlights ("sermon", "study",
     // "question") and find them again without scrolling the whole module.
-    if (label === undefined) {
-      label = (prompt('Label this highlight (optional):', '') || '').trim();
-    }
+    // Labels are optional and always supplied by the caller; no browser
+    // prompt here (unreliable in embedded views and unnecessary for a mark
+    // you can add again in one click).
+    if (label === undefined) label = '';
     const r = await api('highlights', { action: 'add', id: moduleId, key: unitKey,
                               quote: quote.slice(0, 400), color: color || 'yellow',
                               label: label || '' });
     if (!r || r.ok === false) { toast((r && r.error) || 'Could not save the highlight.', 'err'); return ''; }
-    sel.removeAllRanges();
+    if (sel) sel.removeAllRanges();
     await this.load();
+    // Mark the one verse in place. Re-rendering the pane here used to reset
+    // its scroll position and clear the selected verse, so every highlight
+    // yanked the reader back to the top of the chapter.
+    this.refresh(moduleId, unitKey);
     toast('Highlighted “' + quote.slice(0, 40) + (quote.length > 40 ? '…' : '') + '”'
           + (label ? '  [' + label + ']' : ''));
     return quote;
   },
 
   async remove(hid) {
+    const row = this.rows.find(x => x.id === hid) || null;
     const r = await api('highlights', { action: 'delete', hid: hid });
     if (!r || r.ok === false) {
       toast((r && r.error) || 'Could not delete the highlight.', 'err');
       return false;
     }
     await this.load();
-    Reader.repaint();
+    // The same in-place refresh as add(): deleting a mark must not move the
+    // reader either.
+    if (row) this.refresh(row.module_id, row.unit_key);
     if (S.view === 'today') Dashboard.paintHighlights();
     return true;
+  },
+
+  /* Remove the highlight(s) on the verse the reader pointed at. The caller
+   * passes the selected text when there is one, so a verse holding several
+   * marks loses the one that matches the selection rather than all of them.
+   * Deletion is immediate: no confirmation dialog in the middle of a right
+   * click, and the marks are refreshed in place. */
+  async removeAt(moduleId, unitKey, quote) {
+    const all = this.rows.filter(h => h.module_id === moduleId
+                                   && h.unit_key === unitKey);
+    if (!all.length) { toast('No highlight here to remove.', 'warn'); return 0; }
+    const q = String(quote || '').replace(/\s+/g, ' ').trim();
+    const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
+    const matched = q ? all.filter(h => {
+      const hq = norm(h.quote);
+      return hq && (q.includes(hq) || hq.includes(q));
+    }) : [];
+    const targets = matched.length ? matched : all;
+    let removed = 0;
+    for (const h of targets) {
+      const r = await api('highlights', { action: 'delete', hid: h.id });
+      if (r && r.ok !== false) removed += 1;
+    }
+    if (!removed) {
+      toast('Could not remove the highlight.', 'err');
+      return 0;
+    }
+    await this.load();
+    this.refresh(moduleId, unitKey);
+    if (S.view === 'today') Dashboard.paintHighlights();
+    toast(removed === 1 ? 'Highlight removed.' : `Removed ${removed} highlights.`);
+    return removed;
+  },
+
+  /* Repaint the marks on one verse without rebuilding the pane.
+   *
+   * Reader.repaint() re-fetches and replaces every open pane from the server:
+   * it resets scrollTop, clears `selectedVerse` and loses keyboard focus, so
+   * the reader jumped every time a highlight was saved.  Touch only the verse
+   * that changed; its text nodes are still exactly where the reader left them.
+   */
+  refresh(moduleId, unitKey) {
+    if (!moduleId || !unitKey) return;
+    const panes = (S.layout && S.layout.panes) || [];
+    panes.forEach(p => {
+      const parallel = p.options && p.options.parallel;
+      if (p.module_id !== moduleId && parallel !== moduleId) return;
+      const paneEl = document.querySelector('.pane[data-pane="' + p.id + '"]');
+      if (!paneEl) return;
+      const items = ((p._content && p._content.items) || [])
+        .filter(it => it.key === unitKey);
+      if (!items.length) return;
+      const cols = paneEl.querySelectorAll('.mbd-col');
+      paneEl.querySelectorAll('.verse[data-k]').forEach(sp => {
+        if (sp.dataset.k !== unitKey) return;
+        const col = sp.closest('.mbd-col');
+        const isParallel = cols.length > 1 && col === cols[1];
+        const mid = isParallel ? parallel : p.module_id;
+        if (mid !== moduleId) return;
+        const item = items[isParallel ? 1 : 0] || items[0];
+        this._unmark(sp);
+        this.mark(sp, mid, unitKey, item.extra && item.extra.osis);
+      });
+    });
+  },
+
+  /* Undo the marks this object inserted, so a verse can be marked again from
+   * the current list without re-rendering it. Put the original text nodes
+   * back and merge them again, otherwise mark() would walk a different text
+   * stream than the one it used when saving the quote. */
+  _unmark(root) {
+    root.querySelectorAll('mark.hl[data-hid]').forEach(mk => {
+      const parent = mk.parentNode;
+      if (!parent) return;
+      while (mk.firstChild) parent.insertBefore(mk.firstChild, mk);
+      parent.removeChild(mk);
+    });
+    root.classList.remove('hlv');
+    this.colors.forEach(c => root.classList.remove('hlv-' + c));
+    root.normalize();
   },
 
   /* Restore saved quotations across inline formatting boundaries.
@@ -795,14 +887,14 @@ const Tags = {
     modal('Tags', body, [{ label: 'Close', cls: 'btn', hidePrint: true }]);
     $$('#modal-body [data-rename-tag]').forEach(b => b.onclick = async () => {
       const t = this.tags.find(x => x.id === b.dataset.renameTag);
-      const name = prompt('Rename this tag:', t ? t.name : '');
+      const name = await askText('Rename this tag:', t ? t.name : '');
       if (!name || !name.trim()) return;
       await this.rename(b.dataset.renameTag, name.trim());
       closeModal();
       this.browse();
     });
     $$('#modal-body [data-del-tag]').forEach(b => b.onclick = async () => {
-      if (!confirm('Delete this tag? What is in it is not deleted.')) return;
+      if (!await askYes('Delete this tag? What is in it is not deleted.')) return;
       await this.destroy(b.dataset.delTag);
       closeModal();
       this.browse();

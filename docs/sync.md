@@ -13,10 +13,10 @@
 > (`apply_deletes`), not the v1 push/pull merge. Tombstones are now recorded and
 > travel in the backup.
 
-Status: **partly implemented.** The engine, the filesystem target, the WebDAV
-target (with the Nextcloud preset), the interval worker and the settings screen
-exist. This document is the contract for moving a user's annotations between
-installs.
+Status: **implemented; the v1 folder layout is superseded.** The engine, the
+filesystem target, the WebDAV target (with the Nextcloud preset), the interval
+worker and the settings screen all exist. The note above describes the current
+`.gbz` envelope; this document is kept for the record format and merge rules.
 
 It is written to be implemented *and* to be implemented against from a second
 codebase. Nothing here is private to this app.

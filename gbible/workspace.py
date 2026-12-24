@@ -17,8 +17,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from dataclasses import dataclass, asdict
-from typing import Any
+from dataclasses import dataclass
 
 from . import canon, db, library, taxonomy
 from .library import Module
@@ -379,7 +378,6 @@ def sync(pane_id: str, cursor: dict, opts: dict | None = None
             if not strongs:
                 # Try to pick the first Strong's from the verse's spans.
                 try:
-                    from . import study as _study
                     src_mod = library.get_installed(p.module_id)
                     if src_mod and src_mod.reader == "verse":
                         row = conn.execute(
@@ -604,6 +602,9 @@ def clear_transfers() -> dict:
 # --------------------------------------------------------------------------
 
 QUICKSTARTS: dict[str, str] = {
+    "Full Study":
+        "Top Bible beside Passage Guide, NT Use of OT, Information tool and "
+        "Notes on this verse — all following the passage.",
     "Bible + Commentary":
         "Top Bible beside the largest linkable English commentary, link set A.",
     "Passage Study":
@@ -966,6 +967,23 @@ def build_quickstart(name: str) -> dict:
         if commentary:
             plan.append((commentary, "t0_1", "A",
                          {"ref": "John 1", "span": "chapter"}))
+    elif name == "Full Study":
+        shape = "3 Columns"
+        ref = "John 1"
+        mid = bible.id if bible else ""
+        plan = [
+            (bible, "t0_0", "A", {"ref": ref, "span": "chapter"}),
+            (None, "t0_1", "A", {"ref": ref, "guide": "passage",
+                                 "follow": True, "view": "guide"}),
+            (None, "t0_1", "A", {"mode": "verse", "ref": ref,
+                                 "nt": mid, "ot": mid, "follow": True,
+                                 "view": "ntuseot"}),
+            (None, "t0_2", "A", {"tool": "infotool", "ref": ref,
+                                 "follow": True, "view": "studytool"}),
+            (None, "t0_2", "A", {"tool": "notesverse", "ref": ref,
+                                 "module_id": mid, "follow": True,
+                                 "view": "studytool"}),
+        ]
     elif name == "Passage Guide":
         plan = [(bible, "t0_0", "A", {"ref": "John 1", "span": "chapter"}),
                 (None, "t0_1", "A", {"ref": "John 1", "guide": "passage",
@@ -1004,7 +1022,8 @@ def build_quickstart(name: str) -> dict:
     # Guide and word-study panes intentionally have no module. Dropping every
     # None entry removed the second pane from all four of those quickstarts.
     plan = [p for p in plan if p[0] is not None
-            or (p[3] or {}).get("view") in ("guide", "wordstudy")]
+            or (p[3] or {}).get("view") in
+            ("guide", "wordstudy", "ntuseot", "studytool")]
     if not plan:
         return build_study_layout(name)
     lay = create_layout(name if name in QUICKSTARTS else "Study",

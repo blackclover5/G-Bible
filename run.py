@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -57,6 +58,16 @@ def _use_venv() -> None:
     if not py.is_file():
         py = venv / "bin" / "python"
     if not py.is_file():
+        return
+    try:
+        probe = subprocess.run([str(py), "-c", "pass"],
+                               stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, timeout=30)
+        if probe.returncode != 0:
+            print(f"Voice virtualenv at {venv} cannot run; using the system "
+                  "Python instead. Reinstall the voice to rebuild it.")
+            return
+    except (OSError, subprocess.SubprocessError):
         return
     # Already inside this venv?  Compared as prefixes, not as the executable:
     # a venv's bin/python is a symlink to the base interpreter, so

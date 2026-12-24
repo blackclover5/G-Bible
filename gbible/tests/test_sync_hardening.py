@@ -185,6 +185,25 @@ class SyncHardeningTests(unittest.TestCase):
 class ScopeTransparencyTests(unittest.TestCase):
     """The Sync panel's answer is derived from the lists that drive backups."""
 
+    def test_saving_a_passphrase_keeps_the_saved_password(self):
+        # The UI leaves the password field blank on re-save ("leave blank to
+        # keep").  Clearing it while storing a new encryption passphrase used
+        # to wipe the WebDAV password and fail the target probe.
+        from unittest import mock
+        from gbible import db, sync
+        _scratch_home(self)
+        db.init()
+        sync.save_credentials("dav", "secret-password")
+        cfg = {"kind": "webdav", "name": "dav",
+               "url": "https://dav.example/remote.php/dav/files/u/",
+               "user": "u", "encrypt": True,
+               "passphrase": "a-long-passphrase", "interval": 15}
+        with mock.patch("gbible.synctargets.probe", return_value=object()):
+            sync.save_config(cfg)
+        creds = sync.credentials_for("dav")
+        self.assertEqual(creds.get("password"), "secret-password")
+        self.assertEqual(creds.get("passphrase"), "a-long-passphrase")
+
     def test_scope_matches_source_of_truth(self):
         from gbible import sync
         s = sync.scope()

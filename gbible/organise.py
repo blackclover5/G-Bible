@@ -642,32 +642,6 @@ def _chart(title: str, series: list[dict]) -> dict:
 
 # -------------------------------------------------------------- browser query
 
-BROWSER_FIELDS = [
-    {"field": "all", "label": "Must contain all of",
-     "kind": "words", "help": "every one of these words, in any order"},
-    {"field": "any", "label": "Must contain any of",
-     "kind": "words", "help": "at least one of these"},
-    {"field": "none", "label": "Must not contain",
-     "kind": "words", "help": "excluded, like NOT in the search box"},
-    {"field": "anchor", "label": "Near this word",
-     "kind": "word", "help": "the left side of a proximity search"},
-    {"field": "within_words", "label": "Within how many words",
-     "kind": "number", "help": "of the other word"},
-    {"field": "anchor2", "label": "of this word",
-     "kind": "word", "help": "the right side of the proximity search"},
-    {"field": "before", "label": "Followed by",
-     "kind": "word", "help": "this word comes first"},
-    {"field": "after", "label": "Before",
-     "kind": "word", "help": "this word comes second"},
-    {"field": "strongs", "label": "Strong's number",
-     "kind": "text", "help": "e.g. G2316"},
-    {"field": "heading", "label": "Subject heading",
-     "kind": "text", "help": "a Factbook heading"},
-    {"field": "bible", "label": "Reference",
-     "kind": "text", "help": 'e.g. John 3:16 or "Gen 1"'},
-    {"field": "type", "label": "Kind of resource",
-     "kind": "choice", "help": "Bible, Commentary, Lexicon ..."},
-]
 
 
 def _term(value: str) -> str:

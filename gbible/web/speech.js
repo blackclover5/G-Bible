@@ -13,6 +13,8 @@ const Speech = {
   _seq: 0,             // bumped by stop(), so late replies are thrown away
   _pane: null,         // the pane currently being read aloud
   _lines: [],          // same items, trimmed, used so verse highlighting matches spoken text
+  _marked: null,       // the verse/sentence element last marked by the reader
+  _markedVerse: null,  // its parent verse, kept readable while a sentence speaks
 
   settingsKey: 'gbible:read-aloud-settings',
   _loadedSettings: false,
@@ -124,6 +126,11 @@ const Speech = {
       + '<select id="rs-browser">' + browserOpts.map(v =>
           '<option value="' + esc(v) + '"' + ((v || '') === (s.browserVoice || '') ? ' selected' : '') + '>' + esc(v || 'System default') + '</option>'
         ).join('') + '</select>'
+      + (!browserVoices.length
+          ? '<div class="tiny muted">No computer voices are available here. '
+            + 'In a Flatpak, WebKitGTK needs speech-dispatcher in the sandbox; '
+            + 'the installed local voice does not.</div>'
+          : '')
 
       + '<label class="st-lbl">Speed: <span id="rs-val">' + (s.speed || 1) + 'x</span></label>'
       + '<input id="rs-speed" type="range" min="0.5" max="2" step="0.25" value="' + (s.speed || 1) + '">'
@@ -178,10 +185,26 @@ const Speech = {
           const job = j.job || {};
           if (statusEl) statusEl.textContent = job.message || 'Installing…';
           if (job.state === 'done') {
-            if (statusEl) {
-              statusEl.textContent = 'Voice installed successfully. Please close and reopen G-Bible for the new voice to take effect.';
-            }
             installBtn.disabled = true;
+            // Auto prefers the installed voice, but the chosen mode is cached
+            // and this dialog does not re-check on its own. Confirm the
+            // install now and make the choice visible, instead of leaving the
+            // reader staring at "please reopen" while nothing changes.
+            let st = null;
+            try { st = await api('tts/status'); } catch (e) {}
+            if (st && st.available) {
+              const now = this.loadSettings();
+              now.engine = 'server';
+              this.applySettings(now);
+              const engineSel = $('#rs-engine');
+              if (engineSel) engineSel.value = 'server';
+              const localSel = $('#rs-local');
+              if (localSel && st.voice) localSel.value = st.voice;
+              if (statusEl) statusEl.textContent = 'Voice installed and selected. Read aloud uses it now.';
+            } else if (statusEl) {
+              statusEl.textContent = 'Voice installed, but it did not pass its check: '
+                + ((st && st.reason) || 'restart G-Bible and try again');
+            }
             return;
           }
           if (job.state === 'error' || job.state === 'cancelled') {
@@ -202,7 +225,9 @@ const Speech = {
     // opened.  A saved server voice must not be refused on this first click.
     try {
       const s = JSON.parse(localStorage.getItem(this.settingsKey) || '{}');
-      if (s.engine === 'server') return true;
+      // Auto may use the installed local voice even where the browser engine
+      // is absent, so it is a plausible way to read too.
+      if (s.engine === 'server' || s.engine === 'auto') return true;
     } catch (e) { /* no saved settings */ }
     return false;
   },
@@ -226,28 +251,74 @@ const Speech = {
       b.classList.remove('speaking');
       b.textContent = '\u25B6\uFE0E';
     });
-    this._clearMarks();
+    // Stopping leaves the last spoken verse selected, so its menu actions are
+    // still available after the audio ends.
+    this._clearMarks(true);
   },
 
-  _clearMarks() {
-    $$('.verse.speaking').forEach(el => el.classList.remove('speaking'));
+  _clearMarks(keepSelection = false) {
+    $$('.verse.speaking, .sentence.speaking').forEach(el => el.classList.remove('speaking'));
     $$('.word.speaking').forEach(el => el.classList.remove('speaking'));
     $$('.pane.reading').forEach(el => el.classList.remove('reading'));
+    if (this._markedVerse) {
+      this._markedVerse.classList.remove('reading-here');
+      this._markedVerse = null;
+    }
+    // Only undo the class we added: a verse the reader clicked themselves
+    // keeps its selection when the next verse starts or reading stops.
+    // Sentence selections always came from read-aloud, so clear all of them.
+    if (!keepSelection) {
+      $$('.sentence.selected').forEach(el => el.classList.remove('selected'));
+      if (this._marked) {
+        this._marked.classList.remove('selected');
+        this._marked = null;
+      }
+    }
   },
 
   /* Mark the verse that is about to be spoken.  This is intentionally verse-level:
    * the model gives no word timestamps, so a finer highlight would be fake. The
-   * verse number is the useful unit for a Bible reader anyway. */
+   * verse number is the useful unit for a Bible reader anyway.
+   *
+   * The spoken verse is also made the current selection, so right-click actions
+   * (highlight, note, tag, guide, AI) work on it exactly as they do on a verse
+   * picked with the mouse. */
   _markVerse(i) {
     this._clearMarks();
     const item = this._lines[i];
     if (!item || !this._paneEl) return;
-    const spans = this._paneEl.querySelectorAll('.verse[data-k]');
-    const el = Array.from(spans).find(v => v.dataset.k === item.key)
-            || Array.from(spans).find(v => v.dataset.label === item.label);
+    const spans = Array.from(this._paneEl.querySelectorAll(
+      '.sentence[data-k], .verse[data-k]'));
+    // Sentence spans exist in commentaries/books, so the marker moves one
+    // sentence at a time there; Bibles still have only verse spans.
+    const el = spans.find(v => v.dataset.k === item.key)
+            || spans.find(v => v.classList.contains('verse')
+                            && v.dataset.label === item.label);
     if (el) {
-      el.classList.add('speaking');
+      el.classList.add('speaking', 'selected');
+      this._marked = el;
+      const sentence = el.classList.contains('sentence');
+      if (sentence) {
+        // The parent verse is dimmed with the rest of the pane while reading;
+        // keep it fully visible so the spoken sentence stands out like a
+        // spoken verse in a Bible. A verse the reader clicked must not stay
+        // selected over the whole paragraph at the same time.
+        const verse = el.closest('.verse');
+        if (verse) {
+          verse.classList.add('reading-here');
+          this._markedVerse = verse;
+        }
+        $$('.verse.selected', this._paneEl).forEach(v => v.classList.remove('selected'));
+      }
       try { el.scrollIntoView({behavior: 'smooth', block: 'nearest'}); } catch (e) {}
+      // The voice's place is the reader's place too: one door for the context
+      // menu, notes, tags, exports and the next read-aloud session. A sentence
+      // is not a verse, so it does not claim to be a selected verse.
+      S.lastSelection = String(item.text || '').replace(/\s+/g, ' ').trim()
+                        || S.lastSelection;
+      if (this._pane && !sentence) {
+        this._pane.selectedVerse = { key: item.key, label: item.label };
+      }
     }
     $$('.pane.reading').forEach(el => el.classList.remove('reading'));
     if (this._paneEl) this._paneEl.classList.add('reading');
@@ -272,21 +343,107 @@ const Speech = {
     this._off();
   },
 
+  /* Read a book/commentary section one sentence at a time.
+   *
+   * A book pane holds one item for the whole section. Grouping several short
+   * sentences into a ~50-word batch still read far more than the reader wanted
+   * at once, so each sentence is its own utterance now. Only a pathological
+   * sentence longer than `limit` words is broken further, at commas/semicolons
+   * and then at word boundaries, so no single request runs away. Verses are
+   * already separate items and are deliberately left alone. */
+  _chunks(text, limit = 50) {
+    const out = [];
+    const sentences = [];
+    // A full stop after one of these is not the end of a sentence: "St. Paul",
+    // "Dr. Johnson", "Matt 1:1", "J. H. Smith", "1. In the beginning".
+    const abbr = new Set(['st', 'dr', 'mr', 'mrs', 'ms', 'prof', 'rev',
+      'sr', 'jr', 'gen', 'ex', 'lev', 'num', 'deut', 'ps', 'prov', 'eccl',
+      'isa', 'jer', 'lam', 'ezek', 'dan', 'hos', 'joel', 'amos', 'obad',
+      'jon', 'mic', 'nah', 'hab', 'zeph', 'hag', 'zech', 'mal', 'matt',
+      'mark', 'luke', 'john', 'acts', 'rom', 'cor', 'gal', 'eph', 'phil',
+      'col', 'tim', 'titus', 'philem', 'heb', 'jas', 'pet', 'jude', 'vs',
+      'v', 'vv', 'etc', 'cf', 'vol', 'ch', 'chap', 'sec', 'pp', 'no',
+      'fig', 'e.g', 'i.e']);
+    const addSentence = (s) => {
+      s = String(s || '').replace(/\s+/g, ' ').trim();
+      if (s) sentences.push(s);
+    };
+    String(text || '').split(/\n\s*\n+/).forEach(par => {
+      const str = String(par || '');
+      let start = 0;
+      for (let i = 0; i < str.length; i++) {
+        if (/[.!?]/.test(str[i]) && /\s/.test(str[i + 1] || '')) {
+          const word = str.slice(start, i + 1).match(/(\S+)[.!?]$/);
+          const token = word ? word[1].toLowerCase() : '';
+          const initial = /^[A-Z]$/.test(word ? word[1] : '');
+          if (!abbr.has(token) && !initial && !/^\d+$/.test(token)) {
+            addSentence(str.slice(start, i + 1));
+            start = i + 1;
+          }
+        }
+      }
+      addSentence(str.slice(start));
+    });
+    const wordCount = s => s.split(/\s+/).filter(Boolean).length;
+    sentences.forEach(sentence => {
+      if (wordCount(sentence) <= limit) { out.push(sentence); return; }
+      // Rare over-long sentence: keep clause boundaries where possible.
+      let part = '';
+      sentence.split(/[;,]\s+/).forEach(clause => {
+        const c = clause.trim();
+        if (!c) return;
+        if (part && wordCount(part) + wordCount(c) > limit) {
+          out.push(part); part = '';
+        }
+        part += (part ? ' ' : '') + c;
+        while (wordCount(part) > limit) {
+          const words = part.split(/\s+/).filter(Boolean);
+          out.push(words.slice(0, limit).join(' '));
+          part = words.slice(limit).join(' ');
+        }
+      });
+      if (part) out.push(part);
+    });
+    return out;
+  },
+
   /* Speak the pane's own text.  The rendered HTML is not what gets read:
    * it would say "superscript one" and read Strong's numbers aloud. */
   async speak(pane, btn) {
-    if (!this.supported()) { toast('This browser cannot read aloud.', 'warn'); return; }
+    // Do not gate on supported() here. It only knows about speechSynthesis and
+    // saved settings, so in the Flatpak's WebKit view -- where the browser
+    // engine may be absent -- this refused to start before _ask() could
+    // discover an installed local voice. _playBrowser() already says plainly
+    // when there is no voice at all.
     if (this.on) { this.stop(); return; }
     const c = pane._content;
     if (!c || !c.items || !c.items.length) { toast('Still loading.', 'warn'); return; }
-    const units = c.items
-      .map(it => ({ key: it.key, label: it.label, text: (it.text || '').trim() }))
-      .filter(it => it.text);
+    const m = modById(pane.module_id) || {};
+    // Only Bibles are read verse by verse. A verse-anchored commentary is
+    // also reader='verse', but one of its items is a whole essay -- those
+    // need the same sentence splitting as a book.
+    const verseReader = !!m.is_bible
+      && (m.reader === 'verse' || (m.reader === 'date' && c.kind === 'verse'));
+    const units = [];
+    c.items.forEach(it => {
+      const text = (it.text || '').trim();
+      if (!text) return;
+      if (verseReader) {
+        units.push({ key: it.key, label: it.label, text });
+      } else {
+        this._chunks(text).forEach((part, i) => units.push({
+          key: it.key + '#' + i, label: it.label, text: part,
+        }));
+      }
+    });
     /* If the user clicked a verse to select it, start reading from there.
-     * Otherwise start from the beginning of the chapter. */
+     * Otherwise start from the beginning of the chapter. A book section's key
+     * is the prefix of each of its piece keys. */
     let startIdx = 0;
     if (pane.selectedVerse) {
-      const found = units.findIndex(u => u.key === pane.selectedVerse.key);
+      const key = String(pane.selectedVerse.key || '');
+      const found = units.findIndex(u => u.key === key
+        || u.key.indexOf(key + '#') === 0);
       if (found >= 0) startIdx = found;
     }
     const parts = units.map(it => it.text);

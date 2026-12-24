@@ -4,21 +4,35 @@
 
 G-Bible is a **free, open-source Bible study application** that runs locally.
 Read several translations and reference works side by side, search everything
-you have installed, dig into the original languages, and keep your own notes,
+you have installed, study the original languages, and keep your own notes,
 highlights and study material — offline by default.
 
 There is no account, no subscription and no cloud service to sign up for. The
 app is MIT-licensed; your library and your study data stay on your disk.
 
-The current version is **1.0.6**.
+The current version is **1.0.7**.
+
+---
+
+## Quick start
+
+1. **Install and launch** — use the [Flatpak](#linux--flatpak), the
+   [Windows EXE](#windows--exe), or [run from source](#run-from-source).
+2. **Install a Bible** — on first launch, pick from the optional recommended
+   starter library, or go to **Library → Resource store** and install one.
+3. **Start studying** — open **Workspace**, then try **Layouts → Start from a
+   task → Full Study** for a Bible beside a Passage Guide, NT Use of OT,
+   Information tool and Notes pane. Or right-click any verse and choose
+   **Study this passage in panes**.
+
+New to the app? The five-minute walkthrough in
+[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) covers the basics.
 
 ---
 
 ## Run it
 
-### Install a packaged app
-
-#### Linux — Flatpak
+### Linux — Flatpak
 
 G-Bible ships as a Flatpak with its own GTK4/libadwaita window, so it does not
 need a browser. The application ID is `io.github.blackclover5.G-Bible`.
@@ -30,36 +44,38 @@ flatpak install --user ./G-Bible.flatpak
 flatpak run --user io.github.blackclover5.G-Bible
 ```
 
-To build it from this source tree, see
-[flatpak/README.md](flatpak/README.md). In short, install Flathub,
-`org.flatpak.Builder` and the GNOME 49 platform/SDK, then build the manifest in
-`flatpak/io.github.blackclover5.G-Bible.yaml` and install the resulting
-repository or bundle.
+To build it from this source tree, see [flatpak/README.md](flatpak/README.md).
+In short, install Flathub, `org.flatpak.Builder` and the GNOME 49 platform/SDK,
+then build the manifest in `flatpak/io.github.blackclover5.G-Bible.yaml` and
+install the resulting repository or bundle.
 
 Your database, modules, notes and voice model live outside the read-only
 bundle, so they survive updates. **About → Check for Updates** stages a newer
 source tree; quit and reopen G-Bible to use it.
 
-#### Windows — EXE
+### Windows — EXE
 
-Download `G-Bible.exe` from the
-[**v1.0.6 release**](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6)
-and run it — no Python installation is needed. The app opens in a native window
-using Edge WebView2 (installed with Edge on most Windows 10/11 machines).
+The latest packaged Windows build currently available is from the
+[**v1.0.6 release**](https://github.com/blackclover5/G-Bible/releases/tag/v1.0.6).
+Download `G-Bible.exe` and run it — no Python installation is needed. It opens
+in a native window using Edge WebView2 (installed with Edge on most Windows
+10/11 machines). The v1.0.7 source changes are not packaged as a new Windows
+installer in this repository.
 
-Your library, notes, backups and settings live in `%LOCALAPPDATA%\G-Bible\`, not
-beside the executable. Back up that folder to keep your study. Startup messages
-and errors go to `%LOCALAPPDATA%\G-Bible\launcher.log`.
+Your library, notes, backups and settings live in `%LOCALAPPDATA%\G-Bible\`,
+not beside the executable. Back up that folder to keep your study. Startup
+messages and errors go to `%LOCALAPPDATA%\G-Bible\launcher.log`.
 
 The optional offline read-aloud voice is installed from **Read aloud settings →
-Install voice model** (about 350 MB of packages plus a 56 MB model) using a
-Python 3.10+ interpreter on the machine. Browser speech works without it.
+Install voice model** using a Python 3.10+ interpreter on the machine. Browser
+speech works without it.
 
 ### Run from source
 
 You need **Python 3.10 or newer**. The app itself uses only the standard
-library; a virtual environment beside the app is used automatically when it
-exists (it is needed only for the optional offline read-aloud voice).
+library, apart from `cryptography` for encrypted backups. If a `.venv` exists
+beside the app it is used automatically (it is needed only for the optional
+offline read-aloud voice).
 
 ```bash
 git clone https://github.com/blackclover5/G-Bible.git
@@ -86,31 +102,52 @@ Useful launcher options:
 | `python3 run.py --check` | Run the built-in self-test and exit |
 | `python3 run.py --rust-status` | Report whether the optional Rust search core is active |
 | `python3 run.py --sync` | Reload the bundled Store catalogues (custom repos may fetch) |
-| `python3 run.py --desktop` | Start in desktop-window mode (when supported) |
+| `python3 run.py --desktop` | Start in desktop-window mode when `pywebview` is installed |
 
-New to the app? Follow the five-minute walkthrough in
-[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md).
+---
+
+## How the app is laid out
+
+Across the top are six main screens — **Home**, **Workspace**, **Maps**,
+**Search**, **Guides** and **Assistant** — plus four dropdown menus:
+
+| Menu | What you find there |
+|---|---|
+| **Study tools** | Study panes that open beside your Bible (NT Use of OT, Concordance, Passage Guide, Word Study, Information tool, Insights, Reference Scanner, Sense Search, Popular quotes, Factbook, Assistant in a pane, Notes on this verse, Search beside the Bible), plus Visual filters |
+| **My study** | Notes & highlights, Favorites, Canvas, Organise & collections, Clippings, Word lists, Verse memorization, Study workflows, Sermon manager, Reading plans |
+| **Library** | My library, Resource store, Media search |
+| **Settings** | Data (backup/sync), API settings, AI provider settings, Preferences, Appearance, Audio sources, Read aloud settings, Accessibility check, About |
+
+Press `Ctrl/Cmd+K` to search all menus and screens from the command palette.
 
 ---
 
 ## What G-Bible can do
 
-### Read and compare
+### Read and compare, in one Workspace
 
-- **A flexible workspace.** Open Bibles, commentaries, dictionaries, maps and
-  guides in split panes. Link panes so they follow one another as you move
-  through Scripture, save layouts, and switch between them later.
+- **Split panes.** Open Bibles, commentaries, dictionaries, maps, guides and
+  study tools side by side in the Workspace. Rearrange, move or resize tiles,
+  save layouts, and switch between them later.
+- **Study panes that follow your verse.** Information tool, Insights,
+  Concordance, Passage Guide, NT Use of OT (verse mode) and Notes on this verse
+  each have a **Follow** toggle: turn it on and they update as you select or
+  move through verses. Right-click a verse for **Study this passage in panes**
+  or **Sync panes to this verse**.
+- **Ready-made layouts.** **Layouts → Start from a task** offers presets from a
+  simple Bible + Commentary split to **Full Study** (Bible, Passage Guide,
+  NT Use of OT, Information tool and Notes pane).
 - **Clear reading text.** Footnotes, headings, cross-references and words of
   Christ are rendered from the markup the resource actually contains. G-Bible
   never guesses which words should be red: if a Bible doesn't tag them, they
   stay plain.
+- **A selection card.** Select text in a pane and turn it into a quote,
+  citation, highlight, note, tag, passage-list item or clipping — or send it
+  straight to the Information tool, Insights, Concordance or Word Study pane.
 - **Keyboard-first and accessible.** Hold Ctrl and use the arrows to move a
   visual selector without typing into fields; Ctrl+Enter activates the stop.
   High-contrast themes, adjustable text sizes, visible focus and a built-in
   accessibility check are included.
-- **A selection card.** Select text in a pane and turn it into a quote,
-  citation, highlight, note, tag, passage-list item or clipping without
-  leaving your place.
 
 ### Search and study
 
@@ -118,22 +155,24 @@ New to the app? Follow the five-minute walkthrough in
   morphology, original-language lemmas, grammatical roles such as
   `subject:Jesus object:Peter`, and typo-tolerant `~word` matching. An
   **Analysis** view groups results by book, lemma, morphology or Strong's
-  number.
+  number. Use **Open in pane** on the Search screen (or **Search beside the
+  Bible** in Study tools) to keep results next to your passage.
+- **Study panes.** New Testament use of the Old Testament (with the shared
+  wording shown as evidence), Concordance, Information tool, Insights,
+  Reference Scanner, Sense Search, Popular quotes, Factbook and Word Study
+  all open inside the Workspace.
 - **Concordances, word lists, clause search and sentence diagrams**, plus
   reverse interlinear and morphological tools for tagged original-language
   texts.
 - **Guides.** Passage and exegetical guides, topic and fact-book guides,
   chapter outlines, gospel harmony, chronology, genealogy, Bible facts and
   maps. Most are assembled from the resources you already own.
-- **Study tools.** Old Testament use in the New Testament, cross-references,
-  "who cites this verse", important words, visual filters, Bible Browser,
-  reference scanner, pronunciation, transliteration and gematria.
 
 ### Keep what you learn
 
 - **Notes and highlights** anchored to verses rather than to one translation,
   so they follow you when you switch Bibles. Tags, colours and labels help
-  group them.
+  group them, and the **Notes on this verse** pane shows them beside the text.
 - **Personal tools.** Favourites, collections, passage lists, notebooks, a
   freeform canvas, clippings, saved search workflows, word lists, flashcards,
   prayer lists, reading plans, a devotional creator and sermon planning and
@@ -192,6 +231,7 @@ Everything is local:
 | `data/gbible.db` | Library index, notes, highlights, plans, layouts and settings |
 | `data/modules/` | Installed resource files |
 | `data/api-credentials.json` | API keys you choose to add (mode `0600`) |
+| `data/sync-credentials.json` | Sync destination password / backup passphrase (mode `0600`) |
 | `data/backups/` | Backups made by an in-place update |
 
 The `data/` directory is intentionally excluded from version control: it holds
@@ -240,11 +280,11 @@ inferred.
 
 **Read aloud makes no sound.** Install the optional local voice with
 `python3 tools/install_voice.py`, or pick a browser voice in
-**Settings → Audio → Read aloud settings**. A local server must be running before its provider
-can be tested.
+**Settings → Read aloud settings**. A local server must be running before its
+provider can be tested.
 
-**AI does nothing.** It starts disabled. Open **Settings → AI provider settings**,
-enable it and choose a provider. No model ships with the app.
+**AI does nothing.** It starts disabled. Open **Settings → AI provider
+settings**, enable it and choose a provider. No model ships with the app.
 
 **Sync or restore fails.** Check that the target is reachable and the
 credentials are correct, use the same app version on both machines, and keep a
@@ -257,11 +297,12 @@ at all, restore a database backup with
 `python3 tools/restore_backup.py /path/to/gbible.db` while the app is closed —
 it makes a safety copy and asks for typed confirmation first.
 
-**Something else went wrong.** Use the **Logs** button in the top bar. G-Bible records only
-its own errors, with a red error count in the top bar. You can inspect them and
-choose whether to file a report. Include your OS, the app version and the steps
-that caused the problem. See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and
-the [Troubleshooting wiki page](wiki/Troubleshooting.md).
+**Something else went wrong.** Use the **Logs** button in the top bar. G-Bible
+records only its own errors, with a red error count in the top bar. You can
+inspect them and choose whether to file a report. Include your OS, the app
+version and the steps that caused the problem. See
+[docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and the
+[Troubleshooting wiki page](wiki/Troubleshooting.md).
 
 Do not delete `gbible.db` as a repair step: it holds your notes and study
 data.
@@ -274,30 +315,27 @@ The code is plain Python plus browser JavaScript; there is no build step for
 the app itself. An optional Rust core can accelerate search
 ([docs/rust-migration.md](docs/rust-migration.md)).
 
-Run the checks from the project root:
+Install the test-only dependencies first with
+`python3 -m pip install -r requirements-test.txt`, then run the checks from
+the project root with your Python 3.10+ interpreter:
 
 ```bash
-.venv/bin/python -m unittest discover -s gbible/tests -q
-.venv/bin/python -m compileall -q gbible tools run.py
+python3 -m unittest discover -s gbible/tests -q
+python3 -m compileall -q gbible tools run.py
 for f in gbible/web/*.js; do node --check "$f" || exit 1; done
-.venv/bin/python tools/test_migrations.py
-.venv/bin/python tools/eval_coref.py
+python3 tools/test_migrations.py
+python3 tools/eval_coref.py
 python3 tools/selftest.py          # broad end-to-end sweep; takes ~25 minutes
-.venv/bin/python tools/browser_smoke.py        # real browser: search, passage, keyboard
-.venv/bin/python tools/accessibility_audit.py  # axe-core over every main view
-python3 tools/security_scan.py       # Bandit, with explicit exclusions
+python3 tools/browser_smoke.py     # real browser: search, passage, keyboard
+python3 tools/accessibility_audit.py  # axe-core over every main view
+python3 tools/security_scan.py     # Bandit, with explicit exclusions
 ```
 
-On Windows, use `.venv\Scripts\python.exe` where the commands above say
-`.venv/bin/python`, use `py -3` instead of `python3`, and replace the JavaScript
-loop with `for %f in (gbible\web\*.js) do node --check "%f" || exit /b 1`.
-The packaged app also needs `cryptography` (already declared in
-`pyproject.toml`) for encrypted backups; install it with `pip install
-cryptography` if it is missing.
+Encrypted backups need `cryptography` (already declared in `pyproject.toml`);
+install it with `pip install cryptography` if it is missing.
 
-Test-only dependencies are listed in `requirements-test.txt`. The wiki page
-[For Developers](wiki/For-Developers.md) describes the layout and how to
-contribute. More detail is in the [wiki](wiki/Home.md), the
+The wiki page [For Developers](wiki/For-Developers.md) describes the layout and
+how to contribute. More detail is in the [wiki](wiki/Home.md), the
 [release notes](RELEASE_NOTES.md), the [changelog](CHANGELOG.md) and
 [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
 

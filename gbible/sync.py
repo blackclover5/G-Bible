@@ -1093,7 +1093,10 @@ def save_config(cfg: dict) -> dict:
     # lets an in-app change take effect without editing the environment.
     db.set_setting("auto_backup_hours", out["auto_backup_hours"])
     if cfg.get("passphrase"):
-        save_credentials(out["name"], cfg.get("password") or "")
+        # Do not touch the saved password here: the UI leaves that field blank
+        # when re-saving a target ("leave blank to keep"), and an empty value
+        # would wipe the credential the reader already saved.  _with_password
+        # below saves it when a new one is actually supplied.
         creds = _read_credentials()
         passphrase = str(cfg.get("passphrase") or "")
         if out["encrypt"] and len(passphrase) < 12:

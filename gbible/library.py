@@ -19,7 +19,7 @@ import time
 import unicodedata
 from pathlib import Path
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 from . import canon, db, markup, taxonomy
 from .markup import RenderOpts, Seg

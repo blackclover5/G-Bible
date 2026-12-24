@@ -371,6 +371,63 @@ const closeModal = () => {
 };
 $('#modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') closeModal(); };
 
+/* In-app replacements for window.confirm and window.prompt.  Embedded WebKit
+ * views cannot be relied on for native dialogs -- they made buttons look dead
+ * -- so every destructive or naming action goes through these instead.  Both
+ * return a Promise, so callers `await` them.  The first argument is the same
+ * message/label a native call would have used, which also gives the dialog a
+ * sensible title without naming every call site twice. */
+function askYes(message, opts) {
+  opts = opts || {};
+  return new Promise(resolve => {
+    let settled = false;
+    const done = v => { if (!settled) { settled = true; resolve(v); } };
+    const text = String(message == null ? '' : message);
+    const lead = text.split('\n')[0].trim();
+    const title = opts.title || (lead.split('?')[0].slice(0, 48) || 'Confirm');
+    modal(title,
+      '<div class="st-body">' + text.split('\n').map(esc).join('<br>') + '</div>',
+      [{ label: opts.cancel || 'Cancel', fn: () => done(false) },
+       { label: opts.ok || 'Confirm', cls: 'primary', fn: () => done(true) }]);
+    // Escape and a backdrop click close the modal without pressing a button.
+    // Settle those too, or the caller would wait forever on a dismissed dialog.
+    _modalCleanup = () => done(false);
+  });
+}
+
+let _askTextSeq = 0;
+function askText(label, value, opts) {
+  opts = opts || {};
+  return new Promise(resolve => {
+    let settled = false;
+    const done = v => { if (!settled) { settled = true; resolve(v); } };
+    const text = String(label == null ? '' : label);
+    const title = opts.title || (text.replace(/[:?]$/, '').trim().slice(0, 48)
+                                 || 'Enter a value');
+    const id = 'ask-text-' + (++_askTextSeq);
+    const type = /passphrase|password/i.test(text) ? 'password' : 'text';
+    modal(title,
+      '<div class="st-body"><label class="st-lbl" for="' + id + '">' + esc(text)
+      + '<input id="' + id + '" type="' + type + '" style="width:100%" value="'
+      + esc(value == null ? '' : String(value)) + '"></label></div>',
+      [{ label: 'Cancel', fn: () => done(null) },
+       { label: opts.ok || 'Save', cls: 'primary', fn: () => {
+           const input = document.getElementById(id);
+           done(input ? input.value : null);
+         } }]);
+    // Native prompt submitted on Enter; keep that muscle memory.
+    const input = document.getElementById(id);
+    if (input) input.onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const save = $$('#modal-foot button').find(
+        b => b.textContent === (opts.ok || 'Save'));
+      if (save) save.click();
+    };
+    _modalCleanup = () => done(null);
+  });
+}
+
 /* One door for exporting what is on screen.  It does not replace the exporters
  * inside individual tools; it reuses them with formats the backend declares. */
 const Export = {
@@ -421,7 +478,7 @@ const Export = {
     const m = p.module_id ? modById(p.module_id) : null;
     const meta = { moduleName: (m && m.name) || 'G-Bible',
       section: label, refLabel: this.ref() };
-    if (confirm('Print ' + label + '?\n\n'
+    if (await askYes('Print ' + label + '?\n\n'
         + 'Other content (passages, notes, sermons, word lists) has its own '
         + 'export buttons inside those tools.')) {
       Print.printNode(node, meta);
@@ -651,7 +708,7 @@ const About = {
             return;
           }
           if (status) status.textContent = 'Staged ' + prep.files + ' files.';
-          if (!confirm('Install ' + r.tag + '?\n\nYour data and '
+          if (!await askYes('Install ' + r.tag + '?\n\nYour data and '
               + 'installed resources are kept, and every replaced file is '
               + 'backed up. '
               + (r.self_update ? 'The new version is used when you restart G-Bible.'
@@ -713,8 +770,8 @@ const About = {
             if (typeof Tour !== 'undefined') Tour.start(0);
           } },
         { label: 'Reset G-Bible…', cls: 'btn danger', close: false, fn: () => {
-          // An in-app dialog rather than confirm(): native WebView2 windows
-          // can swallow JavaScript dialogs, which made this button look dead.
+          // An in-app dialog rather than confirm(): embedded views can swallow
+          // native JavaScript dialogs, which made this button look dead.
           toast('Confirm the reset in the dialog.', 'warn');
           modal('Reset G-Bible',
             '<div class="st-body">This deletes the database and every installed '
@@ -1192,7 +1249,11 @@ const Notes = {
     const host = $('#notes-list');
     host.innerHTML = '';
     if (!this.items.length) {
-      host.appendChild(el('div', 'empty', 'Nothing yet.'));
+      host.appendChild(el('div', 'empty',
+        'No notes here yet. Press <b>New</b> to write one, select text in a '
+        + 'pane and use <b>Note</b> on the selection card, or choose <b>Note '
+        + 'on this verse</b> from a verse menu. Notes stay anchored to their '
+        + 'passage when you switch translations.'));
       return;
     }
     this.items.forEach(n => {
@@ -1437,14 +1498,23 @@ const Notes = {
         toast('Copied as text.');
       }
     };
-    $('#ne-del').onclick = async () => {
+    $('#ne-del').onclick = () => {
       if (!n.id) return;
-      if (!confirm('Delete this note? This cannot be undone.')) return;
-      const r = await post('notes/delete', { id: n.id });
-      if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the note.', 'err'); return; }
-      this.current = null;
-      host.innerHTML = '<div class="empty">Choose a note, or press <b>New</b>.</div>';
-      await this.load();
+      modal('Delete note',
+        '<div class="st-body">Delete “' + esc(n.title || '(untitled)')
+        + '”? This cannot be undone.</div>',
+        [{ label: 'Cancel', fn: () => {} },
+         { label: 'Delete', cls: 'danger', close: false, fn: async () => {
+           closeModal();
+           const r = await post('notes/delete', { id: n.id });
+           if (!r || r.ok === false) {
+             toast((r && r.error) || 'Could not delete the note.', 'err');
+             return;
+           }
+           this.current = null;
+           host.innerHTML = '<div class="empty">Choose a note, or press <b>New</b>.</div>';
+           await this.load();
+         } }]);
     };
     $('#ne-md').onclick = async (e) => {
       e.preventDefault();
@@ -2360,10 +2430,8 @@ const Dashboard = {
         fn: () => Reader.openGuidePane(ps[0], 'passage') },
       { label: 'Concordance for this chapter', fn: () => {
         const mod = S.modules.find(m => m.is_bible && m.reader === 'verse');
-        if (mod) $('#cg-mod').value = mod.id;
-        $('#cg-ref').value = chapterOf(ps[0]);
-        $('#cg-word').value = '';
-        App.show('concordance');
+        Study.openStudyToolPane('concordance',
+          { id: mod ? mod.id : '', ref: chapterOf(ps[0]) });
       } },
       { label: 'Search these passages', fn: async () => {
         const keys = await Promise.all(ps.map(x => api('reference', { ref: x })));
@@ -2761,7 +2829,7 @@ const Dashboard = {
       const del = e.target.closest('a[data-hid]');
       if (del) {
         e.preventDefault();
-        if (!confirm('Delete this highlight? This cannot be undone.')) return;
+        // Removing a mark is easy to redo by highlighting again; no prompt.
         Highlights.remove(del.dataset.hid);
         return;
       }
@@ -3047,19 +3115,19 @@ const DashLayout = {
  * table; the chapter guide is derived from what is installed, and says so. */
 /* ============================================================== Organise
  *
- * Favourites, collections, passage lists, charts and saved searches.  These are
- * the parts of a study environment about *arranging* what is installed rather
- * than reading it, so they live together instead of being scattered.
+ * Collections, passage lists, notebooks and saved searches are the parts of a
+ * study environment about *arranging* what is installed rather than reading
+ * it, so they live together instead of being scattered. The hidden library
+ * views (charts, Q&A, sense lexicon) share this shell when reached from their
+ * own menus.
  */
 const Organise = {
-  tab: 'favourites',
   collections: [],
   lists: [],
   templates: [],
 
   async load() {
     const tab = $('#o-tab').value;
-    this.tab = tab;
     $('#o-chart').style.display = tab === 'charts' ? '' : 'none';
     $('#o-word').style.display = tab === 'charts' ? '' : 'none';
     $('#o-side').innerHTML = '';
@@ -3068,15 +3136,10 @@ const Organise = {
     if (tab === 'collections') return this.collectionsView(main);
     if (tab === 'lists') return this.listsView(main);
     if (tab === 'notebooks') return this.notebooksView(main);
-    if (tab === 'quotations') return Quotations.load(main);
     if (tab === 'charts') return this.chartsView(main);
     if (tab === 'templates') return this.templatesView(main);
-    if (tab === 'sermon-starter') return this.sermonStarterView(main);
     if (tab === 'qa') return this.qaView(main);
     if (tab === 'sense-lexicon') return this.senseLexiconView(main);
-    if (tab === 'community-tags') return this.communityTagsView(main);
-    if (tab === 'courses') return this.coursesView(main);
-    if (tab === 'draw-on-screen') return this.drawOnScreenView(main);
     return this.templatesView(main);
   },
 
@@ -3085,13 +3148,16 @@ const Organise = {
     this.collections = r.collections || [];
     let h = '<div class="dash-card"><div class="dash-h">Collections '
       + '<span class="muted">· ' + this.collections.length + '</span></div>'
-      + '<div class="tiny muted" style="margin-bottom:8px">A named set of '
-      + 'resources. Search the whole set at once, or open them side by side.</div>';
+      + '<div class="tiny muted" style="margin-bottom:8px">A collection is a '
+      + 'named set of resources you study together — for example a Bible, a '
+      + 'commentary and a lexicon. Search the whole set at once, open them '
+      + 'side by side, or add a resource from its ⋮ menu.</div>';
     h += '<div class="org-new">'
       + '<input id="o-cname" placeholder="New collection name" style="flex:1">'
       + '<button class="btn primary" id="o-cadd">Create</button></div>';
     if (!this.collections.length) {
-      h += '<div class="empty">No collections yet.</div>';
+      h += '<div class="empty">No collections yet. Type a name above to make '
+        + 'one, then use the ⋮ menu on any resource to add it.</div>';
     } else {
       this.collections.forEach(c => {
         const hasRule = !!(c.rule && c.rule.trim());
@@ -3254,7 +3320,7 @@ const Organise = {
     };
     main.querySelectorAll('a[data-nbdel]').forEach(a => a.onclick = async (e) => {
       e.preventDefault();
-      if (!confirm('Delete this notebook?')) return;
+      if (!await askYes('Delete this notebook?')) return;
       const r = await post('notebook', { action: 'delete', id: a.dataset.nbdel });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the notebook.', 'err'); return; }
       this.notebooksView(main);
@@ -3316,40 +3382,100 @@ const Organise = {
 
   /* ------------------------------------------------------------- Sermon Starter */
   async sermonStarterView(main) {
-    let h = '<div class="dash-card"><div class="dash-h">Sermon Starter Guide</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Get sermon ideas, '
-      + 'outlines, illustrations and related verses for any passage or topic.</div>'
+    let h = '<div class="dash-card"><div class="dash-h">Sermon Starter</div>'
+      + '<div class="tiny muted" style="margin-bottom:10px">A starting point '
+      + 'from your own library: key verses, commentary notes and cross-references '
+      + 'for a passage or topic. Nothing is invented — take a starter into the '
+      + 'Sermon Editor and make the points yours.</div>'
       + '<div class="org-new" style="margin-bottom:10px">'
       + '<input id="ss-q" placeholder="Passage or topic, e.g. John 3:16 or faith" style="flex:1">'
-      + '<button class="btn primary" id="ss-go">Get Ideas</button></div>'
+      + '<button class="btn primary" id="ss-go">Find ideas</button></div>'
       + '<div id="ss-out"></div>';
     main.innerHTML = h;
     const go = async () => {
       const q = $('#ss-q').value.trim();
       if (!q) { toast('Type a passage or topic.', 'warn'); return; }
+      $('#ss-out').innerHTML = '<div class="st-loading">Looking through your library…</div>';
       const r = await api('sermon-starter', { q, limit: 10 });
-      if (!r.ok) { $('#ss-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      let out = '<div class="tiny muted">' + r.starters.length + ' starter' + (r.starters.length === 1 ? '' : 's') + '</div>';
-      out += r.starters.map(s => '<div class="org-card"><div class="org-h"><b>'
-        + esc(s.title) + '</b><span class="muted tiny"> · ' + esc(s.theme) + '</span></div>'
-        + '<div class="st-sec"><div class="st-h">Key Verses</div>'
-        + (s.key_verses || []).map(v => '<div class="st-note"><a href="#" data-ref="'
-        + esc(v.ref) + '" class="pg-ref">' + esc(v.ref) + '</a> ' + esc((v.text || "").slice(0, 200)) + '</div>').join('')
+      if (!r.ok) {
+        $('#ss-out').innerHTML = '<div class="warn">' + esc(r.error) + '</div>';
+        return;
+      }
+      const empty = (msg) => '<div class="tiny muted">' + msg + '</div>';
+      let out = '<div class="tiny muted" style="margin:8px 0">'
+        + r.starters.length + ' starter' + (r.starters.length === 1 ? '' : 's')
+        + (r.note ? ' · ' + esc(r.note) : '') + '</div>';
+      out += r.starters.map((s, i) => '<div class="org-card">'
+        + '<div class="org-h"><b>' + esc(s.title) + '</b>'
+        + '<span class="muted tiny"> · ' + esc(s.theme) + '</span></div>'
+        + '<div class="st-sec"><div class="st-h">Key verses</div>'
+        + ((s.key_verses || []).length
+          ? s.key_verses.map(v => '<div class="st-note"><a href="#" data-ref="'
+            + esc(v.ref) + '" class="pg-ref">' + esc(v.ref) + '</a> '
+            + esc((v.text || '').slice(0, 220)) + '</div>').join('')
+          : empty('No verses found for this word in your installed Bibles.'))
         + '</div>'
-        + '<div class="st-sec"><div class="st-h">Main Points</div>'
-        + (s.main_points || []).map(p => '<div class="st-note"><div class="st-body">' + esc(p) + '</div></div>').join('')
+        + '<div class="st-sec"><div class="st-h">Starter points</div>'
+        + (s.main_points || []).map(p => '<div class="st-note"><div class="st-body">'
+          + esc(p) + '</div></div>').join('')
         + '</div>'
-        + '<div class="st-sec"><div class="st-h">Illustrations</div>'
-        + (s.illustrations || []).map(i => '<div class="st-note"><div class="st-body">' + esc(i) + '</div></div>').join('')
+        + '<div class="st-sec"><div class="st-h">Commentary notes</div>'
+        + ((s.commentaries || []).length
+          ? s.commentaries.map(c => '<div class="st-note"><div class="st-src">'
+            + esc(c.module || '') + '</div><div class="st-t">' + esc(c.title || '')
+            + '</div><div class="st-body">' + esc((c.text || '').slice(0, 300))
+            + '</div></div>').join('')
+          : empty('No commentary covers this passage yet. Install one from the '
+            + 'Resource store.'))
         + '</div>'
-        + '<div class="st-sec"><div class="st-h">Commentaries</div>'
-        + (s.commentaries || []).map(c => '<div class="st-note"><div class="st-src">' + esc(c.module || '') + '</div><div class="st-t">' + esc(c.title || '') + '</div><div class="st-body">' + esc((c.text || "").slice(0, 300)) + '</div></div>').join('')
+        + '<div class="st-sec"><div class="st-h">Cross-references</div>'
+        + ((s.cross_references || []).length
+          ? '<div class="st-body">' + s.cross_references.map(x =>
+            '<a href="#" data-ref="' + esc(x.ref) + '" class="pg-ref">'
+            + esc(x.label || x.ref) + '</a>').join(' · ') + '</div>'
+          : empty('No cross-references recorded for this passage.'))
         + '</div>'
-        + '<div class="st-sec"><div class="st-h">Cross-References</div>'
-        + '<div class="st-body">' + (s.cross_references || []).map(x => '<a href="#" data-ref="' + esc(x.ref) + '" class="pg-ref">' + esc(x.label || x.ref) + '</a>').join(' · ') + '</div></div></div>').join('');
+        + '<div class="row" style="gap:6px;margin-top:8px">'
+        + '<button class="btn primary" data-ssuse="' + i + '">Start a sermon from this</button>'
+        + '<span class="tiny muted">Creates an editable sermon note with these points.</span>'
+        + '</div></div>').join('');
       $('#ss-out').innerHTML = out;
       $('#ss-out').querySelectorAll('.pg-ref').forEach(a => {
-        a.onclick = (e) => { e.preventDefault(); const ref = a.dataset.ref; App.show('workspace'); const pane = (S.layout && S.layout.panes && S.layout.panes[0]); if (pane) Reader.go(pane, ref); };
+        a.onclick = (e) => {
+          e.preventDefault();
+          App.show('workspace');
+          const pane = (S.layout && S.layout.panes || [])[0];
+          if (pane) Reader.go(pane, a.dataset.ref);
+        };
+      });
+      $('#ss-out').querySelectorAll('[data-ssuse]').forEach(b => {
+        b.onclick = async () => {
+          const s = r.starters[+b.dataset.ssuse];
+          const ref = (s.key_verses || [])[0] || {};
+          const body = (s.key_verses || []).map(v =>
+            v.ref + '\n' + (v.text || '')).join('\n\n')
+            + ((s.commentaries || []).length
+              ? '\n\n' + s.commentaries.map(c => c.module + ': ' + (c.text || '')).join('\n\n')
+              : '');
+          const made = await post('notes/save', { kind: 'sermon',
+            title: s.title, ref_label: ref.ref || '', body });
+          if (!made || made.ok === false) {
+            toast((made && made.error) || 'Could not create the sermon.', 'err');
+            return;
+          }
+          const nid = (made.note && made.note.id) || made.id || '';
+          if (!nid) { toast('Could not create the sermon.', 'err'); return; }
+          await post('sermon', { action: 'save_outline', id: nid,
+                                 outline: s.main_points || [] });
+          await post('sermon', { action: 'builder_save', id: nid,
+            structure: { title: s.title, ref_label: ref.ref || '', body,
+                         points: s.main_points || [] } });
+          history.pushState(null, '', '?note=' + encodeURIComponent(nid));
+          const tab = $('#sm-tab');
+          if (tab) tab.value = 'sermon-editor';
+          App.show('sermon-manager');
+          toast('Sermon started. Edit the points to make them yours.');
+        };
       });
     };
     $('#ss-go').onclick = go;
@@ -3359,9 +3485,9 @@ const Organise = {
   /* ------------------------------------------------------------- Q&A */
   async qaView(main) {
     let h = '<div class="dash-card"><div class="dash-h">Questions &amp; Answers</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Ask about Bible passages '
-      + 'and topics. Answers come from your installed commentaries, dictionaries '
-      + 'and fact books.</div>'
+      + '<div class="tiny muted" style="margin-bottom:10px">Ask in plain language. '
+      + 'This searches your installed dictionaries, fact books and commentaries '
+      + 'and quotes what they say — it does not make up an answer.</div>'
       + '<div class="org-new" style="margin-bottom:10px">'
       + '<input id="qa-q" placeholder="Question, e.g. What does baptism mean?" style="flex:1">'
       + '<button class="btn primary" id="qa-go">Ask</button></div>'
@@ -3369,16 +3495,34 @@ const Organise = {
     main.innerHTML = h;
     const go = async () => {
       const q = $('#qa-q').value.trim();
-      if (!q) { toast('Type a question.', 'warn'); return; }
+      if (!q) { toast('Type a question or a topic.', 'warn'); return; }
+      $('#qa-out').innerHTML = '<div class="st-loading">Searching your reference books…</div>';
       const r = await api('qa', { q, limit: 20 });
-      if (!r.ok) { $('#qa-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      let out = '<div class="tiny muted">' + r.count + ' answer' + (r.count === 1 ? '' : 's') + '</div>';
+      if (!r.ok) { $('#qa-out').innerHTML = '<div class="warn">' + esc(r.error) + '</div>'; return; }
+      let out = '<div class="tiny muted" style="margin:8px 0">'
+        + r.count + ' passage' + (r.count === 1 ? '' : 's')
+        + (r.term && r.term !== q ? ' for “' + esc(r.term) + '”' : '')
+        + '<br>' + esc(r.note || '') + '</div>';
       out += r.questions.map(qq => '<div class="org-card"><div class="org-h"><b>'
-        + esc(qq.title || qq.question) + '</b></div>'
-        + '<div class="st-sec"><div class="st-h">Answer</div>'
-        + '<div class="st-body">' + esc(qq.answer || "") + '</div></div>'
-        + '<div class="tiny muted">' + esc(qq.module || '') + ' · ' + esc(qq.key || '') + '</div></div>').join('');
+        + esc(qq.title || qq.question) + '</b>'
+        + (qq.key ? ' <a href="#" class="qa-open" data-ref="'
+          + esc(qq.key) + '" data-m="' + esc(qq.module_id)
+          + '">open in workspace</a>' : '') + '</div>'
+        + '<div class="st-body">' + esc(qq.answer || "") + '</div>'
+        + '<div class="tiny muted">' + esc(qq.module || '') + ' · '
+        + esc(qq.label || qq.key || '') + '</div></div>').join('');
       $('#qa-out').innerHTML = out;
+      $('#qa-out').querySelectorAll('.qa-open').forEach(a => {
+        a.onclick = (e) => {
+          e.preventDefault();
+          if (!modById(a.dataset.m)) {
+            toast('That resource is no longer installed.', 'warn');
+            return;
+          }
+          App.show('workspace');
+          Workspace.openModule(a.dataset.m, { ref: a.dataset.ref });
+        };
+      });
     };
     $('#qa-go').onclick = go;
     $('#qa-q').onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -3387,8 +3531,9 @@ const Organise = {
   /* ------------------------------------------------------------- Sense Lexicon */
   async senseLexiconView(main) {
     let h = '<div class="dash-card"><div class="dash-h">Bible Sense Lexicon</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Word sense '
-      + 'disambiguation — which sense of a word is used in each passage.</div>'
+      + '<div class="tiny muted" style="margin-bottom:10px">Look up a word '
+      + 'from a tagged Bible, or a Strong\'s number such as G26. Senses come '
+      + 'from installed lexicons; example verses come from tagged Bibles.</div>'
       + '<div class="org-new" style="margin-bottom:10px">'
       + '<input id="sl-q" placeholder="Word or Strong\'s number, e.g. love or G26" style="flex:1">'
       + '<button class="btn primary" id="sl-go">Look Up</button></div>'
@@ -3397,17 +3542,29 @@ const Organise = {
     const go = async () => {
       const q = $('#sl-q').value.trim();
       if (!q) { toast('Type a word or Strong\'s number.', 'warn'); return; }
+      $('#sl-out').innerHTML = '<div class="st-loading">Looking up…</div>';
       const r = await api('sense-lexicon', { q, limit: 10 });
-      if (!r.ok) { $('#sl-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
+      if (!r.ok) {
+        $('#sl-out').innerHTML = '<div class="warn">' + esc(r.error)
+          + '<br><span class="tiny">Try a Strong\'s number like G26, or install '
+          + 'a tagged Bible and a Greek/Hebrew lexicon from the Resource store.</span></div>';
+        return;
+      }
       let out = '<div class="st-ref">' + esc(r.word) + ' (Strong\'s ' + esc(r.num) + ')</div>';
       out += '<div class="tiny muted">' + esc(r.headword || '') + ' · ' + esc(r.lemma || '') + '</div>';
       out += '<div class="st-sec"><div class="st-h">Senses</div>'
-        + (r.senses || []).map(s => '<div class="st-note"><div class="st-body"><b>'
-        + esc(s.sense || '') + '</b><br>' + esc(s.definition || "") + '</div></div>').join('')
+        + ((r.senses || []).length
+          ? r.senses.map(s => '<div class="st-note"><div class="st-body"><b>'
+            + esc(s.sense || '') + '</b><br>' + esc(s.definition || "") + '</div></div>').join('')
+          : '<div class="tiny muted">No lexicon entry for this word. Install a '
+            + 'Greek or Hebrew lexicon from the Resource store to see senses.</div>')
         + '</div>';
       out += '<div class="st-sec"><div class="st-h">Example Uses</div>'
-        + (r.examples || []).map(e => '<div class="st-note"><a href="#" data-ref="'
-        + esc(e.ref) + '" class="pg-ref">' + esc(e.ref) + '</a> <span class="tiny muted">' + esc(e.surface || "") + '</span></div>').join('')
+        + ((r.examples || []).length
+          ? r.examples.map(e => '<div class="st-note"><a href="#" data-ref="'
+            + esc(e.ref) + '" class="pg-ref">' + esc(e.ref) + '</a> <span class="tiny muted">' + esc(e.surface || "") + '</span></div>').join('')
+          : '<div class="tiny muted">No tagged occurrences found. Install a '
+            + 'Bible with Strong\'s tagging to see example verses.</div>')
         + '</div>';
       $('#sl-out').innerHTML = out;
       $('#sl-out').querySelectorAll('.pg-ref').forEach(a => {
@@ -3416,276 +3573,6 @@ const Organise = {
     };
     $('#sl-go').onclick = go;
     $('#sl-q').onkeydown = (e) => { if (e.key === 'Enter') go(); };
-  },
-
-  /* ------------------------------------------------------------- Community Tags */
-  async communityTagsView(main) {
-    let h = '<div class="dash-card"><div class="dash-h">Community Tags</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">User-sourced tags for '
-      + 'verses, words and topics. Tags are kept in your own library and travel '
-      + 'with your backup; there is no shared server.</div>'
-      + '<div class="org-new" style="margin-bottom:10px">'
-      + '<input id="ct-q" placeholder="Tag, module, or reference to filter" style="flex:1">'
-      + '<button class="btn primary" id="ct-go">Filter</button>'
-      + '<button class="btn" id="ct-export">Export Tags</button>'
-      + '<input id="ct-import-file" type="file" style="display:none">'
-      + '<button class="btn" id="ct-import">Import Tags</button></div>'
-      + '<div id="ct-out"></div>';
-    main.innerHTML = h;
-    const load = async () => {
-      const q = $('#ct-q').value.trim();
-      const r = await api('community-tags', { action: 'list' });
-      if (!r.ok) { $('#ct-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      let tags = r.tags || [];
-      if (q) tags = tags.filter(t => t.tag.toLowerCase().includes(q.toLowerCase()) || (t.ref || "").toLowerCase().includes(q.toLowerCase()));
-      $('#ct-out').innerHTML = '<div class="tiny muted">' + tags.length + ' tag' + (tags.length === 1 ? '' : 's') + '</div>'
-        + tags.map(t => '<div class="org-card"><div class="org-h"><span class="chip">'
-        + esc(t.tag) + '</span> <span class="muted tiny">' + esc(t.module_id || '') + ' · ' + esc(t.ref || '') + '</span></div>'
-        + '<div class="st-body">' + esc(t.count) + ' occurrence' + (t.count === 1 ? '' : 's') + '</div></div>').join('');
-    };
-    $('#ct-go').onclick = load;
-    $('#ct-q').onkeydown = (e) => { if (e.key === 'Enter') load(); };
-    $('#ct-export').onclick = async () => {
-      const r = await api('community-tags', { action: 'list' });
-      if (!r.ok) { toast(r.error || 'Export failed.', 'err'); return; }
-      const data = JSON.stringify({ tags: r.tags || [], exported: new Date().toISOString() }, null, 2);
-      const blob = new Blob([data], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'community-tags-' + new Date().toISOString().slice(0, 10) + '.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      toast('Tags exported.');
-    };
-    $('#ct-import').onclick = () => { $('#ct-import-file').click(); };
-    $('#ct-import-file').onchange = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const text = await file.text();
-      let parsed;
-      try { parsed = JSON.parse(text); } catch (err) { toast('Invalid JSON file.', 'err'); return; }
-      const tags = parsed.tags || [];
-      if (!tags.length) { toast('No tags in file.', 'warn'); return; }
-      let added = 0;
-      for (const t of tags) {
-        const rr = await api('community-tags', {
-          action: 'add', tag: t.tag, module_id: t.module_id || '', ref: t.ref || ''
-        });
-        if (rr.ok) added++;
-      }
-      toast('Imported ' + added + ' tag' + (added === 1 ? '' : 's') + '.');
-      load();
-    };
-    load();
-  },
-
-  /* ------------------------------------------------------------- Personal Books */
-  async coursesView(main) {
-    let h = '<div class="dash-card"><div class="dash-h">Courses</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Video and audio courses '
-      + 'for Bible study. Track your progress through lessons.</div>'
-      + '<div class="org-new" style="margin-bottom:10px">'
-      + '<input id="course-title" placeholder="New course title" style="flex:1">'
-      + '<input id="course-author" placeholder="Author" style="width:120px">'
-      + '<button class="btn primary" id="course-create">Create</button></div>'
-      + '<div id="courses-out"></div>';
-    main.innerHTML = h;
-    const load = async () => {
-      const r = await api('courses', { action: 'list' });
-      if (!r.ok) { $('#courses-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      $('#courses-out').innerHTML = (r.courses || []).map(c => '<div class="org-card"><div class="org-h"><b>'
-        + esc(c.title) + '</b><span class="muted tiny"> · ' + (c.lesson_count || 0) + ' lessons</span>'
-        + '<span class="org-a"><a href="#" data-course-open="' + esc(c.id) + '">open</a>'
-        + ' <button class="btn tiny danger" data-course-del="' + esc(c.id) + '">delete</button></span></div>'
-        + '<div class="tiny muted">' + esc(c.description || "") + '</div></div>').join('');
-      $('#courses-out').querySelectorAll('[data-course-open]').forEach(a => {
-        a.onclick = (e) => { e.preventDefault(); openCourse(a.dataset.courseOpen); };
-      });
-      $('#courses-out').querySelectorAll('[data-course-del]').forEach(b => {
-        b.onclick = async (e) => {
-          e.preventDefault();
-          if (!confirm('Delete this course and its lessons?')) return;
-          await api('courses', { action: 'delete', course_id: b.dataset.courseDel });
-          load();
-        };
-      });
-    };
-    $('#course-create').onclick = async () => {
-      const title = $('#course-title').value.trim();
-      if (!title) { toast('Give the course a title.', 'warn'); return; }
-      const r = await api('courses', { action: 'create', title,
-        author: $('#course-author').value.trim() });
-      if (!r.ok) { toast(r.error || 'Could not create course.', 'err'); return; }
-      toast('Course created.');
-      $('#course-title').value = '';
-      load();
-    };
-    const openCourse = async (id) => {
-      main.dataset.courseId = id;
-      const r = await api('courses', { action: 'open', course_id: id });
-      if (!r.ok) { toast(r.error || 'Could not open course.', 'err'); return; }
-      const c = r.course;
-      let out = '<div class="st-ref">' + esc(c.title) + '</div>';
-      if (c.author) out += '<div class="tiny muted">by ' + esc(c.author) + '</div>';
-      if (c.description) out += '<div class="st-body">' + esc(c.description) + '</div>';
-      out += '<div class="st-sec"><div class="st-h">Lessons</div>'
-        + (r.lessons || []).map(l => {
-          const done = r.progress && r.progress[l.id] ? ' ✓' : '';
-          return '<div class="st-note"><a href="#" data-lesson="' + esc(l.id) + '" class="pg-ref">' + esc(l.title) + '</a>' + esc(done)
-            + ' <button class="btn tiny danger" data-lesdel="' + esc(l.id) + '">delete</button></div>';
-        }).join('') + '</div>'
-        + '<div class="org-new" style="margin-top:10px">'
-        + '<input id="lesson-title" placeholder="New lesson title" style="flex:1">'
-        + '<button class="btn primary" id="lesson-add">Add Lesson</button></div>';
-      main.innerHTML = out;
-      main.querySelectorAll('[data-lesson]').forEach(a => {
-        a.onclick = (e) => { e.preventDefault(); openLesson(a.dataset.lesson); };
-      });
-      main.querySelectorAll('[data-lesdel]').forEach(b => {
-        b.onclick = async (e) => {
-          e.preventDefault();
-          if (!confirm('Delete this lesson?')) return;
-          await api('courses', { action: 'delete-lesson', lesson_id: b.dataset.lesdel });
-          openCourse(id);
-        };
-      });
-      const la = $('#lesson-add');
-      if (la) la.onclick = async () => {
-        const lt = $('#lesson-title').value.trim();
-        if (!lt) { toast('Give the lesson a title.', 'warn'); return; }
-        const rr = await api('courses', { action: 'add-lesson', course_id: id, lesson_title: lt });
-        if (!rr.ok) { toast(rr.error || 'Could not add lesson.', 'err'); return; }
-        toast('Lesson added.');
-        $('#lesson-title').value = '';
-        openCourse(id);
-      };
-    };
-    const openLesson = async (id) => {
-      const r = await api('courses', { action: 'lesson', lesson_id: id });
-      if (!r.ok) { toast(r.error || 'Could not open lesson.', 'err'); return; }
-      const l = r.lesson;
-      main.innerHTML = '<div class="st-ref">' + esc(l.title) + '</div>'
-        + (l.content ? '<div class="st-body">' + esc(l.content) + '</div>' : '')
-        + (l.video_url ? '<div class="st-sec"><div class="st-h">Video</div>'
-        + '<video controls style="width:100%;max-width:640px" src="' + esc(l.video_url) + '"></video></div>' : '')
-        + (l.audio_url ? '<div class="st-sec"><div class="st-h">Audio</div>'
-        + '<audio controls src="' + esc(l.audio_url) + '"></audio></div>' : '')
-        + '<div class="row wrap" style="margin-top:10px">'
-        + '<button class="btn" id="course-complete" data-lesson="' + esc(id) + '">Mark Complete</button>'
-        + '</div>';
-      $('#course-complete').onclick = async () => {
-        const r = await api('courses', { action: 'progress',
-          course_id: main.dataset.courseId, lesson_id: id, completed: '1' });
-        if (!r || r.ok === false) {
-          toast((r && r.error) || 'Could not save progress.', 'err');
-          return;
-        }
-        toast('Lesson marked complete.');
-        openCourse(main.dataset.courseId);
-      };
-    };
-    load();
-  },
-
-  /* ------------------------------------------------------------- Draw on Screen */
-  async drawOnScreenView(main) {
-    let h = '<div class="dash-card"><div class="dash-h">Draw on Screen</div>'
-      + '<div class="tiny muted" style="margin-bottom:10px">Draw freehand annotations. '
-      + 'Strokes are saved as JSON and reloaded onto the canvas.</div>'
-      + '<div class="org-new" style="margin-bottom:10px">'
-      + '<input id="dw-title" placeholder="Drawing title" style="flex:1">'
-      + '<label class="tiny muted" style="margin-left:8px">Colour</label>'
-      + '<input type="color" id="dw-color" value="#ff4040" style="width:28px;height:24px;padding:0;border:0">'
-      + '<label class="tiny muted" style="margin-left:8px">Size</label>'
-      + '<select id="dw-size" style="width:48px">'
-      + '<option>1</option><option>2</option><option selected>3</option>'
-      + '<option>5</option><option>8</option><option>12</option></select>'
-      + '<button class="btn" id="dw-clear">Clear</button>'
-      + '<button class="btn primary" id="dw-save">Save Drawing</button>'
-      + '<button class="btn" id="dw-print">Print</button></div>'
-      + '<canvas id="dw-canvas" width="800" height="420" '
-      + 'style="border:1px solid var(--line);border-radius:6px;background:var(--bg-0);touch-action:none;cursor:crosshair"></canvas>'
-      + '<div id="dw-out" style="margin-top:10px"></div>'
-      + '<textarea id="dw-drawing-data" style="display:none"></textarea>';
-    main.innerHTML = h;
-    const canvas = $('#dw-canvas');
-    const ctx = canvas.getContext('2d');
-    let strokes = [];
-    let current = null;
-    const render = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      strokes.forEach(s => {
-        if (!s.points || s.points.length < 2) return;
-        ctx.strokeStyle = s.color || '#ff4040';
-        ctx.lineWidth = s.size || 3;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(s.points[0].x, s.points[0].y);
-        for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
-        ctx.stroke();
-      });
-    };
-    const pos = (e) => {
-      const r = canvas.getBoundingClientRect();
-      const sx = canvas.width / r.width, sy = canvas.height / r.height;
-      return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
-    };
-    canvas.onpointerdown = (e) => {
-      canvas.setPointerCapture(e.pointerId);
-      current = { color: $('#dw-color').value, size: parseInt($('#dw-size').value, 10) || 3,
-                  points: [pos(e)] };
-      strokes.push(current);
-    };
-    canvas.onpointermove = (e) => {
-      if (!current) return;
-      current.points.push(pos(e));
-      render();
-    };
-    canvas.onpointerup = () => { current = null; };
-    canvas.onpointerleave = () => { current = null; };
-    $('#dw-clear').onclick = () => { strokes = []; current = null; render(); };
-    const load = async () => {
-      const r = await api('draw-on-screen', { action: 'list' });
-      if (!r.ok) { $('#dw-out').innerHTML = '<div class="st-body">' + esc(r.error) + '</div>'; return; }
-      $('#dw-out').innerHTML = '<div class="tiny muted">' + (r.drawings || []).length + ' drawing' + ((r.drawings || []).length === 1 ? '' : 's') + '</div>'
-        + (r.drawings || []).map(d => '<div class="org-card"><div class="org-h"><b>'
-        + esc(d.title) + '</b><span class="muted tiny"> · ' + new Date(d.updated_at * 1000).toLocaleString() + '</span>'
-        + '<span class="org-a"><button class="btn tiny" data-dwload="' + esc(d.id) + '">load</button><button class="btn tiny danger" data-dwdel="' + esc(d.id) + '">delete</button></span></div></div>').join('');
-      $('#dw-out').querySelectorAll('[data-dwdel]').forEach(b => {
-        b.onclick = async () => {
-          await api('draw-on-screen', { action: 'delete', drawing_id: b.dataset.dwdel });
-          load();
-        };
-      });
-      $('#dw-out').querySelectorAll('[data-dwload]').forEach(b => {
-        b.onclick = async () => {
-          const r = await api('draw-on-screen', { action: 'load', drawing_id: b.dataset.dwload });
-          if (!r.ok) { toast(r.error || 'Could not load drawing.', 'err'); return; }
-          try { strokes = JSON.parse(r.drawing.data || '[]'); } catch (e) { strokes = []; }
-          render();
-          toast('Drawing loaded.');
-        };
-      });
-    };
-    $('#dw-save').onclick = async () => {
-      const title = $('#dw-title').value.trim();
-      if (!title) { toast('Enter a title first.', 'warn'); return; }
-      const data = JSON.stringify(strokes);
-      if (!strokes.length) { toast('Nothing drawn yet.', 'warn'); return; }
-      const r = await api('draw-on-screen', { action: 'save', drawing_id: '', title, data });
-      if (!r.ok) { toast(r.error || 'Save failed.', 'err'); return; }
-      toast('Drawing saved.');
-      $('#dw-title').value = '';
-      load();
-    };
-    const dp = $('#dw-print');
-    if (dp) dp.onclick = () => Print.printNode($('#dw-canvas').parentElement, {
-      moduleName: 'Drawing', section: $('#dw-title').value.trim() || 'Drawing', refLabel: ''
-    });
-    render();
-    load();
   },
 
   /* ------------------------------------------------------------- Print/Export */

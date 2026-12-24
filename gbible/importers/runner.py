@@ -27,10 +27,10 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from .. import canon, db, formats, indexer, library, markup, taxonomy
-from ..formats import esword, latinlib, plain, sword, thml, usfm
+from ..formats import esword, latinlib, plain, thml, usfm
 from ..indexer import UnitIn
 from ..markup import Seg
-from ..store import DATA_DIR, REPO_BY_ID, human_size, repo_items, store_item_row
+from ..store import REPO_BY_ID, human_size, repo_items
 
 UA = ("GBible/1.0 (open-source Bible study app; "
       "+https://example.invalid/gbible) Python-urllib")
@@ -41,9 +41,9 @@ _ctx = ssl.create_default_context()
 def _add_ca_roots(ctx: ssl.SSLContext) -> None:
     """Use certifi's roots when the interpreter has none of its own.
 
-    Some Windows Python installs report no default CA file at all, so every
-    HTTPS download dies with CERTIFICATE_VERIFY_FAILED before it reaches a
-    module host.  certifi ships the same roots pip uses; loading them here (if
+    Some Python installs report no default CA file at all, so every HTTPS
+    download dies with CERTIFICATE_VERIFY_FAILED before it reaches a module
+    host.  certifi ships the same roots pip uses; loading them here (if
     installed) keeps Store installs working on those machines.  A healthy
     system store needs no change, and certifi is optional.
     """
@@ -63,7 +63,7 @@ _add_ca_roots(_ctx)
 
 
 def _safe_download_name(url: str) -> str:
-    """A filename from a URL path that Windows will accept on disk."""
+    """A safe filename derived from a URL path."""
     name = os.path.basename(urllib.parse.urlsplit(url).path) or "download"
     name = re.sub(r"[^A-Za-z0-9._-]", "_", urllib.parse.unquote(name))
     return name[:120] or "download"
@@ -164,7 +164,13 @@ def fetch(url: str, dest: Path | None = None, *, timeout: int = 120,
     url = canonical_url(url)
     with _fetch_retry(url, timeout=timeout) as r:
         if dest is None:
-            data = r.read()
+            # The cap has to apply here too.  A caller probing a catalogue
+            # item has no destination file, and used to read an unbounded
+            # response even though it passed max_bytes.
+            data = r.read(max_bytes + 1) if max_bytes else r.read()
+            if max_bytes and len(data) > max_bytes:
+                raise InstallErrorFailed(
+                    f"download exceeded {human_size(max_bytes)}: {url}")
         else:
             n = 0
             with dest.open("wb") as f:
@@ -371,7 +377,7 @@ def _install_impl(repo_id: str, item_id: str, *, fmt: str = "",
         conn.execute("DELETE FROM unit WHERE module_id=?", (mid,))
         conn.execute("DELETE FROM module WHERE id=?", (mid,))
         conn.commit()
-        db.log_history("install-empty", f"{it.get('title')}: 0 units", 
+        db.log_history("install-empty", f"{it.get('title')}: 0 units",
                        {"repo": repo_id, "item": item_id})
         raise InstallErrorFailed(
             f"'{it.get('title') or item_id}' downloaded but produced no "
@@ -676,8 +682,6 @@ def _install_crosswire(it, mid, prog, workdir, fmt):
 # --------------------------------------------------------------------------
 # Midvash open data
 # --------------------------------------------------------------------------
-
-_MIDVASH_RAW = "https://raw.githubusercontent.com/midvash/bible-data/main"
 
 # midvash/bible-data keys its verses by the OSIS *ordinal* (1 Genesis ... 66
 # Revelation) in a column called book_id.  Reuse the canon table rather than
@@ -1318,9 +1322,6 @@ def _os_morphhb(it, files, prog, workdir):
     return iter(units), {"format": "OSHB (USFM-lexical XML)", "license": "CC-BY-4.0"}
 
 
-_USFM_LEX_NS = "{http://www.bibletechnologies.net/2003/osisCore}"
-
-
 def _os_verse_units(root) -> Iterator[UnitIn]:
     cur_ch = cur_vs = 0
     for elem in root.iter():
@@ -1957,7 +1958,6 @@ def _legacy_esword(path: Path, prog: Progress, workdir: Path) -> Iterator[UnitIn
         if not got:
             raise InstallErrorFailed("could not read .bzu payload")
         mod, payload = got
-        from ..indexer import UnitIn as UI
         text = "\n".join(b for _k, b in payload())
         return plain.units_from_articles(
             text, kind=esword.category_to_type(mod.get("category", "")),

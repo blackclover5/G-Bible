@@ -43,7 +43,6 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import re
 import threading
 import time
 from bisect import bisect_left

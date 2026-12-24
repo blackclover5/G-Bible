@@ -63,7 +63,7 @@ const Plans = {
     });
     main.querySelectorAll('[data-plskip]').forEach(a => a.onclick = async (e) => {
       e.preventDefault();
-      if (!confirm('Jump to the current day? Earlier days will be ticked off '
+      if (!await askYes('Jump to the current day? Earlier days will be ticked off '
         + 'as read. G-Bible does not keep a separate “skipped” state, so they '
         + 'will look the same as days you studied.')) return;
       const s = await post('plans/manager', { action: 'skip', plan: a.dataset.plskip });
@@ -85,7 +85,7 @@ const Plans = {
     });
     main.querySelectorAll('[data-pldelete]').forEach(a => a.onclick = async (e) => {
       e.preventDefault();
-      if (!confirm('Delete this custom reading plan? Progress will also be removed.')) return;
+      if (!await askYes('Delete this custom reading plan? Progress will also be removed.')) return;
       const r = await post('readingplan/delete', { name: a.dataset.pldelete });
       if (!r.ok) { toast(r.error || 'Could not delete.', 'err'); return; }
       toast('Deleted ' + r.name + '.');

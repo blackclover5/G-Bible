@@ -29,7 +29,6 @@ from . import canon, db, library, store, taxonomy, topicindex
 # matches nothing at all, which is what left a Strong's Greek lemma sitting in
 # front of the reader as a transliteration.
 _SCRIPT = r"Ͱ-Ͽἀ-῿֐-ۿ"
-_SCRIPT_RX = re.compile("[" + _SCRIPT + "]+")
 
 _REF_IN_TEXT = re.compile(
     r"\b(1|2|3)?\s?([A-Za-z][A-Za-z]{1,14})\s+(\d{1,3}):(\d{1,3})\b")
@@ -1605,7 +1604,6 @@ def _lens_score(text: str, hints: tuple[str, ...]) -> int:
 #: An older `_FACT_ROLES` table claimed People/Places searched Dictionaries but
 #: was never read; it was removed rather than left contradicting the code.
 
-_NAME_MEANING_HINTS = ("Hitchcock", "Names", "Proper Names")
 
 
 #: Filmed as fact books because the taxonomy says so, but containing no biblical
@@ -2552,7 +2550,6 @@ def bible_browser(conn) -> dict:
     the reader: the fact book itself says which is which, and re-deriving it
     here would be a guess.
     """
-    import json as _j
     # Places from the gazetteer.
     places = []
     try:
@@ -2751,22 +2748,48 @@ def sermon_starter(q: str = "", *, limit: int = 10) -> dict:
     # Related verses via keyword.
     related = _related_verses(q, limit=limit)
 
-    # Build starter outlines.
+    # Build starter outlines. Every line here comes from something installed:
+    # the key verses from the reader's Bibles, the notes from their commentaries,
+    # the cross-references from their xref tables. No sermon text is invented.
     starters = []
     title = q
     if refs:
         title = f"Sermon on {refs[0].label}"
+    key_verses = []
+    for r in related[:5]:
+        ref = r.get("label") or r.get("title") or r.get("key") or ""
+        if not ref:
+            continue
+        key_verses.append({
+            "ref": ref,
+            "text": (r.get("text") or "")[:220],
+            "module_id": r.get("module_id", ""),
+            "key": r.get("key", ""),
+        })
+    # A reference query has no keyword to scan for, so use the passage itself.
+    if not key_verses and refs:
+        for v in refs[:3]:
+            row = conn.execute(
+                "SELECT u.key, u.text, u.ref_label FROM unit u "
+                "JOIN module m ON m.id=u.module_id "
+                "WHERE u.book=? AND u.chapter=? AND u.verse=? AND m.type='Bible' "
+                "LIMIT 1", (v.book, v.chapter, v.verse)).fetchone()
+            if row:
+                key_verses.append({
+                    "ref": row["ref_label"] or f"{v.book} {v.chapter}:{v.verse}",
+                    "text": _chunk(row["text"] or "", 220),
+                    "module_id": "", "key": row["key"],
+                })
+    main_points = []
+    for i, v in enumerate(key_verses[:3], 1):
+        main_points.append(f"{i}. {v['ref']} — what the passage says")
+    main_points.append("Application: what this means for the reader today")
     starters.append({
         "title": title,
         "theme": q,
-        "key_verses": [{"ref": (r["ref"] if r.get("ref") else ""),
-                        "text": (r.get("text") or "")[:200]} for r in related[:5]],
-        "main_points": [
-            f"Introduction: {q} in context",
-            f"Body: The meaning of {q}",
-            f"Application: Living out {q}",
-        ],
-        "illustrations": [c["text"][:300] for c in comments[:3]],
+        "key_verses": key_verses,
+        "main_points": main_points,
+        "illustrations": [],
         "commentaries": comments[:5],
         "cross_references": xrefs[:10],
     })
@@ -2821,48 +2844,86 @@ def _default_starters(conn: object, limit: int) -> list[dict]:
 # Questions & Answers — community-curated Q&A about Bible passages/topics
 # ===========================================================================
 
-def qa(q: str = "", *, limit: int = 20) -> dict:
-    """Questions & Answers about Bible passages and topics.
+_QA_STOP = {
+    "what", "which", "who", "whom", "whose", "where", "when", "why", "how",
+    "can", "could", "would", "should", "does", "do", "did", "is", "are",
+    "was", "were", "tell", "me", "about", "please", "explain", "give",
+    "define", "definition", "mean", "means", "meaning", "of", "the", "a",
+    "an", "for", "in", "on", "to", "with", "and", "or", "this", "that",
+}
 
-    Searches installed commentaries, dictionaries and fact books for Q&A-style
-    content (question/answer pairs, explanations, definitions).
+
+def _qa_topic(q: str) -> str:
+    """Turn a natural question into a search term for the installed library.
+
+    "What does baptism mean?" is not a literal string in any commentary; the
+    word "baptism" is. The old literal LIKE search found nothing for a real
+    question and returned whole prefaces for a single common word.
+    """
+    words = re.findall(r"[\w'’-]+", q.strip())
+    while words and words[0].lower() in _QA_STOP:
+        words.pop(0)
+    while words and words[-1].lower() in _QA_STOP:
+        words.pop()
+    if len(words) > 1 and words[0].lower() in ("meaning", "definition") \
+            and words[1].lower() == "of":
+        words = words[2:]
+    return " ".join(words) or q.strip()
+
+
+def qa(q: str = "", *, limit: int = 20) -> dict:
+    """Answer a Bible question from the reader's installed reference books.
+
+    Extractive, not generated: every result is a short, attributed passage from
+    a dictionary, fact book or commentary the reader already owns.
     """
     conn = db.connect()
     q = (q or "").strip()
     if not q:
         return {"ok": True, "q": "", "questions": [], "count": 0,
-                "note": "No question given."}
+                "note": "Type a question or a topic to search your reference books."}
 
-    # Search fact books, dictionaries and commentaries for Q&A content.
     mods = [m for m in library.list_all()
             if m.type in ("FactBook", "Dictionary", "Commentary")
             and m.installed_at]
     if not mods:
         return {"ok": False, "error":
-                "No reference resources installed for Q&A."}
+                "No dictionaries, fact books or commentaries are installed. "
+                "Add one from the Resource store to use Questions & Answers."}
 
-    names = [m.id for m in mods]
-    ph = ",".join("?" * len(names))
-    like = f"%{q}%"
-    rows = conn.execute(
-        f"SELECT module_id, key, title, text FROM unit WHERE module_id IN ({ph}) "
-        f"AND (title LIKE ? OR text LIKE ? OR key LIKE ?) LIMIT ?",
-        [*names, like, like, like, limit * 2]).fetchall()
+    term = _qa_topic(q)
+    from . import search as _search
+    try:
+        res = _search.search(term, _search.SearchOpts(
+            modules=[m.id for m in mods], limit=limit, smart=False,
+            snippets=True))
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)}
+    if not res.get("ok"):
+        return {"ok": False, "error": res.get("error", "search failed")}
 
+    names = {m.id: m.name for m in mods}
     out = []
-    mods_map = {m.id: m for m in mods}
-    for r in rows[:limit]:
-        m = mods_map.get(r["module_id"])
+    for h in res.get("hits", [])[:limit]:
+        mid = h.get("module_id", "")
+        label = h.get("label") or h.get("key", "")
         out.append({
-            "module_id": r["module_id"],
-            "module": m.name if m else r["module_id"],
-            "key": r["key"],
-            "title": r["title"] or r["key"],
-            "question": r["title"] or r["key"],
-            "answer": _chunk(r["text"], 800),
+            "module_id": mid,
+            "module": names.get(mid) or h.get("module_name", mid),
+            "key": h.get("key", ""),
+            "label": label,
+            "title": h.get("title") or label,
+            "question": h.get("title") or label,
+            "answer": h.get("snippet") or _chunk(h.get("text", ""), 800),
         })
-
-    return {"ok": True, "q": q, "questions": out, "count": len(out)}
+    note = (f"Found in {len(mods)} installed reference resources. "
+            "These are quoted passages from your library, not generated answers.")
+    if not out:
+        note = ("Nothing in your installed reference books matches “" + term
+                + "”. Try a shorter term, or install a dictionary or commentary "
+                "from the Resource store.")
+    return {"ok": True, "q": q, "term": term, "questions": out,
+            "count": len(out), "note": note}
 
 
 # ===========================================================================
@@ -2929,92 +2990,6 @@ def sense_lexicon(q: str = "", *, module_id: str = "", limit: int = 10) -> dict:
         "senses": senses, "examples": examples,
         "count": len(senses),
     }
-
-
-# ===========================================================================
-# Community Tags — user-sourced tags shareable across users
-# ===========================================================================
-
-def community_tags(action: str = "", tag: str = "", module_id: str = "",
-                   ref: str = "") -> dict:
-    """Community-sourced tags for verses, words, and topics.
-
-    Actions: list, add, remove, by_tag, by_module, by_ref.
-    Stored in the `community_tags` table (created on first use).
-    """
-    conn = db.connect()
-    _ensure_community_tags_table(conn)
-
-    if action == "list":
-        rows = conn.execute(
-            "SELECT tag, module_id, ref, count(*) AS n "
-            "FROM community_tags GROUP BY tag, module_id, ref "
-            "ORDER BY n DESC LIMIT 100").fetchall()
-        return {"ok": True, "action": "list", "tags": [
-            {"tag": r["tag"], "module_id": r["module_id"],
-             "ref": r["ref"], "count": r["n"]} for r in rows]}
-
-    if action == "add":
-        if not tag or not module_id or not ref:
-            return {"ok": False, "error": "need tag, module_id and ref"}
-        conn.execute(
-            "INSERT OR IGNORE INTO community_tags(tag, module_id, ref, added_at) "
-            "VALUES(?,?,?,?)", (tag, module_id, ref, time.time()))
-        conn.commit()
-        return {"ok": True, "action": "add", "tag": tag,
-                "module_id": module_id, "ref": ref}
-
-    if action == "remove":
-        if not tag or not module_id or not ref:
-            return {"ok": False, "error": "need tag, module_id and ref"}
-        conn.execute(
-            "DELETE FROM community_tags WHERE tag=? AND module_id=? AND ref=?",
-            (tag, module_id, ref))
-        conn.commit()
-        return {"ok": True, "action": "remove"}
-
-    if action == "by_tag":
-        rows = conn.execute(
-            "SELECT module_id, ref, count(*) AS n FROM community_tags "
-            "WHERE tag=? GROUP BY module_id, ref ORDER BY n DESC LIMIT 50",
-            (tag,)).fetchall()
-        return {"ok": True, "action": "by_tag", "tag": tag,
-                "results": [{"module_id": r["module_id"], "ref": r["ref"],
-                             "count": r["n"]} for r in rows]}
-
-    if action == "by_module":
-        rows = conn.execute(
-            "SELECT tag, ref, count(*) AS n FROM community_tags "
-            "WHERE module_id=? GROUP BY tag, ref ORDER BY n DESC LIMIT 50",
-            (module_id,)).fetchall()
-        return {"ok": True, "action": "by_module", "module_id": module_id,
-                "results": [{"tag": r["tag"], "ref": r["ref"],
-                             "count": r["n"]} for r in rows]}
-
-    if action == "by_ref":
-        rows = conn.execute(
-            "SELECT tag, count(*) AS n FROM community_tags "
-            "WHERE ref=? GROUP BY tag ORDER BY n DESC LIMIT 50", (ref,)).fetchall()
-        return {"ok": True, "action": "by_ref", "ref": ref,
-                "results": [{"tag": r["tag"], "count": r["n"]} for r in rows]}
-
-    return {"ok": False, "error": f"unknown action '{action}'"}
-
-
-def _ensure_community_tags_table(conn) -> None:
-    """Create the community_tags table if it doesn't exist."""
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS community_tags ("
-        "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        "  tag TEXT NOT NULL,"
-        "  module_id TEXT NOT NULL,"
-        "  ref TEXT NOT NULL,"
-        "  added_at REAL NOT NULL,"
-        "  UNIQUE(tag, module_id, ref))")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_ct_tag ON community_tags(tag)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_ct_module ON community_tags(module_id)")
-    conn.execute("CREATE INDEX IF NOT EXISTS ix_ct_ref ON community_tags(ref)")
-    conn.commit()
 
 
 # ===========================================================================
@@ -3213,201 +3188,6 @@ def _read_pdf(path: str) -> str:
         return "\n\n".join(texts)
     except Exception:
         return ""
-
-
-# ===========================================================================
-# Courses — video/audio course player and library
-# ===========================================================================
-
-def courses(action: str = "", course_id: str = "", lesson_id: str = "",
-            title: str = "", description: str = "", author: str = "",
-            lesson_title: str = "", content: str = "", video_url: str = "",
-            audio_url: str = "", completed: str = "1") -> dict:
-    """Course library and player.
-
-    Actions: list, open, lesson, progress.
-    """
-    conn = db.connect()
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS courses ("
-        "  id TEXT PRIMARY KEY,"
-        "  title TEXT NOT NULL,"
-        "  description TEXT,"
-        "  author TEXT,"
-        "  created_at REAL NOT NULL)")
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS course_lessons ("
-        "  id TEXT PRIMARY KEY,"
-        "  course_id TEXT NOT NULL,"
-        "  title TEXT NOT NULL,"
-        "  content TEXT,"
-        "  video_url TEXT,"
-        "  audio_url TEXT,"
-        "  position INTEGER DEFAULT 0,"
-        "  FOREIGN KEY(course_id) REFERENCES courses(id))")
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS course_progress ("
-        "  course_id TEXT NOT NULL,"
-        "  lesson_id TEXT NOT NULL,"
-        "  completed INTEGER DEFAULT 0,"
-        "  PRIMARY KEY(course_id, lesson_id))")
-    conn.commit()
-
-    if action == "list":
-        rows = conn.execute(
-            "SELECT c.*, COUNT(l.id) AS lesson_count "
-            "FROM courses c LEFT JOIN course_lessons l ON l.course_id=c.id "
-            "GROUP BY c.id ORDER BY c.created_at DESC").fetchall()
-        return {"ok": True, "action": "list", "courses": [dict(r) for r in rows]}
-
-    if action == "create":
-        t = (title or "").strip()
-        if not t:
-            return {"ok": False, "error": "need a title"}
-        import uuid as _u
-        cid = "course_" + _u.uuid4().hex[:12]
-        conn.execute(
-            "INSERT INTO courses(id, title, description, author, created_at) "
-            "VALUES(?,?,?,?,?)", (cid, t, description or "", author or "",
-                                  time.time()))
-        conn.commit()
-        return {"ok": True, "action": "create", "course_id": cid,
-                "title": t}
-
-    if action == "delete":
-        if not course_id:
-            return {"ok": False, "error": "need a course id"}
-        conn.execute("DELETE FROM course_lessons WHERE course_id=?", (course_id,))
-        conn.execute("DELETE FROM course_progress WHERE course_id=?", (course_id,))
-        conn.execute("DELETE FROM courses WHERE id=?", (course_id,))
-        conn.commit()
-        return {"ok": True, "action": "delete", "course_id": course_id}
-
-    if action == "add-lesson":
-        if not course_id:
-            return {"ok": False, "error": "need a course id"}
-        lt = (lesson_title or title or "").strip()
-        if not lt:
-            return {"ok": False, "error": "need a lesson title"}
-        import uuid as _u
-        lid = "lesson_" + _u.uuid4().hex[:12]
-        pos = conn.execute(
-            "SELECT COALESCE(MAX(position),0)+1 n FROM course_lessons WHERE course_id=?",
-            (course_id,)).fetchone()["n"]
-        conn.execute(
-            "INSERT INTO course_lessons(id, course_id, title, content, video_url, audio_url, position) "
-            "VALUES(?,?,?,?,?,?,?)",
-            (lid, course_id, lt, content or "", video_url or "", audio_url or "", pos))
-        conn.commit()
-        return {"ok": True, "action": "add-lesson", "lesson_id": lid,
-                "course_id": course_id}
-
-    if action == "delete-lesson":
-        if not lesson_id:
-            return {"ok": False, "error": "need a lesson id"}
-        conn.execute("DELETE FROM course_lessons WHERE id=?", (lesson_id,))
-        conn.execute("DELETE FROM course_progress WHERE lesson_id=?", (lesson_id,))
-        conn.commit()
-        return {"ok": True, "action": "delete-lesson", "lesson_id": lesson_id}
-
-    if action == "open":
-        if not course_id:
-            return {"ok": False, "error": "need a course id"}
-        row = conn.execute("SELECT * FROM courses WHERE id=?", (course_id,)).fetchone()
-        if not row:
-            return {"ok": False, "error": "course not found"}
-        lessons = conn.execute(
-            "SELECT * FROM course_lessons WHERE course_id=? ORDER BY position",
-            (course_id,)).fetchall()
-        progress = {}
-        for p in conn.execute(
-                "SELECT lesson_id, completed FROM course_progress WHERE course_id=?",
-                (course_id,)).fetchall():
-            progress[p["lesson_id"]] = bool(p["completed"])
-        return {"ok": True, "action": "open", "course": dict(row),
-                "lessons": [dict(l) for l in lessons],
-                "progress": progress}
-
-    if action == "lesson":
-        if not lesson_id:
-            return {"ok": False, "error": "need a lesson id"}
-        row = conn.execute(
-            "SELECT * FROM course_lessons WHERE id=?", (lesson_id,)).fetchone()
-        if not row:
-            return {"ok": False, "error": "lesson not found"}
-        return {"ok": True, "action": "lesson", "lesson": dict(row)}
-
-    if action == "progress":
-        if not course_id or not lesson_id:
-            return {"ok": False, "error": "need course_id and lesson_id"}
-        completed = str(completed).lower() not in ("0", "false", "")
-        conn.execute(
-            "INSERT OR REPLACE INTO course_progress(course_id, lesson_id, completed) "
-            "VALUES(?,?,?)", (course_id, lesson_id, 1 if completed else 0))
-        conn.commit()
-        return {"ok": True, "action": "progress"}
-
-    return {"ok": False, "error": f"unknown action '{action}'"}
-
-
-# ===========================================================================
-# Draw on Screen — drawing annotation overlay
-# ===========================================================================
-
-def draw_on_screen(action: str = "", drawing_id: str = "", title: str = "",
-                   data: str = "") -> dict:
-    """Drawing annotations over Bible text.
-
-    Actions: list, save, delete, load.
-    Drawings are JSON with paths, shapes, colors, etc.
-    """
-    conn = db.connect()
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS drawings ("
-        "  id TEXT PRIMARY KEY,"
-        "  title TEXT NOT NULL,"
-        "  data TEXT NOT NULL,"
-        "  created_at REAL NOT NULL,"
-        "  updated_at REAL NOT NULL)")
-    conn.commit()
-
-    if action == "list":
-        rows = conn.execute(
-            "SELECT id, title, created_at, updated_at FROM drawings "
-            "ORDER BY updated_at DESC").fetchall()
-        return {"ok": True, "action": "list", "drawings": [dict(r) for r in rows]}
-
-    if action == "save":
-        import json as _j
-        if not drawing_id:
-            import uuid
-            drawing_id = "draw_" + uuid.uuid4().hex[:12]
-        if not title:
-            title = drawing_id
-        now = time.time()
-        conn.execute(
-            "INSERT OR REPLACE INTO drawings(id, title, data, created_at, updated_at) "
-            "VALUES(?,?,?,?,?)",
-            (drawing_id, title, data, now, now))
-        conn.commit()
-        return {"ok": True, "action": "save", "drawing_id": drawing_id}
-
-    if action == "delete":
-        if not drawing_id:
-            return {"ok": False, "error": "need a drawing id"}
-        conn.execute("DELETE FROM drawings WHERE id=?", (drawing_id,))
-        conn.commit()
-        return {"ok": True, "action": "delete"}
-
-    if action == "load":
-        if not drawing_id:
-            return {"ok": False, "error": "need a drawing id"}
-        row = conn.execute("SELECT * FROM drawings WHERE id=?", (drawing_id,)).fetchone()
-        if not row:
-            return {"ok": False, "error": "drawing not found"}
-        return {"ok": True, "action": "load", "drawing": dict(row)}
-
-    return {"ok": False, "error": f"unknown action '{action}'"}
 
 
 # ===========================================================================

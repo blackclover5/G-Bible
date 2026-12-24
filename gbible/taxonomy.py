@@ -16,7 +16,7 @@ rule is the whole synchronisation engine, so it is modelled explicitly here.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 # --------------------------------------------------------------------------
@@ -151,8 +151,6 @@ TYPES: list[ResourceType] = [
 
 TYPE_BY_ID: dict[str, ResourceType] = {t.id: t for t in TYPES}
 
-TYPE_GROUPS = ("Text", "Commentary", "Language", "Reference", "Devotional",
-               "Book", "Visual", "Audio", "Other")
 
 
 def index_types_for(type_id: str) -> tuple[str, ...]:

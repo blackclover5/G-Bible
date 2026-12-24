@@ -257,7 +257,7 @@ const SermonBuilder = {
     const del = $('#sb-delete');
     if (del) del.onclick = async () => {
       if (!this._noteId) return;
-      if (!confirm('Delete this sermon? This cannot be undone.')) return;
+      if (!await askYes('Delete this sermon? This cannot be undone.')) return;
       const r = await post('notes/delete', { id: this._noteId });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the sermon.', 'err'); return; }
       this._noteId = '';
@@ -375,8 +375,9 @@ const SermonManager = {
       + '<span class="tiny muted">Manage your sermons or research installed sermon works.</span>'
       + '</div><div id="sm-find-panel" style="display:none;margin-bottom:10px"></div>';
     if (!sermons.length) {
-      h += '<div class="empty">No sermons yet. Start one in the Sermon '
-        + 'Editor, or import one above.</div>';
+      h += '<div class="empty">No sermons yet. Use <b>Sermon Starter</b> for '
+        + 'an outline drawn from your library, write one in the Sermon Editor, '
+        + 'or import one above.</div>';
       body.innerHTML = h;
       this.wireImport(body);
       this.wireFinder(body);
@@ -455,15 +456,34 @@ const SermonManager = {
   wireImport(body) {
     const btn = body.querySelector('#sm-import');
     if (!btn) return;
-    btn.onclick = async () => {
-      const title = prompt('Title (leave blank to use first line):') || '';
-      const text = prompt('Paste the sermon text:');
-      if (!text) return;
-      const series = prompt('Series (optional):') || '';
-      const r = await post('sermon', { action: 'import', text, title, series });
-      if (!r || !r.ok) { toast((r && r.error) || 'Import failed.', 'err'); return; }
-      toast('Imported: ' + (r.title || ''), 'ok');
-      this.load(body);
+    // Embedded WebKit views cannot be relied on for browser prompt() dialogs,
+    // so importing uses the app's own modal like the rest of the interface.
+    btn.onclick = () => {
+      modal('Import a sermon',
+        '<div class="st-body">Paste a sermon you already have. It is stored '
+        + 'as a sermon note in your own library; nothing is downloaded.</div>'
+        + '<label class="st-lbl">Title</label>'
+        + '<input id="smi-title" style="width:100%" placeholder="Leave blank to use the first line">'
+        + '<label class="st-lbl">Series (optional)</label>'
+        + '<input id="smi-series" style="width:100%">'
+        + '<label class="st-lbl">Sermon text</label>'
+        + '<textarea id="smi-text" rows="10" style="width:100%" '
+        + 'placeholder="Paste the manuscript or notes here"></textarea>',
+        [{ label: 'Cancel', fn: () => {} },
+         { label: 'Import', cls: 'primary', close: false, fn: async () => {
+           const text = ($('#smi-text').value || '').trim();
+           if (!text) { toast('Paste the sermon text first.', 'warn'); return; }
+           const r = await post('sermon', { action: 'import', text,
+             title: ($('#smi-title').value || '').trim(),
+             series: ($('#smi-series').value || '').trim() });
+           if (!r || r.ok === false) {
+             toast((r && r.error) || 'Import failed.', 'err');
+             return;
+           }
+           closeModal();
+           toast('Imported: ' + (r.title || ''));
+           this.load(body);
+         } }]);
     };
   },
 };
@@ -479,6 +499,7 @@ const SermonHub = {
     body.innerHTML = '<div class="st-loading">Loading…</div>';
     if (tab === 'sermon-editor') return SermonBuilder.load(body);
     if (tab === 'sermons') return SermonManager.load(body);
+    if (tab === 'sermon-starter') return Organise.sermonStarterView(body);
     return this.loadHome(body);
   },
   async loadHome(body) {

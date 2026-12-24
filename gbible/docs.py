@@ -88,44 +88,6 @@ def selection_card(quote: str, module_id: str = "", ref: str = "") -> dict:
     return {"ok": True, "card": card}
 
 
-# ------------------------------------------------------------- quotations
-
-def quotations(term: str, limit: int = 8) -> dict:
-    """Short memorable lines from installed books mentioning a term.
-
-    Extractive: units under 300 characters from Book/Devotional modules that
-    contain the term. Ranked shorter first — quotability is brevity.
-    """
-    from . import search as _search
-    try:
-        opts = _search.SearchOpts(scope="books", limit=100, snippets=False,
-                                  smart=False)
-        res = _search.search(term, opts)
-    except Exception as exc:  # noqa: BLE001
-        return {"ok": False, "error": str(exc)}
-    hits = res.get("hits") or res.get("results") or []
-    conn = db.connect()
-    out = []
-    for h in hits:
-        if not isinstance(h, dict):
-            continue
-        mid, key = h.get("module_id", ""), h.get("key", "")
-        r = conn.execute("SELECT text, title, ref_label, m.name, m.type "
-                         "FROM unit u JOIN module m ON m.id=u.module_id "
-                         "WHERE u.module_id=? AND u.key=?", (mid, key)).fetchone()
-        if r is None or r["type"] not in ("Book", "Devotional"):
-            continue
-        text = (r["text"] or "").strip()
-        if not text or len(text) > 300:
-            continue
-        out.append({"quote": text, "source": r["name"], "title": r["title"],
-                    "ref": r["ref_label"], "module_id": mid, "key": key})
-        if len(out) >= limit:
-            break
-    return {"ok": True, "term": term, "items": out,
-            "note": "Lines from installed books — not a quotation database."}
-
-
 # ---------------------------------------------------------- study questions
 
 def study_questions(ref: str) -> dict:

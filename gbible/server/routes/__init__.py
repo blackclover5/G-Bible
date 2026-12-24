@@ -10,3 +10,4 @@ CSRF_TOKEN = common.CSRF_TOKEN
 CSRF_HEADER = common.CSRF_HEADER
 VERSION = common.VERSION
 _ai_context = core._ai_context
+_source_budget = common._source_budget

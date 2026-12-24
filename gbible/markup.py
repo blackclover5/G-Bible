@@ -12,7 +12,6 @@ engine is that a link written once works in every pane.
 
 from __future__ import annotations
 
-import html as _html
 import functools
 import re
 from typing import Iterable, NamedTuple
@@ -591,9 +590,6 @@ _XML_PREAMBLE = re.compile(
 #   'inline-text'  : fold the children's text into one segment of `kind`
 #   'inline-mark'   : keep the children, restyling their text
 #   'transparent'  : keep the children unchanged
-_TRANSPARENT = {"seg", "foreign", "div", "list", "lg", "p", "block", "quote",
-                "illustration", "lgGroup", "closer", "salute", "signed",
-                "inscription", "speaker", "speech", "mentioned"}
 
 
 def parse_osis(src: str, *, keep_footnotes: bool = True) -> list[Seg]:
@@ -994,15 +990,6 @@ def parse_gbf_inline(src: str) -> list[Seg]:
 # HTML
 # --------------------------------------------------------------------------
 
-_HTML_KEEP = {
-    "b": "strong", "strong": "strong", "i": "em", "em": "em", "u": "u",
-    "sup": "sup", "sub": "sub", "small": "small", "big": "big",
-    "h1": "h3", "h2": "h3", "h3": "h3", "h4": "h4", "h5": "h4", "h6": "h4",
-    "p": "p", "div": "div", "span": "span", "br": "br", "li": "li", "ul": "ul",
-    "ol": "ol", "blockquote": "blockquote", "a": "a", "img": "img",
-    "table": "table", "tr": "tr", "td": "td", "th": "th", "hr": "hr",
-    "sup1": "sup", "sup2": "sup", "sup3": "sup",
-}
 
 
 _HTML_RED_COLORS = frozenset({
@@ -1595,11 +1582,6 @@ def segs_html(segs: Iterable[Seg], o: RenderOpts | None = None) -> str:
     return "".join(out)
 
 
-def _hashid(s: str) -> str:
-    import hashlib
-    # Non-security anchor id; the digest is only a short unique label.
-    return hashlib.sha1(s.encode("utf-8", "replace"),
-                        usedforsecurity=False).hexdigest()[:8]
 
 
 def _sup_num(osisid: str) -> str:

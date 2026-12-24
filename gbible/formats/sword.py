@@ -640,8 +640,6 @@ def _commentary_book(txt: str):
         if b:
             return (b.osis, 0)
     return None
-_MILESTONE_ONLY = re.compile(r"^\s*(?:<milestone[^>]*/>\s*)+$")
-
 
 _CONTENT_RE = re.compile(
     r"<w[\s>]|</w>|<transChange|<note[\s>]|<reference[\s>]|"
@@ -1280,23 +1278,6 @@ def _read_zld_zdt(zdt: Path) -> Iterator[tuple[str, str]]:
 # Discovering a SWORD module in a zip
 # --------------------------------------------------------------------------
 
-_DRIVE_BASE = {
-    "rawtext": "modules/texts/rawtext",
-    "ztext": "modules/texts/ztext",
-    "rawcom": "modules/comments/rawcom",
-    "rawcom4": "modules/comments/rawcom4",
-    "zcom": "modules/comments/zcom",
-    "zcom4": "modules/comments/zcom4",
-    "hrefcom": "modules/comments/hrefcom",
-    "rawfiles": "modules/comments/rawfiles",
-    "rawld": "modules/lexdict/rawld",
-    "rawld4": "modules/lexdict/rawld4",
-    "zld": "modules/lexdict/zld",
-    "zld4": "modules/lexdict/zld4",
-    "rawgenbook": "modules/genbook/rawgenbook",
-    "rawgenbook2": "modules/genbook/rawgenbook2",
-}
-
 
 # A bare reference on its own line opens a note in a RawCom file.  The book is
 # optional: some modules write "John 3:16", others just "3:16" inside a file
@@ -1333,7 +1314,6 @@ _RAWCOM_RULE = re.compile(r"^[$\-=\s]{3,}$")
 _GENBOOK_TITLE = re.compile(
     r"<title(?![^>]*\btype=[\"']x-)(?![^>]*\btype=[\"']psalm)[^>]*>"
     r"(.*?)</title>", re.I | re.S)
-_GENBOOK_ANY_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 # Some RawGenBook files are HTML rather than OSIS and carry no <title> at all:
 # Calvin's Institutes and Josephus use <h1>..<h4> instead.  Splitting on the
 # deepest heading level present turns their chapters into units; without this

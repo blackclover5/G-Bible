@@ -505,7 +505,6 @@ def _store_import(parts, q):
                         "started": time.time()})
 
     def work():
-        from ...importers import runner
         try:
             res = store.install("local", reg["item_id"], fmt=kind)
             with _job_lock:
@@ -669,7 +668,7 @@ def _preview_usfm(p, head):
 
 
 def _preview_epub(p):
-    import re as _re, xml.etree.ElementTree as ET  # nosec B405
+    import re as _re
     out = {"title": p.stem}
     try:
         with zipfile.ZipFile(p) as zf:
@@ -762,7 +761,6 @@ def _store_folder(parts, q):
     if not p.is_dir():
         return {"ok": False, "error": "not a directory: " + str(p)}
     recursive = str(q.get("recursive", "")).lower() in ("1", "true", "yes")
-    from ... import formats as _fmt
     ext_ok = {
         "zip", "bzz2", "bbl", "bblx", "cmt", "cmtx", "dct", "dctx", "dev",
         "bmap", "mybible", "epub", "usfm", "usfx", "osis", "txt", "md",
@@ -819,7 +817,6 @@ def _store_import_folder(parts, q):
                         "failed": 0, "folder": True})
 
     def work():
-        from ...importers import runner
         imported, failed, skipped = 0, [], 0
         try:
             for i, path in enumerate(files, start=1):

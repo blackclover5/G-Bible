@@ -60,18 +60,16 @@ const App = {
       } else {
         RecommendedPrompt.maybeShow().catch(() => {});
       }
-      if (!await this.loadWorkspace()) throw new Error('Could not load the workspace.');
-      // Load the highlights up front: mark() reads this cache while painting a
-      // pane, so without this a page reload shows no marks at all until
-      // something else happens to trigger a load.  Deliberately not awaited --
-      // a failure here must never stop the reader from opening.
-      Highlights.load().catch(() => {});
+      // These caches are read by the code that *paints* each pane.  Load them
+      // before the workspace is rendered: firing them afterwards left old
+      // highlights invisible on a fresh start -- Home listed them, but the
+      // Bible text had already been painted without them and nothing
+      // re-rendered it.  A failed cache load must never stop the reader.
+      await Highlights.load().catch(() => {});
+      await Tags.load().catch(() => {});
+      await ClickSearch.load().catch(() => {});
       Highlights.loadPalettes().catch(() => {});
-      // The tags too, for the same reason: the reader marks a tagged verse as
-      // it paints, and a pane painted before the tags arrived would show no
-      // mark until something else happened to trigger a reload.
-      Tags.load().catch(() => {});
-      ClickSearch.load().catch(() => {});
+      if (!await this.loadWorkspace()) throw new Error('Could not load the workspace.');
       this.fillSelectors();
       // The user may have clicked a view before its data landed; repaint it now
       // that the data is here.
@@ -277,10 +275,8 @@ const App = {
     $$('.view').forEach(n => n.classList.toggle('on', n.id === 'v-' + v));
     if (v === 'store') Store.load();
     if (v === 'library') Library.load();
-    if (v === 'concordance') Study.loadConcordance();
     if (v === 'maps') MapsUI.load();
     if (v === 'media') Media.load();
-    if (v === 'ntuseot') Study.loadNtuSeOt();
     if (v === 'apis') Apis.load();
     if (v === 'ai') Ai.load();
     if (v === 'aisettings') AiSettings.load();
@@ -292,7 +288,8 @@ const App = {
       // "edit" link sets it to the editor, then calls show() to open the view,
       // and used to be bounced straight back to the home tab.
       const smTab = $('#sm-tab');
-      if (smTab && !['sermon-manager', 'sermons', 'sermon-editor'].includes(smTab.value))
+      if (smTab && !['sermon-manager', 'sermons', 'sermon-editor',
+                     'sermon-starter'].includes(smTab.value))
         smTab.value = 'sermon-manager';
       SermonHub.load();
     }
@@ -456,6 +453,8 @@ const App = {
     if (p.view === 'wordstudy') return 'Word Study';
     if (p.view === 'factbook') return 'Factbook';
     if (p.view === 'ai') return 'G-Bible AI';
+    if (p.view === 'ntuseot') return 'NT Use of OT';
+    if (p.view === 'studytool') return Study.toolLabel(p);
     return 'Study pane';
   },
 
@@ -573,7 +572,9 @@ const App = {
       const tabName = m ? m.name
         : (p.view === 'guide' ? 'Passage'
           : (p.view === 'wordstudy' ? 'Word Study'
-            : (p.view === 'ai' ? 'G-Bible AI' : '(closed)')));
+            : (p.view === 'ai' ? 'G-Bible AI'
+              : (p.view === 'ntuseot' ? 'NT Use of OT'
+                : (p.view === 'studytool' ? Study.toolLabel(p) : '(closed)')))));
       const tab = el('div', 'tile-tab' + (idx === activeIdx ? ' on' : ''));
       tab.setAttribute('role', 'tab');
       tab.id = 'tab-' + p.id;
@@ -857,7 +858,10 @@ const App = {
     const tools = el('div', 'pane-tools');
     const body = el('div', 'pane-body');
     pane.appendChild(tools); pane.appendChild(body);
-    const modLabel = el('span', 'mod', esc(m ? m.name : (p.view === 'guide' ? 'Passage' : '(none)')));
+    const modLabel = el('span', 'mod', esc(m ? m.name
+      : (p.view === 'guide' ? 'Passage'
+        : (p.view === 'ntuseot' ? 'NT Use of OT'
+          : (p.view === 'studytool' ? Study.toolLabel(p) : '(none)')))));
     tools.appendChild(modLabel);
     /* Move this pane into another slot of the layout.  Added before the view
      * branches below so it is available on every kind of pane, including
@@ -916,10 +920,13 @@ const App = {
       }
       return { key: it.key, label: c.ref_label || it.label || '' };
     };
-    if (!m && p.view !== 'guide' && p.view !== 'ai') {
+    if (!m && p.view !== 'guide' && p.view !== 'ai' && p.view !== 'ntuseot'
+        && p.view !== 'studytool') {
       body.appendChild(el('div', 'empty', 'No resource in this tab.')); return;
     }
     if (p.view === 'ai') { this.fillAiPane(body, p); return; }
+    if (p.view === 'ntuseot') { Study.ntuPane(tools, body, p); return; }
+    if (p.view === 'studytool') { Study.toolPane(tools, body, p); return; }
     if (p.view === 'guide') {
       const refBox = el('input', 'refbox');
       refBox.value = (p.cursor && (p.cursor.ref || p.cursor.key)) || '';
@@ -934,6 +941,7 @@ const App = {
         await Reader.saveNow(p);
       };
       tools.appendChild(refBox);
+      if (Study.followControl) tools.appendChild(Study.followControl(p));
       const ref = (p.cursor && (p.cursor.ref || p.cursor.key)) || '';
       if (ref) Study.openGuidePane(gtype, ref, body);
       else body.innerHTML = '<div class="empty">Type a reference and press Enter.</div>';

@@ -26,7 +26,7 @@ const CommandPalette = {
       label: 'Go to reference…',
       group: 'Passage',
       run: async () => {
-        const text = (prompt('Go to reference (e.g. John 3:16):', '') || '').trim();
+        const text = (await askText('Go to reference (e.g. John 3:16):', '') || '').trim();
         if (!text) return;
         let r = null;
         try { r = await api('reference', { ref: text }); } catch (e) {}
@@ -133,6 +133,27 @@ App.bind = function () {
   };
   const memReview = $('#mem-review');
   if (memReview) memReview.onclick = () => SRS.open();
+  const cgBtn = $('#g-concordance');
+  if (cgBtn) cgBtn.onclick = () => Study.openStudyToolPane('concordance');
+  const gpBtn = $('#g-guide-pane');
+  if (gpBtn) gpBtn.onclick = () => Workspace.openStudyPane(null, 'guide', { guide: 'passage' });
+  const gwBtn = $('#g-wordstudy-pane');
+  if (gwBtn) gwBtn.onclick = () => Workspace.openStudyPane(null, 'wordstudy', {});
+  const gfBtn = $('#g-factbook-pane');
+  if (gfBtn) gfBtn.onclick = () => Workspace.openStudyPane(null, 'factbook', {});
+  const gaBtn = $('#g-ai-pane');
+  if (gaBtn) gaBtn.onclick = () => Workspace.openStudyPane(null, 'ai', {});
+  const gnBtn = $('#g-notes-pane');
+  if (gnBtn) gnBtn.onclick = () => Study.openStudyToolPane('notesverse', {});
+  const gsBtn = $('#g-search-pane');
+  if (gsBtn) gsBtn.onclick = () => Study.openStudyToolPane('search',
+    { q: ($('#sq').value || '').trim() });
+  const ntuBtn = $('#g-ntuseot');
+  if (ntuBtn) ntuBtn.onclick = () => {
+    $$('#nav .menu-pop').forEach(m => m.classList.remove('open'));
+    $$('#nav .menu-btn').forEach(x => x.setAttribute('aria-expanded', 'false'));
+    Study.openNtuSeOtPane();
+  };
   $$('#nav button[data-view]').forEach(b => b.onclick = () => { App.show(b.dataset.view);
     $$('#nav .menu-pop').forEach(m => m.classList.remove('open'));
     $$('#nav .menu-btn').forEach(x => x.setAttribute('aria-expanded', 'false'));
@@ -233,6 +254,8 @@ App.bind = function () {
   $('#sq').onkeydown = (e) => { if (e.key === 'Enter') Search.go(); };
   $('#sq').oninput = debounce(() => Search.suggestNow().catch(() => {}), 260);
   $('#s-go').onclick = () => Search.go();
+  $('#s-in-pane').onclick = () => Study.openStudyToolPane('search',
+    { q: ($('#sq').value || '').trim() });
   $('#s-case').onclick = (e) => { S.search.opts.match_case = !S.search.opts.match_case;
     e.target.classList.toggle('on', S.search.opts.match_case); Search.go(); };
   $('#s-forms').onclick = (e) => { S.search.opts.match_all_forms = !S.search.opts.match_all_forms;
@@ -323,12 +346,12 @@ App.bind = function () {
   if (wsGp) wsGp.onclick = async () => {
     const p = (S.layout && S.layout.panes && S.layout.panes[0]) ? S.layout.panes[0] : null;
     const ref = p && p.cursor && (p.cursor.ref || p.cursor.key);
-    const r = ref || prompt('Reference for the guide pane:', 'John 3:16');
+    const r = ref || await askText('Reference for the guide pane:', 'John 3:16');
     if (r) await Workspace.openGuidePane(r);
   };
   const wsWsp = $('#ws-wordstudypane');
   if (wsWsp) wsWsp.onclick = async () => {
-    const num = prompt('Strong’s number for the word study pane:', 'G2316');
+    const num = await askText('Strong’s number for the word study pane:', 'G2316');
     if (num) await Workspace.openWordStudyPane(num);
   };
 
@@ -337,7 +360,7 @@ App.bind = function () {
   /* ---- Tools menu items ------------------------------------------------ */
   $('#tc-copy-bible-verses').onclick = async () => {
     // Seed from the verse in front of the reader rather than a fixed example.
-    const ref = prompt('Reference to copy:', Export.ref() || 'John 3:16');
+    const ref = await askText('Reference to copy:', Export.ref() || 'John 3:16');
     if (!ref) return;
     const p = await api('reference', { ref });
     if (!p || p.ok === false) { toast('Cannot read that reference.', 'warn'); return; }
@@ -361,7 +384,7 @@ App.bind = function () {
     await Clipboard.write(text);
   };
   $('#tc-text-comparison').onclick = async () => {
-    const ref = prompt('Reference to compare across translations:', 'John 3:16');
+    const ref = await askText('Reference to compare across translations:', 'John 3:16');
     if (!ref) return;
     App.show('workspace');
     const bibles = (S.modules || []).filter(m => m.is_bible && m.installed_at).slice(0, 4);
@@ -385,39 +408,11 @@ App.bind = function () {
   if (a11y) a11y.onclick = () => AccessibilityAudit.run();
   const audio = document.querySelector('#tc-audio-sources');
   if (audio) audio.onclick = () => AudioSources.open();
-  $('#tc-info-tool').onclick = async () => {
-    const ref = (prompt('Reference to look up:', Export.ref() || 'John 3:16') || '').trim();
-    if (!ref) return;
-    const r = await api('info-tool', { ref: ref });
-    if (!r.ok) { toast(r.error || 'Failed to load info.', 'err'); return; }
-    let h = '<div class="st-sec open"><div class="st-h">Info Tool: ' + esc(r.ref_label || ref) + '</div>';
-    if (r.verses && r.verses.length) {
-      h += '<div class="st-sec"><div class="st-h">Verses</div>';
-      r.verses.forEach(v => {
-        h += '<div class="st-note"><div class="st-t">' + esc(v.ref) + '</div><div class="st-body">' + esc(v.text) + '</div></div>';
-      });
-      h += '</div>';
-    }
-    if (r.strongs && r.strongs.length) {
-      h += '<div class="st-sec"><div class="st-h">Strong\'s Numbers</div>' + esc(r.strongs.join(', ')) + '</div>';
-    }
-    if (r.morphology && r.morphology.length) {
-      h += '<div class="st-sec"><div class="st-h">Morphology</div>' + esc(r.morphology.join(', ')) + '</div>';
-    }
-    if (r.topics && r.topics.length) {
-      h += '<div class="st-sec"><div class="st-h">Topics</div>' + esc(r.topics.join(', ')) + '</div>';
-    }
-    if (r.cross_references && r.cross_references.length) {
-      h += '<div class="st-sec"><div class="st-h">Cross-References</div>' + r.cross_references.map(x => '<a href="#" data-ref="' + esc(x) + '">' + esc(osisToRef(x)) + '</a>').join(', ') + '</div>';
-    }
-    if (r.notes && r.notes.length) {
-      h += '<div class="st-sec"><div class="st-h">Notes</div>' + r.notes.map(n => '<div class="st-body">' + esc(n) + '</div>').join('');
-    }
-    modal('Info Tool', h, [{ label: 'Close', cls: 'btn' }]);
-  };
+  $('#tc-info-tool').onclick = () => Study.openStudyToolPane('infotool',
+    { ref: Export.ref() || 'John 3:16' });
 
   $('#tc-books-search').onclick = async () => {
-    const q = (prompt('Search books for:', '') || '').trim();
+    const q = (await askText('Search books for:', '') || '').trim();
     if (!q) return;
     const r = await api('books-search', { q: q, limit: 20 });
     if (!r.ok) { toast(r.error || 'Failed to search.', 'err'); return; }
@@ -433,7 +428,7 @@ App.bind = function () {
   };
 
   $('#tc-search-synopsis').onclick = async () => {
-    const q = (prompt('Search synopsis for:', '') || '').trim();
+    const q = (await askText('Search synopsis for:', '') || '').trim();
     if (!q) return;
     const r = await api('search-synopsis', { q: q });
     if (!r.ok) { toast(r.error || 'Failed to get synopsis.', 'err'); return; }
@@ -450,21 +445,8 @@ App.bind = function () {
     modal('Search Synopsis', h, [{ label: 'Close', cls: 'btn' }]);
   };
 
-  $('#tc-insights').onclick = async () => {
-    const ref = (prompt('Get insights for:', Export.ref() || 'John 3:16') || '').trim();
-    if (!ref) return;
-    const r = await api('insights', { ref: ref });
-    if (!r.ok) { toast(r.error || 'Failed to get insights.', 'err'); return; }
-    let h = '<div class="st-sec open"><div class="st-h">Insights: ' + esc(r.ref) + '</div>';
-    if (!(r.sections || []).length) {
-      h += '<div class="empty">No insights for this reference.</div>';
-    }
-    r.sections.forEach(s => {
-      h += '<div class="st-sec"><div class="st-h">' + esc(s.title) + '</div><div class="st-body">' + esc(s.content) + '</div></div>';
-    });
-    h += '</div>';
-    modal('Insights', h, [{ label: 'Close', cls: 'btn' }]);
-  };
+  $('#tc-insights').onclick = () => Study.openStudyToolPane('insights',
+    { ref: Export.ref() || 'John 3:16' });
 
   $('#tc-sermon-import').onclick = () => {
     // A sermon is long and multi-line: prompts are single-line and the old
@@ -508,7 +490,7 @@ App.bind = function () {
   };
 
   $('#tc-visual-copy').onclick = async () => {
-    const ref = (prompt('Reference for visual copy:', Export.ref() || 'John 3:16') || '').trim();
+    const ref = (await askText('Reference for visual copy:', Export.ref() || 'John 3:16') || '').trim();
     if (!ref) return;
     // Use the Bible already on the focused pane; otherwise any installed Bible.
     const focused = ((S.layout && S.layout.panes) || []).find(p => p.is_focus);
@@ -556,22 +538,7 @@ App.bind = function () {
       label: 'Date for daily readings', allowClear: false, onPick: show });
   };
 
-  $('#tc-popular-quotes').onclick = async () => {
-    const r = await api('popular-quotes', {});
-    if (!r.ok) { toast(r.error || 'Failed to load popular quotes.', 'err'); return; }
-    let h = '<div class="st-sec open"><div class="st-h">Popular Quotes</div>'
-      + '<div class="tiny muted">' + esc(r.metric || '') + '</div>';
-    if (!(r.quotes || []).length) h += '<div class="empty">No cross-references to rank.</div>';
-    (r.quotes || []).forEach(q => {
-      h += '<div class="st-note"><div class="st-t"><a href="#" data-ref="'
-        + esc(q.ref) + '">' + esc(q.ref) + '</a></div><div class="st-body">'
-        + esc(q.text) + '</div><div class="tiny muted">' + esc(q.count)
-        + ' cross-references' + (q.module ? ' · ' + esc(q.module) : '') + '</div></div>';
-    });
-    h += '</div>';
-    modal('Popular Quotes', h, [{ label: 'Close', cls: 'btn' }]);
-    wireModalFolds();
-  };
+  $('#tc-popular-quotes').onclick = () => Study.openStudyToolPane('popularquotes');
 
   const sf = debounce(() => Store.fetch(), 320);
   ['#f-repo', '#f-lang', '#f-cat', '#f-subj', '#f-slot', '#f-sort'].forEach(s =>
@@ -586,7 +553,7 @@ App.bind = function () {
   $('#s-save').onclick = async () => {
     const q = ($('#sq').value || '').trim();
     if (!q) { toast('Nothing to save yet.', 'warn'); return; }
-    const name = prompt('Name this search', q.slice(0, 40));
+    const name = await askText('Name this search', q.slice(0, 40));
     if (!name) return;
     const s = await api('search/template', { action: 'save', name: name, query: q });
     if (!s || s.ok === false) { toast((s && s.error) || 'Could not save.', 'err'); return; }
@@ -681,7 +648,7 @@ App.bind = function () {
     const cd = t.closest('a[data-cdel]');
     if (cd) {
       e.preventDefault();
-      if (!confirm('Delete this collection?')) return;
+      if (!await askYes('Delete this collection?')) return;
       const r = await api('collection', { action: 'delete', id: cd.dataset.cdel });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the collection.', 'err'); return; }
       Organise.load();
@@ -723,7 +690,7 @@ App.bind = function () {
     const ld = t.closest('a[data-ldel]');
     if (ld) {
       e.preventDefault();
-      if (!confirm('Delete this list and its passages?')) return;
+      if (!await askYes('Delete this list and its passages?')) return;
       const r = await post('passagelist', { action: 'delete', id: ld.dataset.ldel });
       if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the list.', 'err'); return; }
       Organise.load(); return;
@@ -756,12 +723,6 @@ App.bind = function () {
               if (S.view === 'organise') Organise.load(); }
   };
 
-  $('#ou-nt').onchange = () => { Study._ouDefaulted = true; Study.loadNtuSeOt(); };
-  $('#ou-ot').onchange = () => Study.loadNtuSeOt();
-  $('#cg-ref').onkeydown = (e) => { if (e.key === 'Enter') Study.loadConcordance(); };
-  $('#cg-word').onkeydown = (e) => { if (e.key === 'Enter') Study.loadConcordance(); };
-  $('#cg-tagged').onchange = () => Study.loadConcordance();
-  $('#cg-mod').onchange = () => Study.loadConcordance();
   /* The maps view wires its own controls in MapsUI.wire() (bindings live
    * next to the state they mutate); nothing here touches the map. */
   /* Image search is a button for the same reason as the modern lookup: the
@@ -807,7 +768,7 @@ App.bind = function () {
     if (!count) { toast('There is nothing to clear.'); return; }
     const scope = kind === '' ? 'all notes, journal entries, sermon outlines and prayer lists'
       : (kind === 'note' ? 'all notes' : 'all ' + kind + ' entries');
-    if (!confirm('Delete ' + scope + '?\n\n' + count + ' item' + (count === 1 ? '' : 's')
+    if (!await askYes('Delete ' + scope + '?\n\n' + count + ' item' + (count === 1 ? '' : 's')
       + ' will be permanently removed from this computer.')) return;
     let deleted = 0;
     for (const n of Notes.items) {
@@ -853,7 +814,7 @@ App.bind = function () {
       ? '\n\n' + unverified + ' other resource(s) have no recorded version '
         + 'and could not be checked.'
       : '';
-    if (!confirm(r.count + ' update(s) available. Install them now?' + caveat)) return;
+    if (!await askYes(r.count + ' update(s) available. Install them now?' + caveat)) return;
     let done = 0, failed = 0, skipped = 0;
     for (const u of (r.updates || [])) {
       toast('Updating ' + u.title + '…');
@@ -901,26 +862,38 @@ App.bind = function () {
   const plImport = $('#pl-import'); if (plImport) plImport.onclick = () => Plans.importJSON();
   const plLect = $('#pl-lectionary'); if (plLect) plLect.onclick = () => Plans.lectionary();
   const plNew = $('#pl-new'); if (plNew) plNew.onclick = () => Plans.newPlan();
-  const clNew = $('#cl-new'); if (clNew) clNew.onclick = async () => {
-    const heading = prompt('Name the new clip', 'Clip');
-    if (!heading) return;
-    const r = await post('clipping', { action: 'save', heading });
-    if (!r || r.ok === false) { toast((r && r.error) || 'Could not create the clip.', 'err'); return; }
-    if (r.clipping) Clippings._id = r.clipping.id;
-    Clippings.load();
+  const clNew = $('#cl-new'); if (clNew) clNew.onclick = () => {
+    modal('New clip',
+      '<div class="st-body">A clip gathers excerpts from anywhere in your '
+      + 'library. Name it, then use <b>Clip this selection</b> on text you '
+      + 'want to keep.</div>'
+      + '<input id="cl-new-name" style="width:100%" value="Clip">',
+      [{ label: 'Cancel', fn: () => {} },
+       { label: 'Create', cls: 'primary', close: false, fn: async () => {
+         const heading = ($('#cl-new-name').value || '').trim();
+         if (!heading) { toast('Give the clip a name.', 'warn'); return; }
+         const r = await post('clipping', { action: 'save', heading });
+         if (!r || r.ok === false) {
+           toast((r && r.error) || 'Could not create the clip.', 'err');
+           return;
+         }
+         closeModal();
+         if (r.clipping) Clippings._id = r.clipping.id;
+         Clippings.load();
+       } }]);
   };
   const clQ = $('#cl-q'); if (clQ) clQ.oninput = debounce(() => Clippings.load(), 250);
   const gExport = $('#g-oexport'); if (gExport) gExport.onclick = () => Outlines.exportDoc();
   const gb = $('#g-browser'); if (gb) gb.onclick = () => Study.openBibleBrowser();
   const gob = $('#g-obrowser'); if (gob) gob.onclick = () => Study.openOutlineBrowser();
-  const grs = $('#g-refscan'); if (grs) grs.onclick = () => Study.openReferenceScanner();
+  const grs = $('#g-refscan'); if (grs) grs.onclick = () => Study.openStudyToolPane('refscan');
   const gng = $('#g-namesgod'); if (gng) gng.onclick = () => Study.openNamesForGod();
-  const gss = $('#g-sensesearch'); if (gss) gss.onclick = () => Study.openSenseSearch();
+  const gss = $('#g-sensesearch'); if (gss) gss.onclick = () => Study.openStudyToolPane('sensesearch');
   $('#f-transfers').onclick = () => Store.transfers();
 
   /* Entry points moved out of the dropdowns. They reuse the same renderers:
-   * some tools still live as Organise tabs, reached by selecting their
-   * (hidden) option before the view loads. */
+   * a few library tools still live as hidden Organise tabs, reached by
+   * selecting their option before the view loads. */
   const gotoOrganiseTab = (tab) => {
     // Set the hidden option first: App.show('organise') is what loads it.
     const sel = $('#o-tab');
@@ -939,17 +912,17 @@ App.bind = function () {
   const plDev = $('#pl-devotions');
   if (plDev) plDev.onclick = () => App.show('devotions');
   const smStart = $('#sm-sermon-starter');
-  if (smStart) smStart.onclick = () => gotoOrganiseTab('sermon-starter');
+  if (smStart) smStart.onclick = () => {
+    const tab = $('#sm-tab');
+    if (tab) tab.value = 'sermon-starter';
+    App.show('sermon-manager');
+  };
   const lCharts = $('#l-charts');
   if (lCharts) lCharts.onclick = () => gotoOrganiseTab('charts');
   const gQa = $('#g-qa');
   if (gQa) gQa.onclick = () => gotoOrganiseTab('qa');
   const gSense = $('#g-sense-lexicon');
   if (gSense) gSense.onclick = () => gotoOrganiseTab('sense-lexicon');
-  const tcTags = $('#tc-community-tags');
-  if (tcTags) tcTags.onclick = () => gotoOrganiseTab('community-tags');
-  const tcDraw = $('#tc-draw-on-screen');
-  if (tcDraw) tcDraw.onclick = () => gotoOrganiseTab('draw-on-screen');
 
   /* How citable this library actually is.  Kept in the Library rather than
    * buried, because it is the fact that governs everything else here: a

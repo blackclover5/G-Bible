@@ -1733,22 +1733,6 @@ _FACT_LENSES = {
                    "what the term means for people in need of it"),
 }
 
-#: The overview each lens asks for.  The lens is not a filter on the
-#: material -- it is the question the reader is asking of it, and the
-#: overview answers that question.
-_FACT_OVERVIEW = {
-    "": ("Give me an overview of this term from the sources: what it is, "
-         "what the passages show about it, and where the sources disagree "
-         "or fall short."),
-    "theological": ("Give me an overview of this term through the "
-                    "theological lens: what it means for doctrine, what the "
-                    "passages show about it, and where the sources disagree "
-                    "or fall short."),
-    "counseling": ("Give me an overview of this term through the counseling "
-                   "lens: what it means for people, what the passages show "
-                   "about it, and where the sources disagree or fall short."),
-}
-
 #: The questions, and the one-line answer under each.
 _FACT_QUESTIONS_SYSTEM = (
     "You write the questions a reader would want to ask about a term. You "

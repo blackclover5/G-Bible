@@ -1,7 +1,6 @@
 """Smoke/parity tests for the optional Rust acceleration layer."""
 from __future__ import annotations
 
-import re
 import sys
 import unicodedata
 from pathlib import Path

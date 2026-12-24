@@ -31,7 +31,11 @@ const WebResearch = {
         [
           { label: 'No — use my library', fn: () => resolve(false) },
           { label: 'Yes — use the internet', cls: 'btn primary', fn: () => {
-            post('webresearch/consent', { allow: true }).then(() => resolve(true));
+            // A failed consent call must not leave the question hanging with
+            // the dialog already gone: no confirmed consent means no web.
+            post('webresearch/consent', { allow: true })
+              .then(r => resolve(!!(r && r.ok)))
+              .catch(() => resolve(false));
           } },
         ]);
     });

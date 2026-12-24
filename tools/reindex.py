@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from gbible import db, formats, indexer, library          # noqa: E402
+from gbible import db, indexer, library                 # noqa: E402
 from gbible.importers import runner                        # noqa: E402
 
 

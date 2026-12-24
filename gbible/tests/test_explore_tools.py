@@ -28,13 +28,51 @@ class NtUseTests(unittest.TestCase):
     def test_no_quotation_was_commented_out(self):
         from gbible import ntuseot
         pairs = {(a, b) for a, b, *_ in ntuseot.QUOTATIONS}
-        self.assertEqual(len(ntuseot.QUOTATIONS), 186)
+        self.assertEqual(len(ntuseot.QUOTATIONS), 170)
         for pair in (("Mark 7:6", "Isa 29:13"),
                      ("1John 3:15", "Gen 4:8"),
-                     ("Rev 19:11", "Deut 10:17")):
+                     ("Rev 19:11", "Deut 10:17"),
+                     ("Matt 21:42", "Ps 118:22-23"),
+                     ("John 2:17", "Ps 69:9"),
+                     ("Acts 7:42-43", "Am 5:25-27")):
             self.assertIn(pair, pairs)
+        for pair in (("Matt 9:7", "Lev 17:11"),
+                     ("Matt 26:52", "Zech 11:12"),
+                     ("John 2:19", "Hos 11:1"),
+                     ("2Tim 3:16-17", "Num 24:17")):
+            self.assertNotIn(pair, pairs)
         with open(ntuseot.__file__, encoding="utf-8") as fh:
             self.assertNotIn("\\n", fh.read())
+
+    def test_windows_are_four_words_not_four_letters(self):
+        from gbible import ntuseot
+        toks = ntuseot._tokens("For God so loved the world")
+        self.assertEqual(toks, ["for", "god", "so", "loved", "the", "world"])
+        windows = ntuseot._windows(toks)
+        self.assertTrue(windows)
+        self.assertTrue(all(len(w) == ntuseot.WINDOW for w in windows))
+        self.assertIn(frozenset({"for", "god", "so", "loved"}), windows)
+
+    def test_verified_quotations_show_real_shared_words(self):
+        _require_modules('crosswire-kjv')
+        from gbible import db, ntuseot
+        db.init()
+        r = ntuseot.classify('crosswire-kjv', 'crosswire-kjv')
+        self.assertTrue(r['ok'])
+        # The old character tokenizer "verified" 171 of 186 pairs and showed
+        # single letters as evidence.  Word windows must be far more selective.
+        self.assertLess(r['verified_count'], 100)
+        for row in r['quotations']:
+            self.assertTrue(any(len(w) >= 4 for w in row['shared_words']), row)
+
+    def test_distinctive_wording_outranks_function_words(self):
+        _require_modules('crosswire-kjv')
+        from gbible import db, ntuseot
+        db.init()
+        r = ntuseot.for_verse('crosswire-kjv', 'Acts 2:25-28', 'crosswire-kjv')
+        self.assertTrue(r['ok'])
+        self.assertTrue(r['matches'])
+        self.assertEqual(r['matches'][0]['ot_label'], 'Ps 16:8')
 
     def test_verse_count_is_not_the_truncated_page(self):
         _require_modules('crosswire-kjv', 'crosswire-asv')

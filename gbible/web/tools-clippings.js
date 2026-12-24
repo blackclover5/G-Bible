@@ -71,13 +71,22 @@ const Clippings = {
       toast('Renamed.');
       this.load();
     };
-    $('#cl-del').onclick = async (e) => {
+    $('#cl-del').onclick = (e) => {
       e.preventDefault();
-      if (!confirm('Delete "' + cur.heading + '"?')) return;
-      const r = await post('clipping', { action: 'delete', id: cur.id });
-      if (!r || r.ok === false) { toast((r && r.error) || 'Could not delete the clip.', 'err'); return; }
-      this._id = '';
-      this.load();
+      modal('Delete clip',
+        '<div class="st-body">Delete “' + esc(cur.heading) + '” and its '
+        + (cur.items || []).length + ' excerpt(s)?</div>',
+        [{ label: 'Cancel', fn: () => {} },
+         { label: 'Delete', cls: 'danger', close: false, fn: async () => {
+           closeModal();
+           const r = await post('clipping', { action: 'delete', id: cur.id });
+           if (!r || r.ok === false) {
+             toast((r && r.error) || 'Could not delete the clip.', 'err');
+             return;
+           }
+           this._id = '';
+           this.load();
+         } }]);
     };
     $('#cl-citeall').onclick = async () => {
       await Clipboard.write([cur.heading, ''].concat(all.map(i =>
@@ -126,13 +135,36 @@ const Clippings = {
     let cid = rows.length ? await this.pick(rows) : '';
     if (cid === null) return;
     if (!cid) {
-      const heading = prompt('Name the new clip', ref || quote.slice(0, 40));
-      if (!heading) return;
-      const made = await post('clipping', { action: 'save', heading });
-      if (!made || made.ok === false || !made.clipping) {
-        toast((made && made.error) || 'Could not create the clip.', 'err'); return;
-      }
-      cid = made.clipping.id;
+      const suggested = String(ref || quote.slice(0, 40)).trim();
+      cid = await new Promise((resolve) => {
+        let settled = false;
+        const done = (v) => { if (!settled) { settled = true; resolve(v); } };
+        modal('New clip',
+          '<div class="st-body">Name the clip that will hold this excerpt.</div>'
+          + '<input id="cl-new-name" style="width:100%" value="' + esc(suggested) + '">',
+          [{ label: 'Cancel', fn: () => done('') },
+           { label: 'Create', cls: 'primary', close: false, fn: async () => {
+             const heading = ($('#cl-new-name').value || '').trim();
+             if (!heading) { toast('Give the clip a name.', 'warn'); return; }
+             const made = await post('clipping', { action: 'save', heading });
+             if (!made || made.ok === false || !made.clipping) {
+               toast((made && made.error) || 'Could not create the clip.', 'err');
+               done('');
+               return;
+             }
+             done(made.clipping.id);
+             closeModal();
+           } }]);
+        const bg = $('#modal-bg');
+        const onBg = (e) => {
+          if (e.target.id === 'modal-bg') {
+            bg.removeEventListener('click', onBg, true);
+            done('');
+          }
+        };
+        bg.addEventListener('click', onBg, true);
+      });
+      if (!cid) return;
     }
     if (!cid) return;
     const added = await post('clipping', { action: 'add', id: cid, quote,

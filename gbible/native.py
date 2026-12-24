@@ -1,8 +1,9 @@
 """Optional Rust acceleration layer.
 
 The application remains fully functional without a compiled extension.  When
-`gbible._rust_core` is installed, hot-path primitives are dispatched to Rust;
-otherwise the established Python implementations remain the reference path.
+the top-level `_gbible_rust_core` extension is installed, hot-path primitives
+are dispatched to Rust; otherwise the established Python implementations remain
+the reference path.
 """
 from __future__ import annotations
 

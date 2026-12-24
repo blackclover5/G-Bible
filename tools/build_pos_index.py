@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gbible import db, posindex  # noqa: E402
+from gbible import posindex  # noqa: E402
 
 
 USAGE = """\

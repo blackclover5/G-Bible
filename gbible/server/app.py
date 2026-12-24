@@ -11,7 +11,8 @@ from pathlib import Path
 
 from .. import ai, audio_remote, db, errorlog, publish, sync, tts, webresearch
 from .routes import (
-    CSRF_HEADER, CSRF_TOKEN, FILE_ROUTES, VERSION, _ai_context, route,
+    CSRF_HEADER, CSRF_TOKEN, FILE_ROUTES, VERSION, _ai_context, _source_budget,
+    route,
 )
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -371,7 +372,8 @@ class Handler(BaseHTTPRequestHandler):
             smart_query = body.get("smart_query")
             if smart_query is None:
                 smart_query = s.get("smart_query", True)
-            max_sources = int(body.get("max_sources") or s.get("max_sources", 20))
+            max_sources = (_source_budget(body.get("max_sources"))
+                           or s.get("max_sources", 20))
             deep_research = body.get("deep_research")
             if deep_research is None:
                 deep_research = s.get("deep_research", False)
@@ -661,9 +663,17 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, b'{"ok":false,"error":"bad Content-Length"}',
                        "application/json; charset=utf-8")
             return
-        # A local page cannot claim an unlimited body.  The largest legitimate
-        # request is an AI selection with context, well under this bound.
+        # A negative length makes rfile.read() wait for EOF forever, pinning a
+        # server thread on a connection that never sends a body.  The largest
+        # legitimate request is an AI selection with context, well under this
+        # bound.
+        if n < 0:
+            self.close_connection = True
+            self._send(400, b'{"ok":false,"error":"negative Content-Length"}',
+                       "application/json; charset=utf-8")
+            return
         if n > 16 * 1024 * 1024:
+            self.close_connection = True
             self._send(413, b'{"ok":false,"error":"request too large"}',
                        "application/json; charset=utf-8")
             return

@@ -12,7 +12,6 @@ import atexit
 import io
 import re
 import shutil
-import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -22,10 +21,24 @@ from .. import canon, markup
 from ..indexer import UnitIn
 from . import conllu, esword, epub, latinlib, plain, sword, thml, usfm, xmlbible
 
-FORMATS = ("sword", "sword-zip", "usfm", "usfx", "osis", "esword9", "esword-legacy",
-           "esword-zip", "epub", "text", "wikitext", "osm-kml", "image", "conllu",
-           "thml", "latinlib", "unknown")
-
+FORMATS = frozenset({
+    "conllu",
+    "epub",
+    "esword-legacy",
+    "esword-zip",
+    "esword9",
+    "image",
+    "latinlib",
+    "osis",
+    "osm-kml",
+    "sword-zip",
+    "text",
+    "thml",
+    "unknown",
+    "usfm",
+    "usfx",
+    "wikitext",
+})
 
 def sniff(data: bytes | None = None, path: Path | None = None,
           name: str = "") -> str:

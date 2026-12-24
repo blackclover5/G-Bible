@@ -54,6 +54,110 @@ class SearchEngineTests(unittest.TestCase):
         self.assertTrue(second.get("ok"))
 
 
+class MatchCaseTests(unittest.TestCase):
+    """Match case must actually distinguish capitalisation in the exact pass."""
+
+    def setUp(self):
+        home = tempfile.mkdtemp(prefix="gbible-case-")
+        self.addCleanup(shutil.rmtree, home, True)
+        old = os.environ.get("GBIBLE_HOME")
+        os.environ["GBIBLE_HOME"] = home
+
+        def restore():
+            if old is None:
+                os.environ.pop("GBIBLE_HOME", None)
+            else:
+                os.environ["GBIBLE_HOME"] = old
+        self.addCleanup(restore)
+        from gbible import db, indexer, library, markup, search
+        db.init()
+        conn = db.connect()
+        library.register(conn, id="bib", name="bib", type="Bible", v11n="KJV")
+        conn.execute("UPDATE module SET installed_at=1 WHERE id='bib'")
+        idx = indexer.Indexer("bib")
+        for key, text in [
+            ("TST.1.1", "God is love."),
+            ("TST.1.2", "god is lowercase here."),
+            ("TST.1.3", "GOD is shouting."),
+        ]:
+            idx.add(indexer.UnitIn(key=key, label=key,
+                                   segs=[markup.Seg("text", text)],
+                                   book="TST", chapter=1,
+                                   verse=int(key.rsplit(".", 1)[1])))
+        idx.finalise()
+        self.search = search
+
+    def _keys(self, q, match_case):
+        r = self.search.search(
+            q, self.search.SearchOpts(modules=["bib"], match_case=match_case))
+        self.assertTrue(r["ok"], r.get("error"))
+        return [h["key"] for h in r["hits"]]
+
+    def test_case_insensitive_matches_every_capitalisation(self):
+        self.assertEqual(len(self._keys("god", False)), 3)
+
+    def test_case_sensitive_matches_only_the_exact_capitalisation(self):
+        self.assertEqual(self._keys("God", True), ["TST.1.1"])
+        self.assertEqual(self._keys("god", True), ["TST.1.2"])
+        self.assertEqual(self._keys("GOD", True), ["TST.1.3"])
+
+
+class WildcardTests(unittest.TestCase):
+    """* and ? must survive tokenisation and reach both the FTS and exact passes."""
+
+    def setUp(self):
+        home = tempfile.mkdtemp(prefix="gbible-wild-")
+        self.addCleanup(shutil.rmtree, home, True)
+        old = os.environ.get("GBIBLE_HOME")
+        os.environ["GBIBLE_HOME"] = home
+
+        def restore():
+            if old is None:
+                os.environ.pop("GBIBLE_HOME", None)
+            else:
+                os.environ["GBIBLE_HOME"] = old
+        self.addCleanup(restore)
+        from gbible import db, indexer, library, markup, search
+        db.init()
+        conn = db.connect()
+        library.register(conn, id="bib", name="bib", type="Bible", v11n="KJV")
+        conn.execute("UPDATE module SET installed_at=1 WHERE id='bib'")
+        idx = indexer.Indexer("bib")
+        for key, text in [
+            ("TST.1.1", "We love the Lord."),
+            ("TST.1.2", "He loved the people."),
+            ("TST.1.3", "The lovely land."),
+            ("TST.1.4", "Above all, have charity."),
+        ]:
+            idx.add(indexer.UnitIn(key=key, label=key,
+                                   segs=[markup.Seg("text", text)],
+                                   book="TST", chapter=1,
+                                   verse=int(key.rsplit(".", 1)[1])))
+        idx.finalise()
+        self.search = search
+
+    def _keys(self, q):
+        r = self.search.search(q, self.search.SearchOpts(modules=["bib"]))
+        self.assertTrue(r["ok"], r.get("error"))
+        return [h["key"] for h in r["hits"]]
+
+    def test_suffix_wildcard(self):
+        self.assertEqual(set(self._keys("love*")),
+                         {"TST.1.1", "TST.1.2", "TST.1.3"})
+
+    def test_single_character_wildcard(self):
+        self.assertEqual(self._keys("lov?"), ["TST.1.1"])
+
+    def test_internal_wildcard(self):
+        self.assertEqual(self._keys("lo*e"), ["TST.1.1"])
+
+    def test_leading_wildcard_says_why_it_cannot_be_answered(self):
+        r = self.search.search("*ove", self.search.SearchOpts(modules=["bib"]))
+        self.assertTrue(r["ok"])
+        self.assertTrue(any("leading" in w.lower()
+                            for w in r.get("warnings") or []), r.get("warnings"))
+
+
 class TitleMatchTests(unittest.TestCase):
     """A title-only hit over an empty body must not crash the ranking pass."""
 
