@@ -325,7 +325,7 @@ def run() -> bool:
     def t_nav():
         a = canon.Ref("Gen", 1, 1)
         assert canon.next_ref(a) == canon.Ref("Gen", 1, 2)
-        assert canon.prev_ref(canon.Ref("Gen", 2, 1)) == canon.Ref("Gen", 1, 26)
+        assert canon.prev_ref(canon.Ref("Gen", 2, 1)) == canon.Ref("Gen", 1, 31)
         # The chapter buttons step through the book first; only at the book's
         # edge do they cross into the next book.
         assert canon.next_chapter(canon.Ref("Gen", 1, 1)) == canon.Ref("Gen", 2, 1)

@@ -21,6 +21,25 @@ from .. import canon, markup
 from ..indexer import UnitIn
 from . import conllu, esword, epub, latinlib, plain, sword, thml, usfm, xmlbible
 
+FORMATS = frozenset({
+    "conllu",
+    "epub",
+    "esword-legacy",
+    "esword-zip",
+    "esword9",
+    "image",
+    "latinlib",
+    "osis",
+    "osm-kml",
+    "sword-zip",
+    "text",
+    "thml",
+    "unknown",
+    "usfm",
+    "usfx",
+    "wikitext",
+})
+
 def sniff(data: bytes | None = None, path: Path | None = None,
           name: str = "") -> str:
     name = (name or (path.name if path else "")).lower()
